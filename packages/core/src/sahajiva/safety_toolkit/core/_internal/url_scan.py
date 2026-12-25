@@ -2,9 +2,11 @@
 
 """Data URLs written inside free text.
 
-Tool output is untrusted. The scan is linear, and it fails closed: a payload
-after ``;base64,`` is removed whenever a ``data:`` stands before it, and where
-the end of an unencoded file cannot be known, the rest of the text is removed.
+Tool output is untrusted, and judges have to read it, so the scan never removes
+readable text: a file left in the text is better than a hidden instruction. A
+base64 payload is replaced where it stands, together with its header only when
+that looks like one header. An unencoded file is replaced only up to the first
+space, quote or bracket. The scan is linear.
 """
 
 from __future__ import annotations
@@ -17,7 +19,6 @@ from typing import Final
 
 from sahajiva.safety_toolkit.core._internal.data_urls import (
     BASE64_MARKER,
-    Commas,
     data_item,
     decode_payload,
     read_type,
@@ -25,26 +26,32 @@ from sahajiva.safety_toolkit.core._internal.data_urls import (
 from sahajiva.safety_toolkit.core.media import MediaItem, media_kind
 
 _START: Final[re.Pattern[str]] = re.compile("data:", re.IGNORECASE)
+# What no header holds: markup, and any whitespace but one space between ";" and a
+# parameter.
+_BREAK: Final[re.Pattern[str]] = re.compile(
+    r"[<>]|(?!(?<=;)[ \t](?=[\w-]+=|base64))\s", re.IGNORECASE
+)
+_MAX_HEADER: Final[int] = 4096
+# Without a header, a shorter run may be a word and not a file.
+_MIN_BARE_PAYLOAD: Final[int] = 32
+# Space or a quote before the payload is passed over only when a long run follows.
+_PAYLOAD: Final[re.Pattern[str]] = re.compile(
+    r"""(?:[\s"']+(?=[A-Za-z0-9+/]{32}))?((?:[A-Za-z0-9+/=%_-]|\\/)+)"""
+)
+# The next line of a wrapped payload. A short one must end where a line or a
+# quoted URL ends, or it may be the first word of a sentence.
+_LINE: Final[re.Pattern[str]] = re.compile(r"\r?\n([A-Za-z0-9+/]+={0,2})")
+_LINE_ENDS: Final[str] = "\r\n\"'<)"
+_WRAP_WIDTHS: Final[range] = range(60, 77)
 # What may follow the type if a header follows, and not prose.
 _HEADER_GOES_ON: Final[re.Pattern[str]] = re.compile(r"[ \t]{0,4}[;,]")
-# Space or a quote before the payload is taken only when a long run follows, so
-# that prose is left alone. A later line belongs only after a full one.
-_BASE64: Final[re.Pattern[str]] = re.compile(
-    r"""(?:[\s"'\\]+(?=[A-Za-z0-9+/_-]{32}))?"""
-    r"[\w+/%=\\-]+(?:(?<=[A-Za-z0-9+/]{60})\r?\n[A-Za-z0-9+/=]+)*"
-)
-_SPACE: Final[re.Pattern[str]] = re.compile(r"\s*")
-_TOKEN: Final[re.Pattern[str]] = re.compile(r"""[^\s"'`<>{}\[\])]*""")
-_SVG_END: Final[re.Pattern[str]] = re.compile(r"(?:</|%3C(?:/|%2F))svg\s*(?:>|%3E)", re.IGNORECASE)
-_CLOSERS: Final[str] = "\"'`<>)]}"
-# What may follow a closing quote or bracket that really ends a URL.
-_AFTER_CLOSER: Final[str] = _CLOSERS + ",.;:"
-# Without ``;base64`` only these are file data; ``data:text/plain,hi`` is text.
-_FILE_TYPES: Final[tuple[str, ...]] = ("image/", "audio/", "video/", "application/")
+_RUN: Final[re.Pattern[str]] = re.compile(r"""[^\s"'`<>{}\[\])]+""")
+# Without ``;base64`` only these are files; other data URLs can be read as text.
+_FILE_TYPES: Final[tuple[str, ...]] = ("image/", "audio/", "video/")
 
 
 def replace_data_urls(text: str) -> tuple[str, list[MediaItem]]:
-    """Return ``text`` with every data URL replaced by a marker, and its media."""
+    """Return ``text`` with the files in it replaced by markers, and its media."""
     return _Replacer(text).run()
 
 
@@ -54,132 +61,126 @@ class _Replacer:
         self._media: list[MediaItem] = []
         self._kept: list[str] = []
         self._done = 0
+        self._run: tuple[int, int] = (0, 0)
+        self._markers = list(BASE64_MARKER.finditer(text))
+        self._marker_commas = [marker.end() - 1 for marker in self._markers]
         self._starts = [match.start() for match in _START.finditer(text)]
         self._typed = [start for start in self._starts if read_type(text, start)[0]]
-        self._markers = {m.end() - 1: m.start() for m in BASE64_MARKER.finditer(text)}
-        self._commas = Commas(text)
-        self._svg_end: int | None = None
-        self._space: tuple[int, int] = (-1, -1)
+        self._breaks = [match.start() for match in _BREAK.finditer(text)]
+        self._commas = [match.start() for match in re.finditer(",", text)]
 
     def run(self) -> tuple[str, list[MediaItem]]:
-        if not self._starts:
-            return self._text, []
-        # Both lists are in order: (position, comma of a marker or -1 for a start).
-        markers = [(position, comma) for comma, position in self._markers.items()]
-        for position, comma in heapq.merge([(s, -1) for s in self._starts], markers):
-            if comma < 0:
+        events = heapq.merge(
+            [(start, None) for start in self._starts],
+            [(marker.start(), marker) for marker in self._markers],
+            key=lambda event: event[0],
+        )
+        for position, marker in events:
+            if marker is None:
                 self._plain(position)
             else:
-                self._base64(position, comma + 1)
+                self._base64(marker)
         return "".join([*self._kept, self._text[self._done :]]), self._media
 
     def _replace(self, start: int, end: int, marker: str) -> None:
         self._kept += [self._text[self._done : start], marker]
         self._done = end
 
-    def _base64(self, marker: int, payload_start: int) -> None:
-        """Remove the base64 payload of the marker, if a data URL can own it."""
-        if payload_start < self._done or marker < self._starts[0]:
+    def _base64(self, marker: re.Match[str]) -> None:
+        """Replace the payload after ``marker``, if it decodes."""
+        if marker.end() < self._done:
             return
-        payload = _BASE64.match(self._text, max(payload_start, self._done))
-        if payload is None:
+        found = _PAYLOAD.match(self._text, marker.end())
+        if found is None:
+            return
+        begin, end = found.start(1), self._payload_end(found)
+        data = decode_payload(self._text[begin:end], is_base64=True)
+        if data is None:
             return
         start = self._url_start(marker)
-        if start is None:
-            start, mime_type = max(marker, self._done), ""
-        else:
-            mime_type = read_type(self._text, start)[0]
-        shown = mime_type or "application/octet-stream"
-        self._replace(start, payload.end(), self._marker(shown, payload[0], is_base64=True))
+        if start is not None:
+            mime_type = read_type(self._text, start)[0] or "application/octet-stream"
+            self._replace(start, end, self._describe(mime_type, data))
+        elif end - begin >= _MIN_BARE_PAYLOAD:
+            self._replace(begin, end, f"[base64 data sha256:{_short_hash(data)}]")
 
-    def _url_start(self, marker: int) -> int | None:
-        """Choose where the URL with the ``;base64`` marker at ``marker`` begins.
+    def _payload_end(self, found: re.Match[str]) -> int:
+        """Return where the payload ends, taking in the lines it is wrapped into."""
+        end = found.end()
+        # Two URLs can touch, and the run then takes the second one's ``data``.
+        if self._text[end - 4 : end + 1].lower() == "data:":
+            return end - 4
+        width = len(found[1])
+        if width not in _WRAP_WIDTHS or found[1].endswith("="):
+            return end
+        while (line := _LINE.match(self._text, end)) and len(line[1]) <= width:
+            is_word = len(line[1]) < _MIN_BARE_PAYLOAD and not line[1].endswith("=")
+            if is_word and self._text[line.end() : line.end() + 1] not in _LINE_ENDS:
+                break
+            end = line.end()
+            if len(line[1]) < width or line[1].endswith("="):
+                break
+        return end
 
-        The first typed ``data:`` since the last comma, or else the nearest one,
-        since a quoted parameter can hold a comma or another ``data:``.
+    def _url_start(self, marker: re.Match[str]) -> int | None:
+        """Return where the header ending in ``marker`` begins, if it looks like one.
+
+        The first typed ``data:`` since the last comma, or else the first one,
+        since a quoted parameter can hold a comma.
         """
-        after_comma = self._text.rfind(",", self._done, marker) + 1
+        low = max(self._done, marker.end() - _MAX_HEADER)
+        broken = bisect_left(self._breaks, marker.end())
+        if broken:
+            low = max(low, self._breaks[broken - 1] + 1)
+        comma = bisect_left(self._commas, marker.start())
+        after_comma = self._commas[comma - 1] + 1 if comma else 0
         for starts in (self._typed, self._starts):
-            first = bisect_left(starts, max(self._done, after_comma))
-            if first < len(starts) and starts[first] < marker:
-                return starts[first]
-            nearest = bisect_left(starts, marker) - 1
-            if nearest >= 0 and starts[nearest] >= self._done:
-                return starts[nearest]
+            for bound in (max(low, after_comma), low):
+                first = bisect_left(starts, bound)
+                if first < len(starts) and starts[first] < marker.start():
+                    return starts[first]
         return None
 
     def _plain(self, start: int) -> None:
-        """Remove the unencoded file at ``start``, if there is one."""
+        """Replace the unencoded file at ``start``, up to where it stops being one run."""
         if start < self._done:
             return
         mime_type, type_end = read_type(self._text, start)
-        shown = mime_type or "application/octet-stream"
-        if not shown.startswith(_FILE_TYPES) or not _HEADER_GOES_ON.match(self._text, type_end):
+        if not mime_type.startswith(_FILE_TYPES) or not _HEADER_GOES_ON.match(self._text, type_end):
             return
-        comma = self._commas.header_end(start)
-        # A base64 payload is handled at its marker.
-        if comma is None or comma in self._markers:
+        comma = self._text.find(",", type_end, start + _MAX_HEADER)
+        if comma < 0:
             return
-        end, is_known = self._plain_end(shown, comma + 1)
-        if end is None:
+        broken = bisect_left(self._breaks, start)
+        if broken < len(self._breaks) and self._breaks[broken] < comma:
             return
-        if not is_known:
-            self._replace(start, end, f"[{shown}, data removed to end of text]")
+        # An odd quote means the comma is inside a parameter.
+        if self._text.count('"', start, comma) % 2:
             return
-        payload = self._text[comma + 1 : end].strip().lstrip("\"'")
-        self._replace(start, end, self._marker(shown, payload, is_base64=False))
+        begin, end = comma + 1, self._run_end(comma + 1)
+        # A base64 payload, this URL's or one in the run, is handled at its marker.
+        following = bisect_left(self._marker_commas, comma)
+        if begin == end or (
+            following < len(self._marker_commas) and self._marker_commas[following] < end
+        ):
+            return
+        data = decode_payload(self._text[begin:end], is_base64=False)
+        if data is not None:
+            self._replace(start, end, self._describe(mime_type, data))
 
-    def _skip_space(self, position: int) -> int:
-        # Many starts can share one comma, so the last run is remembered.
-        if self._space[0] != position:
-            space = _SPACE.match(self._text, position)
-            self._space = (position, position if space is None else space.end())
-        return self._space[1]
+    def _run_end(self, begin: int) -> int:
+        # Many starts can lie before one long run, so the last one is remembered.
+        if not self._run[0] <= begin < self._run[1]:
+            run = _RUN.match(self._text, begin)
+            self._run = (begin, begin if run is None else run.end())
+        return self._run[1]
 
-    def _plain_end(self, mime_type: str, comma_end: int) -> tuple[int | None, bool]:
-        """Return where an unencoded payload ends, and whether that is certain.
-
-        The end is ``None`` when the text after the comma is not a payload.
-        """
-        text = self._text
-        start = self._skip_space(comma_end)
-        inner = start + 1 if text.startswith(('"', "'"), start) else start
-        is_markup = text.startswith("<", inner) or text[inner : inner + 3].lower() == "%3c"
-        if is_markup and mime_type.endswith(("+xml", "/xml")):
-            return self._markup_end(mime_type, inner)
-        if start != comma_end or start == len(text):
-            return None, False
-        token = _TOKEN.match(text, start)
-        end = start if token is None else token.end()
-        if end == len(text):
-            return end, True
-        closed = text[end] in _CLOSERS and (
-            end + 1 == len(text) or text[end + 1].isspace() or text[end + 1] in _AFTER_CLOSER
-        )
-        if closed and end == start:
-            return None, False
-        if (closed or text[end].isspace()) and text.find("%", start, end) >= 0:
-            return end, True
-        return len(text), False
-
-    def _markup_end(self, mime_type: str, start: int) -> tuple[int, bool]:
-        # The last closing tag, since SVG elements nest and can hold data URLs.
-        if mime_type == "image/svg+xml":
-            if self._svg_end is None:
-                self._svg_end = max((m.end() for m in _SVG_END.finditer(self._text)), default=0)
-            if self._svg_end > start:
-                return self._svg_end, True
-        token = _TOKEN.match(self._text, start)
-        end = start if token is None else token.end()
-        element = self._text[start:end].lower()
-        if element.startswith("%3c") and element.endswith(("%2f%3e", "/%3e")):
-            return end, True
-        return len(self._text), end == len(self._text)
-
-    def _marker(self, mime_type: str, payload: str, *, is_base64: bool) -> str:
-        data = decode_payload(payload, is_base64=is_base64)
-        if data is None:
-            return f"[{mime_type}, invalid data]"
+    def _describe(self, mime_type: str, data: bytes) -> str:
+        """Return the marker for a file, recording it if it is media."""
         if media_kind(mime_type):
             self._media.append(data_item(data, mime_type))
-        return f"[{mime_type} sha256:{hashlib.sha256(data).hexdigest()[:12]}]"
+        return f"[{mime_type} sha256:{_short_hash(data)}]"
+
+
+def _short_hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:12]

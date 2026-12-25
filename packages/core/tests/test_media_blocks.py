@@ -123,7 +123,7 @@ def test_data_url_inside_a_string_is_replaced() -> None:
 
 
 @pytest.mark.parametrize(
-    "header", ["data:image/png;base64,", 'data:image/png; name="a b.png";base64,']
+    "header", ["data:image/png;base64,", 'data:image/png; name="a.png";base64,']
 )
 def test_data_url_with_parameters_inside_a_string(header: str) -> None:
     assert split_content(f"<{header}{B64}>").text == f"<{MARK}>"
@@ -150,9 +150,9 @@ def test_other_data_urls_are_replaced_without_an_item(mime_type: str) -> None:
     assert parts.media == ()
 
 
-def test_undecodable_data_url_in_a_string_is_marked() -> None:
-    parts = split_content(f"cut: data:image/png;base64,{B64[:9]}... end")
-    assert parts == ContentParts("cut: [image/png, invalid data]... end", ())
+def test_undecodable_data_url_in_a_string_is_left_as_it_is() -> None:
+    text = f"cut: data:image/png;base64,{B64[:9]}... end"
+    assert split_content(text) == ContentParts(text, ())
 
 
 @pytest.mark.parametrize(

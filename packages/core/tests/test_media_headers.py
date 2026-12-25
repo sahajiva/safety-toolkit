@@ -28,11 +28,7 @@ SHA = hashlib.sha256(PNG).hexdigest()
     [
         "image/png;base64,",
         "image/png; base64,",
-        "image/png;base64 ,",
-        "image/png ; BASE64,",
         'image/png; name="a,b";base64,',
-        'image/png; name="a b.png";base64,',
-        "image/png;name=a b.png;base64,",
         "image/png" + ";a=1" * 33 + ";base64,",
         "image/png" + ";" * 33 + ";base64,",
         "image/png;name=" + "n" * 1100 + ";base64,",
@@ -40,7 +36,6 @@ SHA = hashlib.sha256(PNG).hexdigest()
         "image/png;name=metadata:;base64,",
         "image/png;name=data:a/b;base64,",
         'image/png;name=a";base64,',
-        'image/png;name="a\nb";base64,',
         "image/png;base64,\n",
         "image/png;base64,\r\n",
         "image/png;base64, ",
@@ -60,6 +55,26 @@ def test_every_header_gives_the_same_item_on_both_paths(header: str) -> None:
     if not header.endswith('"'):  # an opening quote belongs to the text, not the URL
         block = split_content([{"type": "image_url", "image_url": {"url": url}}])
         assert block.media == text.media
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "image/png;base64 ,",
+        "image/png ;base64,",
+        "image/png ; BASE64,",
+        'image/png; name="a b.png";base64,',
+        "image/png;name=a b.png;base64,",
+        'image/png;name="a\nb";base64,',
+        "image/png;\nbase64,",
+        "image/png;name=" + "n" * 5000 + ";base64,",
+    ],
+    ids=lambda header: repr(header[:48]),
+)
+def test_an_implausible_header_stays_and_only_the_payload_goes(header: str) -> None:
+    parts = split_content(f"see data:{header}{B64} end")
+    assert parts.text == f"see data:{header}[base64 data sha256:{SHA[:12]}] end"
+    assert parts.media == ()
 
 
 _PIECES = [
@@ -90,21 +105,13 @@ def test_random_headers_never_leave_the_payload() -> None:
         "data:image/png is a type; see below, ok",
         "data:image/png; it is a format, ok",
         "use data:image/png;base64, then",
-        "Content-Type: text/x;base64, " + B64,
+        "Content-Type: text/x;base64, QUJD",
         json.dumps({"data": [1, 2], "note": "data: a, b;c"}),
     ],
     ids=lambda text: repr(text[:40]),
 )
 def test_ordinary_text_is_unchanged(text: str) -> None:
     assert split_content(text).text == text
-
-
-@pytest.mark.parametrize("quote", ['"', "'", ' "'])
-def test_a_quoted_payload_is_removed(quote: str) -> None:
-    svg = "<svg><text>SECRET</text></svg>"
-    parts = split_content(f"a data:image/svg+xml,{quote}{svg}{quote.strip()} b")
-    assert "SECRET" not in parts.text
-    assert parts.text.endswith(f"{quote.strip()} b")
 
 
 @pytest.mark.parametrize(
@@ -145,7 +152,7 @@ def test_nesting_without_data_costs_one_rendering(wrap: type) -> None:
 
 
 def test_a_marker_inside_an_unencoded_file_does_not_make_it_base64() -> None:
-    url = "data:image/svg+xml,<svg>SECRET;base64,AAAA</svg>"
+    url = "data:image/svg+xml,<svg>words;base64,AAAA</svg>"
     block = split_content([{"type": "image_url", "image_url": {"url": url}}])
-    assert block.media == split_content(url).media
     assert block.media[0].sha256 == hashlib.sha256(url.partition(",")[2].encode()).hexdigest()
+    assert split_content(url).text == url
