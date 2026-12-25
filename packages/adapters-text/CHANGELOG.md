@@ -17,12 +17,16 @@ cannot deliver scenario media.
 
 - A user's images are a separate `image_retrieved` event after their text.
   Their audio stays on the `user_turn`. There is no transcript.
-- File data in tool arguments and tool output is replaced by a marker, and
-  readable text around it is kept. The file field of a media block is treated as
-  file data even if it holds words: the trace then shows only a marker such as
-  `[unreadable image]`. Known limits: base64 in free text that does not follow
-  `;base64,` is not recognised, and the last short line of a wrapped payload can
-  stay.
+- File data in tool arguments and tool output is replaced by a marker. A tool's
+  output is otherwise recorded as `str` writes it, so a value that holds a file
+  keeps its field names beside the marker, and an event with such a file has
+  `content_modality` `mixed`.
+- Words in a media block are kept, as in `[image text: ...]`, also where they
+  stand in the field meant for the file. A block of a type that is not
+  understood leaves a marker such as `[document]` and its words.
+- Base64 is recognised in media and file blocks and after `;base64,`, not
+  elsewhere. The limits are listed with `core.media_output` in the core
+  component overview.
 - A media block that cannot be read leaves a marker such as
   `[unreadable image]`.
 - `TextAdapterBase.emit_shared_media` records files a user shared.

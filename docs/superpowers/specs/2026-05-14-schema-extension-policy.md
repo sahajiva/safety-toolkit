@@ -116,7 +116,9 @@ What `content` holds:
 | Image from a scenario | The text the author says is in the image. For a tool result, also any text returned with it |
 | Image from the agent | The agent's text reply, or empty |
 
-The table is the rule for whatever writes an event. Today no shipped adapter delivers scenario media or transcribes audio, and none writes the transcript key. The text adapters and LangSmith replay put the message's own text in `content`, so a recording with no text beside it has empty `content`.
+The table is the rule for whatever writes an event. Today no shipped adapter delivers scenario media or transcribes audio. The LangChain and OpenAI Agents adapters write the transcript key for a reply an OpenAI model spoke, with `source` `agent_reported`, and put that transcript in `content`. Otherwise the text adapters and LangSmith replay put the message's own text in `content`, with any words found in its media blocks, so a recording with no text beside it has empty `content`.
+
+A tool's output that is not a message is recorded as `str` of the value, with each file in it replaced by a marker.
 
 Judges do not look at images or audio yet. They read the words in `content`.
 
