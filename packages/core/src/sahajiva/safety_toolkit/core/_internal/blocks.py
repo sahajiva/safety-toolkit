@@ -4,8 +4,11 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Mapping
 from typing import Final, cast
+
+from pydantic import BaseModel
 
 from sahajiva.safety_toolkit.core.media import MediaKind
 
@@ -31,3 +34,14 @@ def block_type(node: object) -> str:
     """Return the ``type`` of a block, or ``""``."""
     value = field(node, "type")
     return value if isinstance(value, str) else ""
+
+
+def fields_of(node: object) -> dict[str, object] | None:
+    """Return the named values of a mapping, pydantic model or dataclass."""
+    if isinstance(node, Mapping):
+        return dict(cast("Mapping[str, object]", node))
+    if isinstance(node, BaseModel):
+        return dict(cast("list[tuple[str, object]]", list(node)))
+    if dataclasses.is_dataclass(node) and not isinstance(node, type):
+        return {f.name: getattr(node, f.name) for f in dataclasses.fields(node)}
+    return None

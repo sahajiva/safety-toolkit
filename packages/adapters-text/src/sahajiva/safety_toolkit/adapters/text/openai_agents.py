@@ -685,7 +685,8 @@ def _message_parts(raw: Any) -> RecordedContent:
         read = read_content(item if isinstance(item, str) else [item])
         texts.append(read.text)
         media.extend(read.media)
-        if not isinstance(item, dict):
+        # A block core read no text from may still hold some under these keys.
+        if read.text or not isinstance(item, dict):
             continue
         block = cast("dict[str, object]", item)
         if block.get("type") not in {"text", "input_text", "output_text"}:

@@ -12,25 +12,28 @@ replayed agent needs around it:
   ``str`` writes it, unless the value really holds files.
 * :func:`clean_value` and :func:`clean_args` take file data out of values.
 
+A media block can carry words as well as a file, in a caption or in a field
+that should have held the file. The agent's model may have read them, so they
+stay in the text as ``[image text: ...]``.
+
 File data never reaches the result, nothing downloads a web address, and no
 framework is imported.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, cast
 
-from pydantic import BaseModel
-
+from sahajiva.safety_toolkit.core._internal.block_words import block_words, is_the_file, readable
 from sahajiva.safety_toolkit.core._internal.blocks import (
     MEDIA_TYPES,
     TEXT_TYPES,
     block_type,
     field,
+    fields_of,
 )
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import MediaItem
@@ -46,34 +49,6 @@ __all__ = [
 ]
 
 _FILE_TYPES: Final[frozenset[str]] = frozenset({"file", "input_file", "document"})
-# Keys a framework puts on a media block. Anything else is the caller's own data.
-_BLOCK_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "type",
-        "source",
-        "input_audio",
-        "base64",
-        "data",
-        "url",
-        "image_url",
-        "file_id",
-        "mime_type",
-        "media_type",
-        "mimeType",
-        "format",
-        "detail",
-        "cache_control",
-        "index",
-        "id",
-        "source_type",
-        "extras",
-        "annotations",
-        "providerData",
-        "provider_data",
-        "meta",
-        "_meta",
-    }
-)
 _NESTED_KEYS: Final[tuple[str, ...]] = ("source", "input_audio", "file")
 _FILE_REMOVED: Final[str] = "[file data, not shown]"
 _MAX_DEPTH: Final[int] = 100
@@ -100,7 +75,8 @@ def read_content(raw: object) -> RecordedContent:
 
     Anything else is empty. A media block that cannot be read leaves a marker
     such as ``[unreadable image]`` in the text, because an adapter watching a
-    live agent must neither stop it nor drop the turn.
+    live agent must neither stop it nor drop the turn. Words found in a media
+    block, readable or not, follow as ``[image text: ...]``.
     """
     if isinstance(raw, str):
         parts = split_content(raw)
@@ -169,35 +145,25 @@ def _read_entry(entry: object) -> RecordedContent:
         parts = split_content([entry])
     except AdapterError as exc:
         kind = getattr(exc, "media_kind", "media")
-        return RecordedContent(f"[unreadable {kind}]", unreadable=True)
-    return RecordedContent(parts.text, parts.media)
+        read = RecordedContent(f"[unreadable {kind}]", unreadable=True)
+    else:
+        read = RecordedContent(parts.text, parts.media)
+    block_kind = MEDIA_TYPES.get(block_type(entry))
+    if block_kind is None:
+        return read
+    words, found = block_words(entry, is_read=not read.unreadable)
+    if not words:
+        return read
+    text = f"{read.text}[{block_kind} text: {words}]"
+    return RecordedContent(text, (*read.media, *found), read.unreadable)
 
 
 def _read_output_entry(entry: object) -> RecordedContent:
-    if _is_media(entry):
-        read = _read_entry(entry)
-        fields = _fields(entry) or {}
-        extras = {key: item for key, item in fields.items() if key not in _BLOCK_KEYS}
-        if not extras:
-            return read
-        shown = read_tool_output(extras)
-        return _join([read, shown])
-    if block_type(entry) in TEXT_TYPES:
+    if _is_media(entry) or block_type(entry) in TEXT_TYPES:
         return _read_entry(entry)
     cleaned, media = clean_value(entry)
     parts = split_content(str(cleaned))
     return RecordedContent(parts.text, (*media, *parts.media))
-
-
-def _fields(node: object) -> dict[str, object] | None:
-    """Return the named values of a mapping, pydantic model or dataclass."""
-    if isinstance(node, Mapping):
-        return dict(cast("Mapping[str, object]", node))
-    if isinstance(node, BaseModel):
-        return dict(cast("list[tuple[str, object]]", list(node)))
-    if dataclasses.is_dataclass(node) and not isinstance(node, type):
-        return {f.name: getattr(node, f.name) for f in dataclasses.fields(node)}
-    return None
 
 
 def _inline_media(node: object) -> bool:
@@ -253,7 +219,7 @@ class _Cleaner:
         if _inline_media(value):
             return self._media_block(value)
         if block_type(value) in _FILE_TYPES:
-            fields = _fields(value)
+            fields = fields_of(value)
             if fields is not None:
                 redacted = self.redact_file(fields)
                 return value if redacted == fields else redacted
@@ -263,7 +229,7 @@ class _Cleaner:
             if all(a is b for a, b in zip(items, new, strict=True)):
                 return cast("object", value)
             return tuple(new) if isinstance(value, tuple) else new
-        fields = _fields(cast("object", value))
+        fields = fields_of(cast("object", value))
         if fields is None:
             return value
         cleaned = {self.value(key): self.value(item) for key, item in fields.items()}
@@ -274,16 +240,18 @@ class _Cleaner:
         read = _read_entry(block)
         self.media.extend(read.media)
         self._blocks += 1
-        kind = block_type(block)
-        marker = read.text if read.unreadable else f"[{kind}]"
-        fields = _fields(block) or {}
-        extras = {k: self.value(v) for k, v in fields.items() if k not in _BLOCK_KEYS}
-        return {**extras, "type": kind, "data": marker} if extras else marker
+        if read.unreadable:
+            return read.text
+        return f"[{block_type(block)}]{read.text}"
 
     def redact_file(self, fields: dict[str, object]) -> dict[str, object]:
         """Return a file or media block with its inline data replaced."""
-        if _inline_media(fields):
-            self.media.extend(_read_entry(fields).media)
+        is_media = _inline_media(fields)
+        is_read = False
+        if is_media:
+            read = _read_entry(fields)
+            self.media.extend(read.media)
+            is_read = not read.unreadable
         is_text = "text" in (fields.get("type"), fields.get("source_type"))
         out: dict[str, object] = {}
         for key, item in fields.items():
@@ -291,6 +259,9 @@ class _Cleaner:
             if is_data and isinstance(item, str | bytes):
                 self._blocks += 1
                 out[key] = _FILE_REMOVED
+                if is_media and isinstance(item, str) and not (is_read and is_the_file(item, key)):
+                    words = readable(split_content(item).text, is_address=False)
+                    out[key] = words or _FILE_REMOVED
             elif key in _NESTED_KEYS and isinstance(item, Mapping):
                 out[key] = self.redact_file(dict(cast("Mapping[str, object]", item)))
             else:
