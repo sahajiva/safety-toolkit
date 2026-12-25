@@ -255,7 +255,7 @@ def test_unhashable_scrubbed_keys(key: object) -> None:
 
 
 def test_keys_that_read_alike_are_all_kept() -> None:
-    value = {b"aaa": 1, b"bbb": 2}
+    value = {b"\x00aa": 1, b"\x00bb": 2}
     before = copy.deepcopy(value)
     marker = "'[binary data, 3 bytes]'"
     assert split_content(value).text == f"{{{marker}: 1, {marker}: 2}}"

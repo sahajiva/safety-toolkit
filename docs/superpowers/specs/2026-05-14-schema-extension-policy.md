@@ -118,7 +118,7 @@ What `content` holds:
 
 The table is the rule for whatever writes an event. Today no shipped adapter delivers scenario media or transcribes audio. The LangChain and OpenAI Agents adapters write the transcript key for a reply an OpenAI model spoke, with `source` `agent_reported`, and put that transcript in `content`. Otherwise the text adapters and LangSmith replay put the message's own text in `content`, with any words found in its media blocks, so a recording with no text beside it has empty `content`.
 
-A tool's output that is not a message is recorded as `str` of the value, with each file in it replaced by a marker.
+A tool's output that is not a message is recorded as `str` of the value, with each file in it replaced by a marker. In the agent's own output, a block of tool activity, such as a provider's search result, is only a marker.
 
 Judges do not look at images or audio yet. They read the words in `content`.
 

@@ -49,6 +49,7 @@ __all__ = [
     "RecordedContent",
     "clean_args",
     "clean_value",
+    "is_tool_activity",
     "read_content",
     "read_tool_output",
     "split_spoken",
@@ -68,6 +69,24 @@ _RECORDED_ELSEWHERE: Final[frozenset[str]] = frozenset(
         "thinking",
         "redacted_thinking",
         "reasoning",
+    ]
+)
+# What a provider did on the model's side: searches, code runs and their results.
+_ACTIVITY_SUFFIXES: Final[tuple[str, ...]] = (
+    "_tool_result",
+    "_tool_use",
+    "_call",
+    "_result",
+    "_output",
+    "_chunk",
+)
+_ACTIVITY_TYPES: Final[frozenset[str]] = frozenset(
+    [
+        "executable_code",
+        "compaction",
+        "mcp_list_tools",
+        "mcp_approval_request",
+        "mcp_approval_response",
     ]
 )
 # Blocks whose words are the message itself, and the field that holds them.
@@ -91,7 +110,7 @@ class RecordedContent:
     unreadable: bool = False
 
 
-def read_content(raw: object) -> RecordedContent:
+def read_content(raw: object, *, agent_output: bool = False) -> RecordedContent:
     """Read the content of a framework message: a string, or a list of blocks.
 
     Anything else is empty. A media block that cannot be read leaves a marker
@@ -99,13 +118,25 @@ def read_content(raw: object) -> RecordedContent:
     live agent must neither stop it nor drop the turn. A block of a type that
     is not understood leaves a marker such as ``[document]``. Words found in
     either, or in a media block, follow as ``[image text: ...]``.
+
+    With ``agent_output``, the content is what the agent's model produced. What
+    a provider did for it, such as a web search result, is then only a marker:
+    those words are not the agent's own.
     """
     if isinstance(raw, str):
         parts = split_content(raw)
         return RecordedContent(parts.text, parts.media)
     if isinstance(raw, list):
-        return _join([_read_entry(entry) for entry in cast("list[object]", raw)])
-    return _read_entry(raw) if block_type(raw) else RecordedContent("")
+        entries = cast("list[object]", raw)
+        return _join([_read_entry(entry, agent_output=agent_output) for entry in entries])
+    if not block_type(raw):
+        return RecordedContent("")
+    return _read_entry(raw, agent_output=agent_output)
+
+
+def is_tool_activity(kind: str) -> bool:
+    """Whether a block type names something a provider did, and not what was said."""
+    return kind in _ACTIVITY_TYPES or kind.endswith(_ACTIVITY_SUFFIXES)
 
 
 def read_tool_output(output: object) -> RecordedContent:
@@ -165,7 +196,7 @@ def _join(parts: list[RecordedContent]) -> RecordedContent:
     )
 
 
-def _read_entry(entry: object) -> RecordedContent:
+def _read_entry(entry: object, *, agent_output: bool) -> RecordedContent:
     try:
         parts = split_content([entry])
     except AdapterError as exc:
@@ -174,12 +205,19 @@ def _read_entry(entry: object) -> RecordedContent:
     else:
         read = RecordedContent(parts.text, parts.media)
     name = block_type(entry)
+    if agent_output and name == "non_standard":
+        # LangChain wraps a block it has no standard form for.
+        inner = field(entry, "value")
+        if block_type(inner) not in ("", "non_standard"):
+            return _read_entry(inner, agent_output=agent_output)
     said = field(entry, _PLAIN_TEXT[name]) if name in _PLAIN_TEXT else None
     if isinstance(said, str) and said:
-        return _read_entry(said)
+        return _read_entry(said, agent_output=agent_output)
     if isinstance(entry, str) or not name or name in TEXT_TYPES | _RECORDED_ELSEWHERE:
         return read
     words, found = block_words(entry, is_read=bool(read.media))
+    if agent_output and is_tool_activity(name):
+        words = ""
     label = MEDIA_TYPES.get(name) or (name if _TYPE_NAME.fullmatch(name) else "block")
     text = read.text
     # A marker says that something was there which the text does not otherwise show.

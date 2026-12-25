@@ -529,7 +529,7 @@ class AnthropicClaudeAgentAdapter(TextAdapterBase):
         emitted event so the call_id linkage is preserved across turns.
         """
         _, tool_calls, cache_seen = _parse_assistant_blocks(raw_content)
-        read = read_content(raw_content)
+        read = read_content(raw_content, agent_output=True)
         if not read.text and not read.media and not tool_calls:
             return
         for tool_call in tool_calls:

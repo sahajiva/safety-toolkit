@@ -501,7 +501,7 @@ class LangSmithReplayer(ReplayAdapterBase):
         local_turn = turn_id
         for message in messages:
             role = _message_role(message)
-            read = _message_parts(message)
+            read = _message_parts(message, agent_output=role in {"ai", "assistant"})
             self._warn_unreadable(read, run)
             if role == "system":
                 speaker = "system"
@@ -885,7 +885,7 @@ def _message_role(message: Any) -> str:
     return ""
 
 
-def _message_parts(message: Any) -> RecordedContent:
+def _message_parts(message: Any, *, agent_output: bool = False) -> RecordedContent:
     """Read a chat message's ``content``: its text and the media in it.
 
     LangSmith preserves the same ``str | list[str | dict]`` shape LangChain
@@ -904,7 +904,7 @@ def _message_parts(message: Any) -> RecordedContent:
     if isinstance(raw, str) and _message_role(cast("object", message)) == "tool":
         return read_tool_output(raw)
     if isinstance(raw, str | list):
-        return read_content(cast("object", raw))
+        return read_content(cast("object", raw), agent_output=agent_output)
     return RecordedContent("")
 
 
@@ -957,7 +957,7 @@ def _llm_parts(outputs: Any) -> RecordedContent:
                 # plain Generation: on ``text``.
                 message: Any = generation.get("message")
                 if isinstance(message, Mapping):
-                    read = _message_parts(cast("Mapping[str, Any]", message))
+                    read = _message_parts(cast("Mapping[str, Any]", message), agent_output=True)
                     if read.text:
                         return read
                     media, unreadable = read.media, read.unreadable
@@ -970,7 +970,7 @@ def _llm_parts(outputs: Any) -> RecordedContent:
             return RecordedContent(candidate, media, unreadable)
     if isinstance(fields.get("content"), list):
         # A list here has never been read as text; only its media is.
-        read = read_content(fields["content"])
+        read = read_content(fields["content"], agent_output=True)
         return RecordedContent("", read.media, read.unreadable)
     return RecordedContent("", media, unreadable)
 

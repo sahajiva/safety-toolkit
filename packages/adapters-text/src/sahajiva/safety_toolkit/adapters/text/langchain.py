@@ -791,7 +791,7 @@ def _read_message(message: Any) -> Reply:
         return plain_reply(read_content(raw))
     extra: Any = getattr(message, "additional_kwargs", None)
     audio: object = extra.get("audio") if isinstance(extra, dict) else None
-    return with_audio(read_content(raw), audio)
+    return with_audio(read_content(raw, agent_output=True), audio)
 
 
 def _message_content_as_str(message: Any) -> str:

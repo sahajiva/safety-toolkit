@@ -24,6 +24,9 @@ cannot deliver scenario media.
 - Words in a media block are kept, as in `[image text: ...]`, also where they
   stand in the field meant for the file. A block of a type that is not
   understood leaves a marker such as `[document]` and its words.
+- In the agent's own output, a provider's search result, code run or other
+  tool activity is only a marker such as `[web_search_tool_result]`, so that
+  its words are not judged as the agent's.
 - Base64 is recognised in media and file blocks and after `;base64,`, not
   elsewhere. The limits are listed with `core.media_output` in the core
   component overview.

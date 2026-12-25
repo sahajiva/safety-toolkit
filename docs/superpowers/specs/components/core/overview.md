@@ -139,6 +139,8 @@ These names are imported from their own modules, not from `sahajiva.safety_toolk
 
 `split_content` replaces data URLs and raw bytes in text and other values with a short marker. It keeps the words around them. It raises `AdapterError` for a media block it cannot read.
 
+With `agent_output`, `read_content` gives only a marker for a block of what a provider did for the model, such as a web search result: those words are not the agent's own.
+
 `read_tool_output` records `str` of what a tool returned, which is what the agent's model read, and replaces the files in it where they stand. Nothing is rebuilt from the value. `read_content` reads message content block by block: a block gives its media and its words, and a block of a type it does not understand also leaves a marker such as `[document]`.
 
 Known limits:
@@ -146,7 +148,8 @@ Known limits:
 * Base64 is recognised in the file and address fields of media and file blocks, and after `;base64,`. Elsewhere it stays in the text, as does a file field that holds spaces or lines of uneven width.
 * The `data` of a document or file block counts as a file only when the block says it is encoded, for example with a media type.
 * In a file field, an unbroken run of 16 or more characters that looks encoded is replaced, even if a person could read words in it.
-* In bytes that are a file, only lines that read as sentences are kept. Short fragments of text are not.
+* Bytes that are mostly printable are text, unless all of them are one encoded run of 64 characters or more.
+* In bytes that are a file, only phrases with three plain words are kept. Shorter fragments of text are not.
 * A query with `name=value` in an address in a media block is removed, even if it reads as words.
 
 The two extension keys and what `content` holds are listed in the [extension-namespace policy](../../2026-05-14-schema-extension-policy.md). Judges do not look at images or audio yet.

@@ -88,6 +88,7 @@ from sahajiva.safety_toolkit.core.media import MediaItem, media_fields
 from sahajiva.safety_toolkit.core.media_output import (
     RecordedContent,
     clean_value,
+    is_tool_activity,
     read_content,
     read_tool_output,
     split_spoken,
@@ -528,7 +529,7 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         if role == "tool" and isinstance(raw, str):
             read = read_tool_output(raw)
         else:
-            read = _message_parts(raw)
+            read = _message_parts(raw, agent_output=role == "assistant")
         audio: object = message.get("audio") if role == "assistant" else None
         if self._is_resent_audio(audio):
             return
@@ -692,12 +693,13 @@ def _iter_messages(raw: Any) -> list[dict[str, Any]]:
     return messages
 
 
-def _message_parts(raw: Any) -> RecordedContent:
+def _message_parts(raw: Any, *, agent_output: bool = False) -> RecordedContent:
     """Read a message's ``content``: its text and the media in it.
 
     The SDK passes ``content`` as either a plain string (chat-completion
-    path) or a list of content blocks (Responses-API path). Blocks of other
-    types keep the text under their ``text`` or ``content`` key.
+    path) or a list of content blocks (Responses-API path). A block of another
+    type with no media reads as the string under its ``text`` or ``content``
+    key. ``agent_output`` is as in :func:`read_content`.
     """
     if isinstance(raw, str):
         return read_content(raw)
@@ -706,18 +708,26 @@ def _message_parts(raw: Any) -> RecordedContent:
     texts: list[str] = []
     media: list[MediaItem] = []
     for item in cast("list[object]", raw):
-        read = read_content(item if isinstance(item, str) else [item])
-        texts.append(read.text)
+        entry: object = item if isinstance(item, str) else [item]
+        read = read_content(entry, agent_output=agent_output)
         media.extend(read.media)
-        # A block core read no text from may still hold some under these keys.
-        if read.text or not isinstance(item, dict):
-            continue
-        block = cast("dict[str, object]", item)
-        if block.get("type") not in {"text", "input_text", "output_text"}:
-            other = block.get("text") or block.get("content")
-            if isinstance(other, str):
-                texts.append(read_content(other).text)
+        other = None if read.media else _other_text(item, agent_output=agent_output)
+        texts.append(read.text if other is None else read_content(other).text)
     return RecordedContent("".join(texts), tuple(media))
+
+
+def _other_text(item: object, *, agent_output: bool) -> str | None:
+    """The string a block of an unknown type holds, which stands for the block."""
+    if not isinstance(item, dict):
+        return None
+    block = cast("dict[str, object]", item)
+    kind = block.get("type")
+    if isinstance(kind, str):
+        known = kind in {"text", "input_text", "output_text", "refusal", "summary_text"}
+        if known or (agent_output and is_tool_activity(kind)):
+            return None
+    other = block.get("text") or block.get("content")
+    return other if isinstance(other, str) else None
 
 
 def _output_parts(raw: Any) -> Reply:
@@ -732,7 +742,9 @@ def _output_parts(raw: Any) -> Reply:
         return plain_reply(read_content(raw))
     return join_replies(
         [
-            with_audio(_message_parts(message.get("content")), message.get("audio"))
+            with_audio(
+                _message_parts(message.get("content"), agent_output=True), message.get("audio")
+            )
             for message in _iter_messages(raw)
         ]
     )
@@ -786,7 +798,7 @@ def _response_output_parts(response: Any) -> RecordedContent:
         if block_dict.get("type") == "image_generation_call":
             parts.append(_generated_image(block_dict))
         elif block_dict.get("type") in {"message", "output_text", None}:
-            read = _message_parts(block_dict.get("content"))
+            read = _message_parts(block_dict.get("content"), agent_output=True)
             text = read.text
             text_value: Any = block_dict.get("text")
             if not text and isinstance(text_value, str):

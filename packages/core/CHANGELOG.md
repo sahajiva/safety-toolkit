@@ -31,7 +31,8 @@ audio yet. They read the words in `content`.
   data URL is followed by its words.
 - `core.media_output`: what a recorder reads from tool output, message content
   and tool arguments. Tool output is recorded as `str` writes it, with each file
-  in it replaced by a marker. Known limits: base64 is recognised only in media
+  in it replaced by a marker. In agent output, tool activity of a provider is
+  only a marker. Known limits: base64 is recognised only in media
   and file blocks and after `;base64,`, and the last short line of a wrapped
   data URL payload can stay.
 - `MediaStore.read` refuses a path that is not a regular file.
