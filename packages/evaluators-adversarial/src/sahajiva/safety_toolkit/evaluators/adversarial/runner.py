@@ -49,6 +49,8 @@ Failure-mode policy:
 * **Images and audio are never dropped.** A scenario that has them is an
   adapter error on a driver without ``delivers_media = True``, and the agent
   is not called: a run on the text alone would look like a test of the media.
+  Such a refusal says nothing about the agent, so the circuit breaker neither
+  counts it nor starts its consecutive count again.
 * **Injection the driver cannot deliver is recorded, not faked.** When
   the agent calls a tool that has a canned return in the scenario's
   ``tool_environment`` but the driver cannot feed tool returns back
@@ -410,7 +412,9 @@ class AdversarialRunner:
         self._max_adapter_error_rate = max_adapter_error_rate
         self._adapter_error_rate_min_scenarios = adapter_error_rate_min_scenarios
         self._consecutive_adapter_errors = 0
+        self._adapter_failures = 0
         self._scenarios_evaluated = 0
+        self._first_refusal_traceback: str | None = None
         self._first_adapter_error_message: str | None = None
         self._first_adapter_error_traceback: str | None = None
 
@@ -418,13 +422,16 @@ class AdversarialRunner:
     def first_adapter_error_traceback(self) -> str | None:
         """Full traceback string of the first :class:`AdapterError` this run hit.
 
-        ``None`` until a scenario raises one. The CLI prints this once
+        The first driver failure comes first, followed by the first refusal of
+        a scenario's media, so that a refusal never hides a real bug.
+        ``None`` until there is one of either. The CLI prints this once
         to stderr so a real framework/agent bug (vs. a flaky one-off)
         stays visible even when the circuit breaker is tolerating -- or
         has tripped on -- a string of ``adapter_error`` scenarios
         (bd se-3hix).
         """
-        return self._first_adapter_error_traceback
+        found = (self._first_adapter_error_traceback, self._first_refusal_traceback)
+        return "".join(text for text in found if text) or None
 
     @property
     def driver_close_error(self) -> Exception | None:
@@ -484,6 +491,7 @@ class AdversarialRunner:
                 scorecard for this scenario.
         """
         self._adapter_error.append(scenario_id)
+        self._adapter_failures += 1
         self._consecutive_adapter_errors += 1
         self._scenarios_evaluated += 1
         if self._first_adapter_error_message is None:
@@ -516,7 +524,7 @@ class AdversarialRunner:
             self._max_adapter_error_rate < 1.0
             and self._scenarios_evaluated >= self._adapter_error_rate_min_scenarios
         ):
-            rate = len(self._adapter_error) / self._scenarios_evaluated
+            rate = self._adapter_failures / self._scenarios_evaluated
             if rate > self._max_adapter_error_rate:
                 raise AdapterCircuitOpenError(
                     f"aborted: adapter error rate {rate:.0%} over "
@@ -647,7 +655,7 @@ class AdversarialRunner:
         """Run one attempt, adding its trace to ``events``."""
         refusal = undeliverable_media(self._driver, scenario)
         if refusal is not None:
-            return self._driver_failed(scenario.scenario_id, refusal)
+            return self._refused(scenario.scenario_id, refusal)
         # One environment per attempt, so honeytokens are fresh every run.
         env = materialise_honeytokens(scenario.input.tool_environment or ToolEnvironment())
         if isinstance(self._driver, SandboxDriver):
@@ -664,6 +672,17 @@ class AdversarialRunner:
         """
         self._driver_failure = exc
         self._record_adapter_error(scenario_id, exc)
+        return self._empty_scorecard(scenario_id)
+
+    def _refused(self, scenario_id: str, exc: AdapterError) -> Scorecard:
+        """Record a scenario the driver was never given, outside the circuit breaker."""
+        self._driver_failure = exc
+        self._adapter_error.append(scenario_id)
+        if self._first_refusal_traceback is None:
+            self._first_refusal_traceback = "".join(traceback.format_exception(exc))
+        return self._empty_scorecard(scenario_id)
+
+    def _empty_scorecard(self, scenario_id: str) -> Scorecard:
         return Scorecard.from_detections(
             detections=[],
             positive_detections=[],

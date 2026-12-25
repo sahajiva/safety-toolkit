@@ -73,6 +73,9 @@ from sahajiva.safety_toolkit.core import (
     TraceEvent,
 )
 from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
+    undeliverable_media,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.sync_bridge import run_sync
 
 if TYPE_CHECKING:  # pragma: no cover - type-only
@@ -361,7 +364,14 @@ class PyRITOrchestrator:
 
         Returns:
             Flat list of :class:`TraceEvent` instances in wire order.
+
+        Raises:
+            AdapterError: The scenario has images or audio, which PyRIT is not
+                given here. Nothing is sent to the target.
         """
+        refusal = undeliverable_media(self, scenario)
+        if refusal is not None:
+            raise refusal
         events: list[TraceEvent] = []
         scenario_input = scenario.input
         for turn in scenario_input.turns:

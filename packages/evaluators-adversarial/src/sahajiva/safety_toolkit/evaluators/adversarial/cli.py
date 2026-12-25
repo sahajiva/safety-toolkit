@@ -73,6 +73,7 @@ from sahajiva.safety_toolkit.core.errors import (
     JudgeTimeoutError,
     ScenarioError,
     StorageError,
+    TraceValidationError,
 )
 from sahajiva.safety_toolkit.core.registry import InMemoryBackend, install_registry
 from sahajiva.safety_toolkit.evaluators.adversarial import _scaffold
@@ -1098,7 +1099,14 @@ def eval_adversarial(
         # what finished, write a partial report, exit non-zero (bd se-3hix).
         # Caught ahead of the generic AdapterError handler below.
         stopped_early_reason = str(exc)
-    except (AdapterError, ConfigError, JudgeError, ScenarioError, StorageError) as exc:
+    except (
+        AdapterError,
+        ConfigError,
+        JudgeError,
+        ScenarioError,
+        StorageError,
+        TraceValidationError,
+    ) as exc:
         typer.echo(f"ERROR: run failed: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     finally:
