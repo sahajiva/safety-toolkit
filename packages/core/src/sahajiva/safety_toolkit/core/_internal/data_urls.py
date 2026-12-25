@@ -19,6 +19,8 @@ from sahajiva.safety_toolkit.core.media import MediaItem
 
 # Where a data URL says its payload is base64, however long the header before it.
 BASE64_MARKER: Final[re.Pattern[str]] = re.compile(r";\s*base64\s*,", re.IGNORECASE)
+_URL_SAFE: Final[dict[int, int]] = str.maketrans("-_", "+/")
+_MIN_UNPADDED: Final[int] = 32
 _TYPE: Final[re.Pattern[str]] = re.compile(r"data:([\w.+-]{1,127}/[\w.+*-]{1,127})?", re.IGNORECASE)
 
 
@@ -57,6 +59,10 @@ def decode_payload(payload: str, *, is_base64: bool) -> bytes | None:
     try:
         # JSON text can write "/" as "\\/".
         encoded = "".join(unquote(payload.replace("\\/", "/")).split())
+        encoded = encoded.translate(_URL_SAFE)
+        # A short run without its padding may be a word.
+        if len(encoded) >= _MIN_UNPADDED:
+            encoded += "=" * (-len(encoded) % 4)
         return base64.b64decode(encoded, validate=True)
     except (binascii.Error, ValueError):
         return None

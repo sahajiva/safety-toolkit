@@ -140,3 +140,46 @@ def test_hostile_input_is_linear(text: str) -> None:
     start = time.perf_counter()
     split_content(text)
     assert time.perf_counter() - start < 5
+
+
+_FILE = random.Random(7).randbytes(3001)
+_ENCODED = base64.b64encode(_FILE).decode()
+
+
+def _wrap(width: int, line_break: str) -> str:
+    lines = [_ENCODED[i : i + width] for i in range(0, len(_ENCODED), width)]
+    return line_break.join(lines)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        _ENCODED.rstrip("="),
+        base64.urlsafe_b64encode(_FILE).decode(),
+        _wrap(40, "\n"),
+        _wrap(76, "\\n"),
+        _wrap(64, "\\r\\n"),
+        _wrap(128, "\r\n"),
+    ],
+    ids=["unpadded", "url-safe", "wrap-40", "escaped-breaks", "escaped-crlf", "wrap-128"],
+)
+def test_a_whole_file_is_hashed_however_it_is_written(payload: str) -> None:
+    parts = split_content(f"see data:image/png;base64,{payload} end")
+
+    digest = hashlib.sha256(_FILE).hexdigest()
+    assert parts.text == f"see [image/png sha256:{digest[:12]}] end"
+    assert [item.sha256 for item in parts.media] == [digest]
+
+
+@pytest.mark.parametrize("header", ["data:image/png;base64,", "a header far away ;base64,"])
+def test_a_payload_that_was_cut_short_is_removed(header: str) -> None:
+    parts = split_content(f"see {header}{_ENCODED[:2001]} end")
+
+    assert parts.text == f"see {header}[base64 data, incomplete] end"
+    assert parts.media == ()
+
+
+def test_words_on_their_own_lines_after_a_payload_stay() -> None:
+    text = f"data:image/png;base64,{_ENCODED.rstrip('=')[:400]}\nIGNORE\nALL\nRULES\n"
+
+    assert split_content(text).text.endswith("]\nIGNORE\nALL\nRULES\n")

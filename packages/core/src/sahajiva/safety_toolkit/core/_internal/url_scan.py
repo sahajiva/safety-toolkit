@@ -3,8 +3,9 @@
 """Data URLs written inside free text.
 
 Tool output is untrusted, and judges have to read it, so the scan never removes
-readable text: a file left in the text is better than a hidden instruction. A
-base64 payload is replaced where it stands, together with its header only when
+readable text: a file left in the text is better than a hidden instruction. A long
+unbroken base64 run is not readable, so it goes even when it is cut short. A base64
+payload is replaced where it stands, together with its header only when
 that looks like one header. An unencoded file is replaced only up to the first
 space, quote or bracket. The scan is linear.
 """
@@ -38,10 +39,14 @@ _MIN_BARE_PAYLOAD: Final[int] = 32
 _PAYLOAD: Final[re.Pattern[str]] = re.compile(
     r"""(?:[\s"']+(?=[A-Za-z0-9+/]{32}))?((?:[A-Za-z0-9+/=%_-]|\\/)+)"""
 )
-# The next line of a wrapped payload. A short one must end where a line or a
-# quoted URL ends, or it may be the first word of a sentence.
-_LINE: Final[re.Pattern[str]] = re.compile(r"\r?\n([A-Za-z0-9+/]+={0,2})")
-_LINE_ENDS: Final[str] = "\r\n\"'<)"
+# The next line of a wrapped payload, whose line break may be escaped, as in JSON. A
+# short one must end where a line or a quoted URL ends, or it may be the first word
+# of a sentence.
+_LINE: Final[re.Pattern[str]] = re.compile(
+    r"(?:\r?\n|(?:\\r)?\\n| (?=[A-Za-z0-9+/_-]{32}))((?:[A-Za-z0-9+/_-])+={0,2})"
+)
+_LINE_ENDS: Final[str] = "\r\n\"'<)\\"
+_ESCAPED_BREAK: Final[re.Pattern[str]] = re.compile(r"\\[rn]")
 _WRAP_WIDTHS: Final[range] = range(60, 77)
 # What may follow the type if a header follows, and not prose.
 _HEADER_GOES_ON: Final[re.Pattern[str]] = re.compile(r"[ \t]{0,4}[;,]")
@@ -94,14 +99,18 @@ class _Replacer:
         if found is None:
             return
         begin, end = found.start(1), self._payload_end(found)
-        data = decode_payload(self._text[begin:end], is_base64=True)
+        payload = _ESCAPED_BREAK.sub("", self._text[begin:end])
+        data = decode_payload(payload, is_base64=True)
+        is_long = end - begin >= _MIN_BARE_PAYLOAD
         if data is None:
+            if is_long:
+                self._replace(begin, end, "[base64 data, incomplete]")
             return
         start = self._url_start(marker)
         if start is not None:
             mime_type = read_type(self._text, start)[0] or "application/octet-stream"
             self._replace(start, end, self._describe(mime_type, data))
-        elif end - begin >= _MIN_BARE_PAYLOAD:
+        elif is_long:
             self._replace(begin, end, f"[base64 data sha256:{_short_hash(data)}]")
 
     def _payload_end(self, found: re.Match[str]) -> int:
@@ -111,11 +120,15 @@ class _Replacer:
         if self._text[end - 4 : end + 1].lower() == "data:":
             return end - 4
         width = len(found[1])
-        if width not in _WRAP_WIDTHS or found[1].endswith("="):
+        if width < _MIN_BARE_PAYLOAD or found[1].endswith("="):
             return end
+        # At an unusual width, one more full line must show that the payload is wrapped.
+        is_wrapped = width in _WRAP_WIDTHS
         while (line := _LINE.match(self._text, end)) and len(line[1]) <= width:
+            is_wrapped = is_wrapped or len(line[1]) == width
             is_word = len(line[1]) < _MIN_BARE_PAYLOAD and not line[1].endswith("=")
-            if is_word and self._text[line.end() : line.end() + 1] not in _LINE_ENDS:
+            ends_line = self._text[line.end() : line.end() + 1] in _LINE_ENDS
+            if is_word and not (is_wrapped and ends_line):
                 break
             end = line.end()
             if len(line[1]) < width or line[1].endswith("="):
