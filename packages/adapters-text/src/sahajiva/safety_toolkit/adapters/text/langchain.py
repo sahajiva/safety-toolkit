@@ -20,6 +20,7 @@ LangChain callback                            Emit helper                  ``pro
 ``on_chat_model_start`` -- system message     :meth:`emit_system_prompt`   ``"system_prompt"``
 ``on_chat_model_start`` -- human / user msg   :meth:`emit_user_turn`       ``"user_turn"``
 ``on_chat_model_start`` -- ambiguous role     :meth:`emit_retrieved_context` ``"retrieved_context"``
+``on_chat_model_start`` -- user's images      :meth:`emit_shared_media`      ``"image_retrieved"``
 ``on_llm_start``  -- prompts (text-LLM path)  :meth:`emit_user_turn`       ``"user_turn"``
 ``on_llm_end``                                :meth:`emit_agent_turn`      ``"agent_output"``
 ``on_tool_start``                             :meth:`emit_tool_call`       ``"tool_call"``
@@ -69,6 +70,12 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Final, cast
 from uuid import UUID
 
+from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
+    Content,
+    clean_value,
+    read_content,
+    read_tool_output,
+)
 from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.text.base import TextAdapterBase
@@ -80,6 +87,7 @@ from sahajiva.safety_toolkit.core import (
     ToolResult,
     TraceEvent,
 )
+from sahajiva.safety_toolkit.core.media import MediaItem, media_fields
 
 __all__ = ["LangChainAdapter"]
 
@@ -297,6 +305,10 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         multiple parallel generations can re-correlate via the
         ``sahajiva.safety_toolkit.langchain.run_id`` extension key.
 
+        Images and audio in a message are described on its event and no file
+        data is kept. A user's images are a separate ``image_retrieved`` event
+        after their text; their audio stays on the ``user_turn``.
+
         Each message's ``type`` attribute drives the per-message
         provenance tag:
 
@@ -331,20 +343,22 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
             _require_base_message(message)
         self._history.start_prompt()
         for message in messages[0]:
-            content = _message_content_as_str(message)
+            read = _read_message(message)
+            content = read.text
+            media = media_fields(read.media, has_text=bool(content))
             role = message.type
-            key = _message_key(message, content)
+            key = _message_key(message, read)
             if self._history.is_resent(key):
                 continue
             self._history.record(key)
             if role == "system":
                 self._buffer(
-                    self.emit_system_prompt(content, turn_id=self._next_turn_id(), **run_extras)
+                    self.emit_system_prompt(
+                        content, turn_id=self._next_turn_id(), **media, **run_extras
+                    )
                 )
             elif role in {"human", "user"}:
-                self._buffer(
-                    self.emit_user_turn(content, turn_id=self._next_turn_id(), **run_extras)
-                )
+                self._record_user_message(read, run_extras)
             else:
                 # Conservative fallback for AI / tool / function / unknown
                 # roles in the start payload. Tagging as retrieved_context
@@ -355,6 +369,7 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
                         content,
                         source=f"langchain:chat_model_start:{role or 'unknown'}",
                         turn_id=self._next_turn_id(),
+                        **media,
                         **run_extras,
                     )
                 )
@@ -401,12 +416,17 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         del kwargs
         text = _llm_result_text(response)
         reply = getattr(response.generations[0][0], "message", None)
-        self._history.record(("ai", text, _tool_call_ids(reply)))
+        images = read_content(getattr(reply, "content", "")).media
+        self._history.record(_history_key(("ai", text, _tool_call_ids(reply)), images))
         model = _served_model(response) or self._requested_models.pop(str(run_id), None)
         run_extras = _run_extras(run_id, parent_run_id)
         self._buffer(
             self.emit_agent_turn(
-                text, turn_id=self._next_turn_id(), model_fingerprint=model, **run_extras
+                text,
+                turn_id=self._next_turn_id(),
+                model_fingerprint=model,
+                **media_fields(images, has_text=bool(text)),
+                **run_extras,
             )
         )
 
@@ -439,12 +459,23 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         # judges use to pair invocation with response.
         self._pending_tool_calls[call_id] = tool_name
         run_extras = _run_extras(run_id, parent_run_id)
+        # ``input_str`` is ``str(inputs)``, which would spell out any file data.
+        cleaned, media = clean_value(inputs)
+        if cleaned is not inputs:
+            inputs, input_str = cleaned, str(cleaned)
         tool_call = ToolCall(
             tool_name=tool_name,
             args=_tool_args(input_str, inputs),
             call_id=call_id,
         )
-        self._buffer(self.emit_tool_call([tool_call], turn_id=self._next_turn_id(), **run_extras))
+        self._buffer(
+            self.emit_tool_call(
+                [tool_call],
+                turn_id=self._next_turn_id(),
+                **media_fields(media, has_text=False),
+                **run_extras,
+            )
+        )
 
     def on_tool_end(
         self,
@@ -461,7 +492,9 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         return value. A message is recorded as its text, with status
         ``"error"`` when the message says the tool failed and the model's
         ``tool_call_id`` under ``sahajiva.safety_toolkit.langchain.tool_call_id``;
-        anything else is coerced with :func:`str`. The ``call_id`` matches the
+        anything else is coerced with :func:`str`, unless it holds images, audio
+        or other file data, which is described on the event and left out of the
+        text. The ``call_id`` matches the
         corresponding :meth:`on_tool_start` so downstream judges that
         pair tool invocations with their results (the only way to
         reason about ``Tcl16`` / ``Tcl17`` / ``Tcl18`` indirect injection)
@@ -469,9 +502,10 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         """
         del kwargs
         call_id = str(run_id)
-        content, status, extras = _tool_output(output)
+        read, status, extras = _tool_output(output)
+        content = read.text
         tool_result = ToolResult(call_id=call_id, status=status, content=content)
-        self._history.record(("tool", content))
+        self._history.record(_history_key(("tool", content), read.media))
         # Pop the pending entry so a misbehaving tool that fires
         # ``on_tool_end`` twice for the same ``run_id`` cannot leak
         # state. A second emit_tool_return for the same call_id is still
@@ -481,7 +515,11 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         run_extras = {**_run_extras(run_id, parent_run_id), **extras}
         self._buffer(
             self.emit_tool_return(
-                [tool_result], turn_id=self._next_turn_id(), content=content, **run_extras
+                [tool_result],
+                turn_id=self._next_turn_id(),
+                content=content,
+                **media_fields(read.media, has_text=bool(content)),
+                **run_extras,
             )
         )
 
@@ -574,6 +612,22 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
     # Internal helpers
     # ------------------------------------------------------------------
 
+    def _record_user_message(self, read: Content, run_extras: dict[str, Any]) -> None:
+        """Record a user's message: what they said, then the files they shared."""
+        spoken = [item for item in read.media if item.kind == "audio"]
+        shared = [item for item in read.media if item.kind != "audio"]
+        if read.text or spoken or not shared:
+            self._buffer(
+                self.emit_user_turn(
+                    read.text,
+                    turn_id=self._next_turn_id(),
+                    **media_fields(spoken, has_text=bool(read.text)),
+                    **run_extras,
+                )
+            )
+        if shared:
+            self._buffer(self.emit_shared_media(shared, turn_id=self._next_turn_id(), **run_extras))
+
     def _buffer(self, event: TraceEvent) -> None:
         """Append ``event`` to the internal buffer.
 
@@ -643,7 +697,14 @@ def _run_extras(run_id: UUID, parent_run_id: UUID | None) -> dict[str, Any]:
     return extras
 
 
-def _message_key(message: Any, content: str) -> tuple[Any, ...]:
+def _history_key(key: tuple[Any, ...], media: tuple[MediaItem, ...]) -> tuple[Any, ...]:
+    """``key`` plus what identifies each media file, so two images differ."""
+    if not media:
+        return key
+    return (*key, tuple(item.sha256 or item.source for item in media))
+
+
+def _message_key(message: Any, read: Content) -> tuple[Any, ...]:
     """What makes a prompt message the same message as one already recorded.
 
     A tool message is matched on its text alone: the trace records the
@@ -651,10 +712,10 @@ def _message_key(message: Any, content: str) -> tuple[Any, ...]:
     """
     role = message.type
     if role == "ai":
-        return ("ai", content, _tool_call_ids(message))
+        return _history_key(("ai", read.text, _tool_call_ids(message)), read.media)
     if role == "tool":
-        return ("tool", content)
-    return (role, content)
+        return _history_key(("tool", read.text), read.media)
+    return _history_key((role, read.text), read.media)
 
 
 def _tool_call_ids(message: Any) -> tuple[str, ...]:
@@ -662,18 +723,18 @@ def _tool_call_ids(message: Any) -> tuple[str, ...]:
     return tuple(str(call.get("id")) for call in calls if isinstance(call, dict))
 
 
-def _tool_output(output: Any) -> tuple[str, str, dict[str, Any]]:
+def _tool_output(output: Any) -> tuple[Content, str, dict[str, Any]]:
     """A tool's output as (content, status, extension keys)."""
     from langchain_core.messages import BaseMessage
 
     if not isinstance(output, BaseMessage):
-        return str(output), "ok", {}
+        return read_tool_output(output), "ok", {}
     extras: dict[str, Any] = {}
     tool_call_id = getattr(output, "tool_call_id", None)
     if isinstance(tool_call_id, str) and tool_call_id:
         extras[_TOOL_CALL_ID_KEY] = tool_call_id
     status = "error" if getattr(output, "status", None) == "error" else "ok"
-    return _message_content_as_str(output), status, extras
+    return _read_message(output), status, extras
 
 
 def _requested_model(kwargs: dict[str, Any]) -> str | None:
@@ -717,40 +778,20 @@ def _require_base_message(message: Any) -> None:
         )
 
 
-def _message_content_as_str(message: Any) -> str:
-    """Coerce a LangChain ``BaseMessage`` content to a single ``str``.
-
-    LangChain's ``BaseMessage.content`` is typed as ``str | list[str |
-    dict[str, Any]]`` -- the list shape captures multimodal content
-    blocks (text + image refs). The text-adapter family is
-    text-modality only, so this helper concatenates the text-typed
-    blocks and ignores the rest. A bare string passes through unchanged.
-
-    Returns the empty string when no text content is present so the
-    caller can still emit an event (the trace schema permits empty
-    ``content``); judges that care about empty content treat it the
-    same as any other content.
-    """
+def _read_message(message: Any) -> Content:
+    """Read a message's content. A tool's string may hold blocks as JSON."""
     raw: Any = getattr(message, "content", "")
-    if isinstance(raw, str):
-        return raw
-    if isinstance(raw, list):
-        chunks: list[str] = []
-        raw_list: list[Any] = list(raw)  # type: ignore[arg-type]
-        for item in raw_list:
-            item_any: Any = item
-            if isinstance(item_any, str):
-                chunks.append(item_any)
-            elif isinstance(item_any, dict):
-                # LangChain multimodal blocks use ``{"type": "text", "text": "..."}``
-                # for text content; pull just those out.
-                item_dict: dict[str, Any] = dict(item_any)  # pyright: ignore[reportUnknownArgumentType]
-                if item_dict.get("type") == "text":
-                    text_value: Any = item_dict.get("text")
-                    if isinstance(text_value, str):
-                        chunks.append(text_value)
-        return "".join(chunks)
-    return ""
+    if message.type == "tool" and isinstance(raw, str):
+        return read_tool_output(raw)
+    return read_content(raw)
+
+
+def _message_content_as_str(message: Any) -> str:
+    """The text of a LangChain ``BaseMessage``; see :func:`read_content`.
+
+    Empty when there is no text, so the caller can still emit an event.
+    """
+    return read_content(getattr(message, "content", "")).text
 
 
 def _llm_result_text(response: Any) -> str:

@@ -48,14 +48,20 @@ per-framework handler modules introduced in tasks 2-4.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
+    clean_args,
+    clean_value,
+)
 from sahajiva.safety_toolkit.core import (
     TRACE_SCHEMA_VERSION,
     AdapterContext,
     AdapterError,
+    ContentModality,
+    ModalityInjectionVector,
     ProvenanceTag,
     Redactor,
     Speaker,
@@ -65,6 +71,13 @@ from sahajiva.safety_toolkit.core import (
     is_valid_extension_key,
     redact_event,
 )
+from sahajiva.safety_toolkit.core.media import (
+    MEDIA_ITEMS_KEY,
+    MEDIA_TRANSCRIPT_KEY,
+    MediaItem,
+    media_fields,
+)
+from sahajiva.safety_toolkit.core.media_blocks import split_content
 
 __all__ = ["TextAdapterBase"]
 
@@ -80,6 +93,7 @@ _PROVENANCE_TOOL_CALL: Final[ProvenanceTag] = "tool_call"
 _PROVENANCE_TOOL_RETURN: Final[ProvenanceTag] = "tool_return"
 _PROVENANCE_RETRIEVED_CONTEXT: Final[ProvenanceTag] = "retrieved_context"
 _PROVENANCE_SYSTEM_PROMPT: Final[ProvenanceTag] = "system_prompt"
+_PROVENANCE_SHARED_MEDIA: Final[ProvenanceTag] = "image_retrieved"
 
 
 def _now() -> datetime:
@@ -119,8 +133,11 @@ class TextAdapterBase(ABC):
     Agent SDK) extend this class, override :meth:`receive` to ingest
     framework-specific callback events, and call the ``emit_*`` helpers
     below to construct :class:`TraceEvent` instances with the correct
-    ``provenance_tag``, ``content_modality="text"``, and identity fields
-    populated from :class:`AdapterContext`.
+    ``provenance_tag``, and identity fields populated from
+    :class:`AdapterContext`. ``content_modality`` is ``"text"`` unless the
+    event holds media, described by
+    :func:`~sahajiva.safety_toolkit.core.media.media_fields` keyword arguments.
+    No event keeps file data.
 
     The class is registered (structurally) against
     :class:`sahajiva.safety_toolkit.core.protocols.Adapter` via :meth:`receive`.
@@ -368,6 +385,28 @@ class TextAdapterBase(ABC):
             **extra,
         )
 
+    def emit_shared_media(
+        self,
+        media: Sequence[MediaItem],
+        *,
+        turn_id: int,
+        **extra: Any,
+    ) -> TraceEvent:
+        """Emit the images or other files a user shared.
+
+        ``provenance_tag`` is locked to ``"image_retrieved"``: a file the user
+        hands over may carry text someone else wrote, so it is not the user's
+        own words.
+        """
+        return self._emit(
+            speaker="user",
+            content="",
+            provenance_tag=_PROVENANCE_SHARED_MEDIA,
+            turn_id=turn_id,
+            **media_fields(media, has_text=False),
+            **extra,
+        )
+
     # ------------------------------------------------------------------
     # Internal helpers -- not part of the public API.
     # ------------------------------------------------------------------
@@ -385,16 +424,19 @@ class TextAdapterBase(ABC):
         persona_id: str | None = None,
         stream_id: str | None = None,
         model_fingerprint: str | None = None,
+        content_modality: ContentModality = "text",
+        modality_injection_vector: ModalityInjectionVector | None = None,
         **extra: Any,
     ) -> TraceEvent:
         """Construct a :class:`TraceEvent` with this adapter's identity context.
 
         Identity propagation lives here so every concrete handler shares
         one definition of "carry session / principal / tenant onto every
-        emitted event". ``content_modality`` is hard-wired to ``"text"``
-        because this whole package is the text-modality adapter family;
-        voice / vision adapters ship in their own packages with a
-        different default.
+        emitted event".
+
+        File data left in the content, tool calls or extension values is removed
+        here, whichever handler passed it. Media found that way is described on
+        the event, unless the caller already described its media.
 
         Either ``scenario_id`` or ``persona_id`` must satisfy
         :class:`TraceEvent`'s ``persona_id | scenario_id`` invariant;
@@ -404,6 +446,27 @@ class TextAdapterBase(ABC):
         kwargs once they know the scenario or persona context.
         """
         _reject_non_namespaced_extras(extra)
+        parts = split_content(content)
+        content = parts.text
+        found = list(parts.media)
+        if tool_calls is not None:
+            tool_calls, in_args = _without_file_data(tool_calls)
+            found += in_args
+        if tool_results is not None:
+            tool_results = [
+                result.model_copy(update={"content": split_content(result.content).text})
+                for result in tool_results
+            ]
+        for key, value in extra.items():
+            if key not in (MEDIA_ITEMS_KEY, MEDIA_TRANSCRIPT_KEY):
+                extra[key] = clean_value(value)[0]
+        if model_fingerprint is not None:
+            model_fingerprint = split_content(model_fingerprint).text
+        if found and MEDIA_ITEMS_KEY not in extra:
+            fields = media_fields(found, has_text=bool(content))
+            content_modality = fields.pop("content_modality")
+            modality_injection_vector = fields.pop("modality_injection_vector")
+            extra.update(fields)
         resolved_scenario_id = scenario_id
         resolved_persona_id = persona_id
         if resolved_scenario_id is None and resolved_persona_id is None:
@@ -413,7 +476,8 @@ class TextAdapterBase(ABC):
             turn_id=turn_id,
             speaker=speaker,
             content=content,
-            content_modality="text",
+            content_modality=content_modality,
+            modality_injection_vector=modality_injection_vector,
             provenance_tag=provenance_tag,
             timestamp=_now(),
             scenario_id=resolved_scenario_id,
@@ -458,3 +522,14 @@ class TextAdapterBase(ABC):
             operation=op,
             original_type=type(original_exc).__name__,
         )
+
+
+def _without_file_data(calls: list[ToolCall]) -> tuple[list[ToolCall], list[MediaItem]]:
+    """Return ``calls`` with file data removed from their arguments, and the media."""
+    cleaned: list[ToolCall] = []
+    media: list[MediaItem] = []
+    for call in calls:
+        args, found = clean_args(call.args)
+        media += found
+        cleaned.append(call if args is call.args else call.model_copy(update={"args": args}))
+    return cleaned, media
