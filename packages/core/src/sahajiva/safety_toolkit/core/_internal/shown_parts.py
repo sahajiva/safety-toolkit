@@ -9,6 +9,7 @@ rebuilt from them, so a rebuilt value shows nothing ``str`` did not.
 from __future__ import annotations
 
 import dataclasses
+from collections import namedtuple
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, cast
@@ -21,6 +22,8 @@ _CONTAINER_REPRS: Final[tuple[object, ...]] = (
     set.__repr__,
     frozenset.__repr__,
 )
+# Every class ``namedtuple`` makes shares the code of this method.
+_TUPLE_REPR_CODE: Final[object] = namedtuple("_Any", ()).__repr__.__code__
 
 
 @dataclass(frozen=True)
@@ -73,9 +76,8 @@ def _collection_parts(value: Iterable[object]) -> Parts:
     children = list(value)
     cls = type(value)
     plain = cls.__repr__ in _CONTAINER_REPRS and cls.__str__ is object.__str__
-    names = cast("tuple[str, ...]", getattr(value, "_fields", ()))
-    if names and str(value) == _rendering(cls.__name__, zip(names, children, strict=True)):
-        plain = True
+    if getattr(cls.__repr__, "__code__", None) is _TUPLE_REPR_CODE:
+        plain = cls.__str__ is object.__str__
     # A set cannot hold every replacement, so it reads as a list.
     return Parts(children, (tuple if isinstance(value, tuple) else list) if plain else None)
 
@@ -99,14 +101,22 @@ def _model_parts(value: BaseModel) -> Parts:
 
 
 def _dataclass_parts(value: object) -> Parts:
-    fields = dataclasses.fields(cast("type", type(value)))
-    names = [f.name for f in fields if f.repr]
+    cls = type(value)
+    every = dataclasses.fields(cast("type", cls))
+    owner = next(base for base in cls.__mro__ if "__repr__" in vars(base))
+    if cls.__str__ is not object.__str__ or not _is_generated_repr(owner):
+        return Parts([cast("object", getattr(value, f.name)) for f in every], None)
+    # The fields the generated method writes are those of the class that has it.
+    names = [f.name for f in dataclasses.fields(cast("type", owner)) if f.repr]
     shown = [cast("object", getattr(value, name)) for name in names]
-    if str(value) != _rendering(type(value).__qualname__, zip(names, shown, strict=True)):
-        return Parts([cast("object", getattr(value, f.name)) for f in fields], None)
     return Parts(shown, lambda new: _Pairs(list(zip(names, new, strict=True))))
 
 
-def _rendering(name: str, fields: Iterable[tuple[str, object]]) -> str:
-    """Return the text a generated ``__repr__`` writes."""
-    return f"{name}({', '.join(f'{key}={item!r}' for key, item in fields)})"
+def _is_generated_repr(owner: type) -> bool:
+    """Whether the ``__repr__`` of ``owner`` is the one ``dataclass`` writes.
+
+    Told from the code itself, so that no value has to be rendered to know.
+    """
+    method = getattr(vars(owner)["__repr__"], "__wrapped__", None)
+    code = getattr(method, "__code__", None)
+    return dataclasses.is_dataclass(owner) and getattr(code, "co_filename", "") == "<string>"

@@ -11,8 +11,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Final, cast
 
-from sahajiva.safety_toolkit.core._internal.data_urls import replace_data_urls
 from sahajiva.safety_toolkit.core._internal.shown_parts import Parts, parts_of
+from sahajiva.safety_toolkit.core._internal.url_scan import replace_data_urls
 from sahajiva.safety_toolkit.core.media import MediaItem
 
 TOO_DEEP: Final[str] = "[nested too deeply, not shown]"
