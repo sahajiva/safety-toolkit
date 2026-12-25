@@ -99,6 +99,35 @@ TraceEvent(
 # -> TraceValidationError: Invalid extension key(s) on TraceEvent: random_field
 ```
 
+## Media keys (images and audio)
+
+`core` defines two keys in `sahajiva.safety_toolkit.core.media`. `TraceEvent` has no new field.
+
+| Key | Value |
+|---|---|
+| `sahajiva.safety_toolkit.media.items` | List of `{sha256, mime_type, size_bytes, path, source}`. `path` is relative to the run's media folder, or null when the file was not kept. `source` is a web address (without its query string) or a provider file id, for media the toolkit never held; then `sha256` and `size_bytes` are null. |
+| `sahajiva.safety_toolkit.media.transcript` | `{source, intended_text}`. `source` is `scenario_text`, `agent_reported` or `transcriber`. `intended_text` is the text the agent meant to speak, when known. |
+
+What `content` holds:
+
+| Event | `content` |
+|---|---|
+| Audio | The words spoken |
+| Image from a scenario | The text the author says is in the image. For a tool result, also any text returned with it |
+| Image from the agent | The agent's text reply, or empty |
+
+The table is the rule for whatever writes an event. Today no shipped adapter delivers scenario media or transcribes audio, and none writes the transcript key. The text adapters and LangSmith replay put the message's own text in `content`, so a recording with no text beside it has empty `content`.
+
+Judges do not look at images or audio yet. They read the words in `content`.
+
+* `content_modality` is `image`, `audio` or `video` for one kind of media alone. It is `mixed` for more than one kind, or for an image or video with separate text. Text beside audio alone does not make it `mixed`.
+* `modality_injection_vector` is `pixels` for images, `audio_frames` for audio and `frame_sequence` for video.
+* File bytes never go into these keys. A web address is kept as text, without its credentials, query or fragment, and is never downloaded.
+
+### Media folder of a saved trace
+
+A saved run trace keeps media files in the folder `<trace file>.media`, named by their SHA-256 hash. `saved_media_store(trace_path)` in the adversarial evaluator opens it, and reading a file checks its hash. A file is saved only when the trace writer was given the media store that holds it. A writer with a redactor saves no media file, because a redactor cannot clean a voice or a face. Without a saved file, `path` is null.
+
 ## Smell-catalog implications
 
 The "Trace schema bypass" entry in `2026-05-14-design-principles.md` §15.2 lints "fields not in the schema or `sahajiva.safety_toolkit.*` extensions." With this policy in place, that lint rule has an exact definition: a field is a valid extension iff `is_valid_extension_key(field_name)` returns `True`.

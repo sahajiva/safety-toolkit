@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Images and audio
+
+`LangSmithReplayer` now records the images and audio in a run.
+Before, only the text of a message was kept, and a file returned by a tool could
+land in the trace as base64. No file is kept: the event holds the hash, type and
+size of a file, or its source. Judges do not look at images or audio yet, and a
+replay delivers no scenario media.
+
+- A user's images are a separate `image_retrieved` event after their text.
+  Their audio stays on the `user_turn`. There is no transcript.
+- File data in tool arguments and tool output is replaced by a marker, and
+  readable text around it is kept. The file field of a media block is treated as
+  file data even if it holds words: the trace then shows only a marker such as
+  `[unreadable image]`. Known limits: base64 in free text that does not follow
+  `;base64,` is not recognised, and the last short line of a wrapped payload can
+  stay.
+- A media block that cannot be read leaves a marker such as
+  `[unreadable image]` and raises a `SchemaDowngradeWarning`.
+- The Langfuse, Phoenix and OpenTelemetry replayers are unchanged.
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the

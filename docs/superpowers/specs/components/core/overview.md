@@ -126,6 +126,20 @@ from sahajiva.safety_toolkit.core import (
 
 That's the complete public surface. Approximately **~60 exported symbols** at v0.1.0 (expanded from ~25 after adding the L1/L2/L3 registry and mapping helpers per the products-vs-infrastructure / L1-L3-as-first-class-citizens decisions in §10).
 
+### Images and audio
+
+These names are imported from their own modules, not from `sahajiva.safety_toolkit.core`.
+
+| Module | Names | What they do |
+|---|---|---|
+| `core.media` | `MEDIA_ITEMS_KEY`, `MEDIA_TRANSCRIPT_KEY`, `MediaItem`, `Transcript`, `MediaKind`, `TranscriptSource`, `media_kind`, `media_fields`, `media_items`, `media_transcript`, `MediaStore` | Describe media on a `TraceEvent` and keep files by hash |
+| `core.media_blocks` | `split_content`, `ContentParts` | Split the message content of a framework into text and media |
+| `core.scenario` | `ScenarioMedia`, `UserMedia`, `UserMediaList` | Name the files of a scenario |
+
+`split_content` replaces data URLs and raw bytes in text and other values with a short marker. It keeps the words around them. It raises `AdapterError` for a media block it cannot read. Known limits: base64 in free text that does not follow `;base64,` is not recognised, and the last short line of a wrapped payload can stay.
+
+The two extension keys and what `content` holds are listed in the [extension-namespace policy](../../2026-05-14-schema-extension-policy.md). Judges do not look at images or audio yet.
+
 ---
 
 ## 3. Module layout

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Images and audio
+
+No adapter delivers scenario media yet, and judges do not look at images or
+audio yet.
+
+- A scenario with media is reported as an adapter error on every current
+  adapter, and the agent is not called. It is never run as text only. It does
+  not count towards the circuit breaker, and `--resume` does not reuse a saved
+  result for it. `PyRITOrchestrator.run_scenario` refuses it too. A custom
+  driver that hands the agent files declares `delivers_media = True`.
+- Saved traces keep media files in `<trace file>.media`, which
+  `saved_media_store` opens. `RunTraceWriter` takes a `media_store` argument;
+  without it, saved events name no file. With a redactor, no media file is
+  saved, because a redactor cannot clean a voice or a face.
+- `BasicScenarioLoader` takes a `media_store` argument. The command keeps
+  scenario files in a temporary folder that it removes when it ends.
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the

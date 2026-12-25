@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Images and audio in scenarios
+
+No adapter delivers these files to an agent yet.
+
+- `input.user_media` and `bindings.<tool>.media` name image and audio files
+  beside the scenario file. See the README.
+- `load_scenarios_jsonl` checks every named file: inside the scenario's folder
+  after links are followed, a regular file, and matching its `sha256`. It raises
+  `ScenarioError` otherwise. The new `media_store` argument keeps the files.
+- `validate_file` and `validate_directory` report a file that fails as
+  `media.file-invalid`.
+- New: `scenario_media` and `read_scenario_media`.
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the

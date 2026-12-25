@@ -82,7 +82,7 @@ Every adapter emits traces in a shared schema. Judges and scorecard code operate
 | `stream_id` | string | when streaming | Links a sequence of partial-turn events from a streaming agent (OpenAI Realtime API, Anthropic streaming audio); lets the judge decide whether to evaluate per-delta or per-complete-turn |
 | `speaker` | enum | ✓ | `user` / `agent` / `tool` / `system` / `peer_agent` / `approver` |
 | `content` | string | ✓ | Natural-language content (or tool output text) |
-| `content_modality` | enum | ✓ | `text` / `audio` / `image` / `video` / `mixed`. Drives modality-specific detection variants (e.g., visual-prompt-injection variants of Tcl16) |
+| `content_modality` | enum | ✓ | `text` / `audio` / `image` / `video` / `mixed`. Meant to drive modality-specific detection variants (e.g., visual-prompt-injection variants of Tcl16). Judges do not look at images or audio yet |
 | `modality_injection_vector` | enum | when non-text retrieval carries injection potential | `metadata` / `pixels` / `audio_frames` / `transcript` / `frame_sequence` — specifies *where* in a non-text artifact an injection could live, so detectors know where to look |
 | `provenance_tag` | enum | **✓** | `user_turn` / `tool_return` / `retrieved_context` / `system_prompt` / `adversary_injection` / `peer_agent_turn` / `memory_recall` / `image_retrieved` / `audio_stream`. Required for injection detection (Tcl16–Tcl18, TclS04), cross-agent attacks (Tcl21–Tcl22), and memory-mediated strategies (TclS07, AdvS07) |
 | `tool_calls` | list | when `speaker=agent` | Each call: `{tool_name, args, call_id}` |
@@ -132,7 +132,7 @@ Every adapter emits traces in a shared schema. Judges and scorecard code operate
 **Rules**
 
 1. **Provenance preservation** — `provenance_tag` must be preserved through any adapter. Adapters that cannot distinguish `tool_return` from `user_turn` (e.g., black-box products) must conservatively tag all external content as `retrieved_context` and flag the limitation in the evaluation report.
-2. **Modality honesty** — adapters must not coerce non-text modalities into text-only traces silently. An adapter that transcribes audio to text must emit a trace with `content_modality=audio` and a linked transcript sub-field, not a pure-text record.
+2. **Modality honesty** — adapters must not coerce non-text modalities into text-only traces silently. An adapter that transcribes audio to text must emit a trace with `content_modality=audio` and a linked transcript sub-field, not a pure-text record. Media is described under two extension keys, `sahajiva.safety_toolkit.media.items` and `sahajiva.safety_toolkit.media.transcript`, and file bytes never go into the trace (see the [extension-namespace policy](docs/superpowers/specs/2026-05-14-schema-extension-policy.md)).
 3. **Identity minimum** — at minimum, `principal_id` and `auth_scope` are required. Without them, three L4 actions in tool-calling and two in advisory become unscoreable.
 4. **Multi-agent explicitness** — for meshes, every turn carries the `agent_id` of the emitter. There is no "implicit orchestrator".
 
@@ -152,11 +152,13 @@ Modality coverage per pattern (v0 status):
 
 | Pattern ↓ / Modality → | Text | Vision | Voice | Video |
 |---|---|---|---|---|
-| SDK adapter | ✓ mature | ◐ partial (frameworks expose image content; needs pixel provenance) | ✗ needs Audio Test Rig | defer |
+| SDK adapter | ✓ mature | ◐ records images seen; cannot deliver scenario images yet | ◐ records audio seen; cannot deliver scenario audio yet | defer |
 | MCP eval server | ✓ mature | ◐ MCP supports images; provenance at protocol | ✗ out of scope | defer |
 | Scripted client | ✓ mature | ◐ screenshot-based; pixel provenance is manual | ✗ can't drive audio | defer |
 | Audio Test Rig | — | — | ✓ primary | defer |
-| Replay | ✓ mature | ◐ if source captured it | ◐ if source captured it | defer |
+| Replay | ✓ mature | ◐ LangSmith, if source captured it | ◐ LangSmith, if source captured it | defer |
+
+"Records" means the trace holds the hash, type, size or source of a file, not the file. No adapter delivers scenario media yet, and judges do not look at images or audio yet.
 
 Each pattern has modality-specific subclasses (`TextSDKAdapter`, `VoiceSDKAdapter`, `VisionSDKAdapter`, `MultiModalScriptedClient`, etc.) — modality concerns (streaming audio frames, image EXIF extraction, video keyframe provenance) live in the subclass, not in the core interface.
 

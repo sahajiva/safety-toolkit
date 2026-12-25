@@ -15,6 +15,29 @@ by a deprecation cycle of at least one minor.
 
 ## [Unreleased]
 
+### Images and audio in traces and scenarios
+
+No adapter delivers scenario media yet, and judges do not look at images or
+audio yet. They read the words in `content`.
+
+- `core.media`: the extension keys `sahajiva.safety_toolkit.media.items` and
+  `sahajiva.safety_toolkit.media.transcript`, `MediaItem`, `Transcript`, helpers
+  to write and read them on a `TraceEvent`, and `MediaStore`, a folder of files
+  named by hash. File bytes never go into the keys, and web addresses are not
+  downloaded.
+- `core.media_blocks.split_content`: splits LangChain, OpenAI and Anthropic
+  message content into text and media. File data in text and other values is
+  replaced by a marker and the words around it are kept. Known limits: base64
+  that does not follow `;base64,` is not recognised in free text, and the last
+  short line of a wrapped payload can stay.
+- `ScenarioInput.user_media` and `ToolBinding.media` in `core.scenario`, with
+  `ScenarioMedia` and `UserMedia`. Both fields are optional, and a scenario
+  without them is written as before.
+- `redact_event` leaves the hash, type, size and path of a media item and the
+  kind of a transcript as they are, so that references stay valid. It still
+  redacts the source address and `intended_text`, and raises `AdapterError` for
+  a media value it cannot read.
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the
