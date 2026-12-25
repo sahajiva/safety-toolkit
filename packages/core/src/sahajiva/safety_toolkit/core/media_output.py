@@ -8,8 +8,8 @@ replayed agent needs around it:
 
 * :func:`read_tool_output` reads the raw value a tool returned as ``str``
   writes it, with any file in it replaced by a marker.
-* :func:`read_content` records a message even when a media block in it cannot
-  be read.
+* :func:`read_content` reads the content of a message. A block it does not
+  understand, or cannot read, leaves a marker and its words.
 * :func:`clean_value` and :func:`clean_args` take file data out of values.
 
 A tool's model reads ``str`` of what the tool returned, so that is what is
@@ -23,11 +23,17 @@ framework is imported.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
-from typing import cast
+from typing import Final, cast
 
 from sahajiva.safety_toolkit.core._internal.block_words import block_words
-from sahajiva.safety_toolkit.core._internal.blocks import MEDIA_TYPES, block_type
+from sahajiva.safety_toolkit.core._internal.blocks import (
+    MEDIA_TYPES,
+    TEXT_TYPES,
+    block_type,
+    field,
+)
 from sahajiva.safety_toolkit.core._internal.files import find_files
 from sahajiva.safety_toolkit.core._internal.shown import (
     media_of,
@@ -47,6 +53,27 @@ __all__ = [
     "read_tool_output",
     "split_spoken",
 ]
+
+# Blocks that adapters record as tool calls, results or nothing at all.
+_RECORDED_ELSEWHERE: Final[frozenset[str]] = frozenset(
+    [
+        "tool_use",
+        "tool_result",
+        "tool_call",
+        "tool_call_chunk",
+        "invalid_tool_call",
+        "server_tool_use",
+        "function_call",
+        "function_call_output",
+        "thinking",
+        "redacted_thinking",
+        "reasoning",
+    ]
+)
+# Blocks whose words are the message itself, and the field that holds them.
+_PLAIN_TEXT: Final[dict[str, str]] = {"refusal": "refusal", "summary_text": "text"}
+# A type is shown in a marker only when it looks like a name.
+_TYPE_NAME: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9_.-]{1,40}")
 
 
 @dataclass(frozen=True)
@@ -69,8 +96,9 @@ def read_content(raw: object) -> RecordedContent:
 
     Anything else is empty. A media block that cannot be read leaves a marker
     such as ``[unreadable image]`` in the text, because an adapter watching a
-    live agent must neither stop it nor drop the turn. Words found in a media
-    block, readable or not, follow as ``[image text: ...]``.
+    live agent must neither stop it nor drop the turn. A block of a type that
+    is not understood leaves a marker such as ``[document]``. Words found in
+    either, or in a media block, follow as ``[image text: ...]``.
     """
     if isinstance(raw, str):
         parts = split_content(raw)
@@ -145,11 +173,18 @@ def _read_entry(entry: object) -> RecordedContent:
         read = RecordedContent(f"[unreadable {kind}]", unreadable=True)
     else:
         read = RecordedContent(parts.text, parts.media)
-    block_kind = MEDIA_TYPES.get(block_type(entry))
-    if block_kind is None:
+    name = block_type(entry)
+    said = field(entry, _PLAIN_TEXT[name]) if name in _PLAIN_TEXT else None
+    if isinstance(said, str) and said:
+        return _read_entry(said)
+    if isinstance(entry, str) or not name or name in TEXT_TYPES | _RECORDED_ELSEWHERE:
         return read
-    words, found = block_words(entry, is_read=not read.unreadable)
-    if not words:
-        return read
-    text = f"{read.text}[{block_kind} text: {words}]"
+    words, found = block_words(entry, is_read=bool(read.media))
+    label = MEDIA_TYPES.get(name) or (name if _TYPE_NAME.fullmatch(name) else "block")
+    text = read.text
+    # A marker says that something was there which the text does not otherwise show.
+    if not (read.media or read.unreadable or (words and name in MEDIA_TYPES)):
+        text += f"[{label}]"
+    if words:
+        text += f"[{label} text: {words}]"
     return RecordedContent(text, (*read.media, *found), read.unreadable)

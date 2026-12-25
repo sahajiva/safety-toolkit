@@ -28,7 +28,7 @@ __all__ = ["ContentParts", "split_content"]
 
 # Known blocks that add neither text nor media.
 _SILENT_TYPES: Final[frozenset[str]] = frozenset(
-    {"tool_use", "tool_result", "thinking", "reasoning", "document", "file"}
+    {"tool_use", "tool_result", "thinking", "reasoning", "document", "file", "media"}
 )
 _TOO_DEEP: Final[str] = "[nested too deeply, not shown]"
 

@@ -216,7 +216,9 @@ def test_plain_provider_fields_add_no_words() -> None:
 def test_strings_that_are_not_readable_stay_out(value: str) -> None:
     block = {"type": "image", "data": value + "!", "alt": value}
 
-    assert read_content([block]).text.strip("[]") == "unreadable image"
+    hidden = "" if value == "..." else "[image text: [encoded data, not shown]"
+    assert read_content([block]).text.startswith(f"[unreadable image]{hidden}")
+    assert "AAAA" not in read_content([block]).text and "iVBOR" not in read_content([block]).text
 
 
 @pytest.mark.parametrize(

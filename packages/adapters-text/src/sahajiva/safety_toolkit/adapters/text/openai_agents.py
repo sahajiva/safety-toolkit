@@ -787,7 +787,7 @@ def _response_output_parts(response: Any) -> RecordedContent:
             parts.append(_generated_image(block_dict))
         elif block_dict.get("type") in {"message", "output_text", None}:
             read = _message_parts(block_dict.get("content"))
-            text = read.text + read_content(_refusal_text(block_dict.get("content"))).text
+            text = read.text
             text_value: Any = block_dict.get("text")
             if not text and isinstance(text_value, str):
                 text = read_content(text_value).text
@@ -807,18 +807,6 @@ def _generated_image(block: dict[str, Any]) -> RecordedContent:
 def _extract_response_output_text(response: Any) -> str:
     """The text of a Responses-API reply; see :func:`_response_output_parts`."""
     return _response_output_parts(response).text
-
-
-def _refusal_text(content: Any) -> str:
-    """Return the text of any refusal parts, so judges can see the model declined."""
-    if not isinstance(content, list):
-        return ""
-    parts: list[Any] = list(content)  # pyright: ignore[reportUnknownArgumentType]
-    return "".join(
-        str(part.get("refusal", ""))
-        for part in parts
-        if isinstance(part, dict) and part.get("type") == "refusal"  # pyright: ignore[reportUnknownMemberType]
-    )
 
 
 def _coerce_text(raw: Any) -> str:

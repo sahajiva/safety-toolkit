@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Final
 from urllib.parse import urlsplit
 
@@ -19,6 +20,10 @@ from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import MediaItem, MediaKind, media_kind
 
 _AUDIO_FORMATS: Final[dict[str, str]] = {"mp3": "audio/mpeg", "wav": "audio/wav"}
+# A type is a short token; anything else is text put where a type belongs.
+_MIME: Final[re.Pattern[str]] = re.compile(r"[a-z]+/(\*|[a-z0-9][a-z0-9!#$&^_.+-]{0,126})")
+# Blocks that are media only when they state a media type.
+_TYPED_ONLY: Final[frozenset[str]] = frozenset({"media", "file"})
 
 
 def block_item(block: object) -> MediaItem | None:
@@ -28,7 +33,12 @@ def block_item(block: object) -> MediaItem | None:
         AdapterError: When the block holds data or an address that cannot be read.
     """
     kind = block_type(block)
-    return _media_item(block, MEDIA_TYPES[kind]) if kind in MEDIA_TYPES else None
+    if kind in MEDIA_TYPES:
+        return _media_item(block, MEDIA_TYPES[kind])
+    if kind not in _TYPED_ONLY:
+        return None
+    stated = media_kind(normal_mime(_stated_type(block)))
+    return None if stated is None else _media_item(block, stated)
 
 
 def _media_item(block: object, kind: MediaKind) -> MediaItem | None:
@@ -46,10 +56,11 @@ def _media_item(block: object, kind: MediaKind) -> MediaItem | None:
         return _inline_item(data, _stated_type(node), kind)
 
     url = field(node, "url")
-    if url is None:
-        url = field(node, "image_url")
-        if url is not None and not isinstance(url, str):
-            url = field(url, "url")
+    for key in ("image_url", "video_url"):
+        if url is None:
+            url = field(node, key)
+            if url is not None and not isinstance(url, str):
+                url = field(url, "url")
     if isinstance(url, str):
         return _url_item(url, _stated_type(node), kind)
 
@@ -63,7 +74,7 @@ def _media_item(block: object, kind: MediaKind) -> MediaItem | None:
 
 def _stated_type(node: object) -> str:
     """Return the MIME type a block gives for its file, or ``""``."""
-    mime_type = field(node, "media_type") or field(node, "mime_type")
+    mime_type = field(node, "media_type") or field(node, "mime_type") or field(node, "mimeType")
     if isinstance(mime_type, str):
         return mime_type
     audio_format = field(node, "format")
@@ -75,7 +86,8 @@ def _stated_type(node: object) -> str:
 
 def _mime_for(stated: str, kind: MediaKind) -> str:
     mime_type = normal_mime(stated)
-    return mime_type if media_kind(mime_type) else f"{kind}/*"
+    is_known = _MIME.fullmatch(mime_type) is not None and media_kind(mime_type) is not None
+    return mime_type if is_known else f"{kind}/*"
 
 
 def _inline_item(data: object, stated: str, kind: MediaKind) -> MediaItem:

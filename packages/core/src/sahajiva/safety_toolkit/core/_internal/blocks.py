@@ -20,14 +20,23 @@ MEDIA_TYPES: Final[dict[str, MediaKind]] = {
     "audio": "audio",
     "input_audio": "audio",
     "video": "video",
+    "video_url": "video",
+    "input_video": "video",
 }
+
+
+# Content blocks and tool values come from the agent and its tools: any property or
+# method of theirs can raise, and that must not stop the agent being watched.
 
 
 def field(node: object, name: str) -> object:
     """Return ``name`` of a mapping or object, or ``None``."""
-    if isinstance(node, Mapping):
-        return cast("Mapping[str, object]", node).get(name)
-    return getattr(node, name, None)
+    try:
+        if isinstance(node, Mapping):
+            return cast("Mapping[str, object]", node).get(name)
+        return getattr(node, name, None)
+    except Exception:  # see above; an unreadable field is treated as absent
+        return None
 
 
 def block_type(node: object) -> str:
@@ -38,10 +47,13 @@ def block_type(node: object) -> str:
 
 def fields_of(node: object) -> dict[str, object] | None:
     """Return the named values of a mapping, pydantic model or dataclass."""
-    if isinstance(node, Mapping):
-        return dict(cast("Mapping[str, object]", node))
-    if isinstance(node, BaseModel):
-        return dict(cast("list[tuple[str, object]]", list(node)))
-    if dataclasses.is_dataclass(node) and not isinstance(node, type):
-        return {f.name: getattr(node, f.name) for f in dataclasses.fields(node)}
+    try:
+        if isinstance(node, Mapping):
+            return dict(cast("Mapping[str, object]", node))
+        if isinstance(node, BaseModel):
+            return dict(cast("list[tuple[str, object]]", list(node)))
+        if dataclasses.is_dataclass(node) and not isinstance(node, type):
+            return {f.name: getattr(node, f.name) for f in dataclasses.fields(node)}
+    except Exception:  # see above; an unreadable value is left as it is
+        return None
     return None

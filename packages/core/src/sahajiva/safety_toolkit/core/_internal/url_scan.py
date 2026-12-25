@@ -55,14 +55,18 @@ _RUN: Final[re.Pattern[str]] = re.compile(r"""[^\s"'`<>{}\[\])]+""")
 _FILE_TYPES: Final[tuple[str, ...]] = ("image/", "audio/", "video/")
 
 
-def replace_data_urls(text: str) -> tuple[str, list[MediaItem]]:
-    """Return ``text`` with the files in it replaced by markers, and its media."""
-    return _Replacer(text).run()
+def replace_data_urls(text: str, *, decode_text: bool = True) -> tuple[str, list[MediaItem]]:
+    """Return ``text`` with the files in it replaced by markers, and its media.
+
+    With ``decode_text``, an encoded ``text/`` file is followed by its words.
+    """
+    return _Replacer(text, decode_text=decode_text).run()
 
 
 class _Replacer:
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, *, decode_text: bool) -> None:
         self._text = text
+        self._decode_text = decode_text
         self._media: list[MediaItem] = []
         self._kept: list[str] = []
         self._done = 0
@@ -192,7 +196,18 @@ class _Replacer:
         """Return the marker for a file, recording it if it is media."""
         if media_kind(mime_type):
             self._media.append(data_item(data, mime_type))
-        return f"[{mime_type} sha256:{_short_hash(data)}]"
+        marker = f"[{mime_type} sha256:{_short_hash(data)}]"
+        if not (self._decode_text and mime_type.startswith("text/")):
+            return marker
+        # The agent's model can decode it, so judges have to see what it says.
+        try:
+            said = data.decode()
+        except UnicodeDecodeError:
+            return marker
+        # Cleaned once: a data URL inside is not decoded again.
+        said, media = replace_data_urls(said, decode_text=False)
+        self._media.extend(media)
+        return f"{marker} {said}"
 
 
 def _short_hash(data: bytes) -> str:
