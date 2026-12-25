@@ -525,7 +525,7 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
                 [tool_result],
                 turn_id=self._next_turn_id(),
                 content=content,
-                **media_fields(read.media, has_text=bool(content)),
+                **media_fields(read.media, has_text=read.has_text),
                 **run_extras,
             )
         )
@@ -734,7 +734,8 @@ def _tool_output(output: Any) -> tuple[RecordedContent, str, dict[str, Any]]:
         extras[_TOOL_CALL_ID_KEY] = tool_call_id
     status = "error" if getattr(output, "status", None) == "error" else "ok"
     said = _read_message(output)
-    return RecordedContent(said.text, said.media), status, extras
+    read = RecordedContent(said.text, said.media, media_only=not said.has_text)
+    return read, status, extras
 
 
 def _requested_model(kwargs: dict[str, Any]) -> str | None:

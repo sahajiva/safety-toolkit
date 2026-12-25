@@ -35,6 +35,7 @@ from sahajiva.safety_toolkit.core._internal.blocks import (
     field,
 )
 from sahajiva.safety_toolkit.core._internal.files import find_files
+from sahajiva.safety_toolkit.core._internal.media_only import is_only_media
 from sahajiva.safety_toolkit.core._internal.shown import (
     media_of,
     rebuilt,
@@ -103,11 +104,18 @@ class RecordedContent:
         text: The text, without file data.
         media: A description of each media file that was there.
         unreadable: Whether a media block could not be read.
+        media_only: Whether the text only writes out the media blocks.
     """
 
     text: str
     media: tuple[MediaItem, ...] = ()
     unreadable: bool = False
+    media_only: bool = False
+
+    @property
+    def has_text(self) -> bool:
+        """Whether there is text apart from the media."""
+        return bool(self.text) and not self.media_only
 
 
 def read_content(raw: object, *, agent_output: bool = False) -> RecordedContent:
@@ -147,7 +155,8 @@ def read_tool_output(output: object) -> RecordedContent:
     Raises whatever ``str(output)`` raises.
     """
     shown = shown_text(output)
-    return RecordedContent(shown.text, shown.media, shown.unreadable)
+    media_only = bool(shown.media) and is_only_media(output)
+    return RecordedContent(shown.text, shown.media, shown.unreadable, media_only)
 
 
 def split_spoken(

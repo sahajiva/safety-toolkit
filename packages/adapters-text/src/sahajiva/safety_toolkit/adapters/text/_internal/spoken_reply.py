@@ -45,7 +45,7 @@ class Reply:
 
 def plain_reply(read: RecordedContent) -> Reply:
     """A reply that is all in its content."""
-    return Reply(read.text, read.media, bool(read.text))
+    return Reply(read.text, read.media, read.has_text)
 
 
 def with_audio(read: RecordedContent, audio: object) -> Reply:

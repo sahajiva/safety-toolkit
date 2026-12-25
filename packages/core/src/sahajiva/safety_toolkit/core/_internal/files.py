@@ -16,7 +16,7 @@ from typing import Final, cast
 
 from pydantic import BaseModel
 
-from sahajiva.safety_toolkit.core._internal.addresses import ADDRESS, without_secrets
+from sahajiva.safety_toolkit.core._internal.addresses import ADDRESS, marked_address
 from sahajiva.safety_toolkit.core._internal.block_media import block_item
 from sahajiva.safety_toolkit.core._internal.blocks import (
     MEDIA_TYPES,
@@ -69,7 +69,7 @@ def find_files(value: object) -> Files:
         node = waiting.pop()
         visited += 1
         if isinstance(node, str):
-            waiting.extend(_parsed(node))
+            waiting.extend(parsed_json(node))
         elif isinstance(node, bytes | bytearray | memoryview):
             _add_blob(cast("bytes | bytearray | memoryview", node), files)
         elif id(node) not in seen:
@@ -109,7 +109,7 @@ def _is_inline_file(value: object) -> bool:
     return isinstance(value, bytes | bytearray | memoryview)
 
 
-def _parsed(text: str) -> list[object]:
+def parsed_json(text: str) -> list[object]:
     """What a JSON string holds: tools often hand blocks over that way."""
     if '"' not in text or not text.lstrip().startswith(("{", "[")):
         return []
@@ -142,15 +142,16 @@ def _read_block(block: object, files: Files) -> None:
     """Note the file of a media or file block, and describe it if it is media."""
     nested = (field(block, key) for key in _NESTED_KEYS)
     parts = [block, *(part for part in nested if part is not None)]
-    if block_type(block) in MEDIA_TYPES:
-        _note_addresses(parts, files)
     inline = _note_payloads(block, parts, files)
     try:
         found = block_item(block)
     except AdapterError:
         has_address = any(field(block, k) is not None for k in ("url", "image_url", "video_url"))
         files.unreadable = files.unreadable or inline or has_address
-        return
+        found = None
+    # A ``file`` block that names a media type is a media block too.
+    if found is not None or block_type(block) in MEDIA_TYPES:
+        _note_addresses(parts, files)
     if found is not None:
         files.media.append(found)
 
@@ -183,7 +184,7 @@ def _add_payload(item: object, min_length: int, files: Files) -> None:
 
 
 def _note_addresses(parts: list[object], files: Files) -> None:
-    """Note the addresses in a media block that carry a user or a ``name=value`` query."""
+    """Note the addresses in a media block that hold a user, a query or a fragment."""
     for part in parts:
         for name, item in (fields_of(part) or {}).items():
             inner = field(item, "url") if name.endswith("_url") else None
@@ -194,6 +195,6 @@ def _note_addresses(parts: list[object], files: Files) -> None:
             if name in _ADDRESS_KEYS and len(value.split()) == 1:
                 found.append(value)
             for address in found:
-                public = without_secrets(address)
+                public = marked_address(address)
                 if public != address:
                     files.addresses[address] = public

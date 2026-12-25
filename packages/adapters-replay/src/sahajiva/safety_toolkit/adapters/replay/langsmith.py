@@ -531,6 +531,7 @@ class LangSmithReplayer(ReplayAdapterBase):
                     provenance_tag=turn_tag,
                     run_extras=run_extras,
                     media=media,
+                    has_text=read.has_text and bool(content),
                 )
                 local_turn += 1
 
@@ -626,6 +627,7 @@ class LangSmithReplayer(ReplayAdapterBase):
             run_extras=run_extras,
             tool_results=[{"call_id": call_id, "status": "ok", "content": returned.text}],
             media=returned.media,
+            has_text=returned.has_text,
         )
 
     def _emit_retriever(
@@ -679,6 +681,7 @@ class LangSmithReplayer(ReplayAdapterBase):
         tool_calls: list[dict[str, Any]] | None = None,
         tool_results: list[dict[str, Any]] | None = None,
         media: Sequence[MediaItem] = (),
+        has_text: bool | None = None,
     ) -> TraceEvent:
         """Build one :class:`TraceEvent` via :meth:`_to_trace_event`.
 
@@ -725,7 +728,7 @@ class LangSmithReplayer(ReplayAdapterBase):
         if tool_results is not None:
             raw["tool_results"] = tool_results
         if found:
-            fields = media_fields(found, has_text=bool(content))
+            fields = media_fields(found, has_text=bool(content) if has_text is None else has_text)
             extras[MEDIA_ITEMS_KEY] = fields.pop(MEDIA_ITEMS_KEY)
             raw.update(fields)
         identity_map = {key: key for key in raw}

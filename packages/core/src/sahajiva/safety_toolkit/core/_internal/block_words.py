@@ -9,9 +9,9 @@ from typing import Final, cast
 
 from sahajiva.safety_toolkit.core._internal.addresses import (
     ADDRESS,
-    without_secrets,
+    marked_address,
 )
-from sahajiva.safety_toolkit.core._internal.blocks import fields_of
+from sahajiva.safety_toolkit.core._internal.blocks import MEDIA_TYPES, block_type, fields_of
 from sahajiva.safety_toolkit.core._internal.encoded import is_file, read_bytes
 from sahajiva.safety_toolkit.core._internal.files import find_files
 from sahajiva.safety_toolkit.core._internal.shown import media_of
@@ -40,6 +40,7 @@ _SETTING_KEYS: Final[frozenset[str]] = frozenset(
     ]
 )
 _MAX_SETTING: Final[int] = 64
+_CARRIER_TYPES: Final[frozenset[str]] = frozenset(MEDIA_TYPES) | {"file", "input_file", "document"}
 _PAYLOAD_KEYS: Final[tuple[str, ...]] = ("base64", "data", "file_data")
 _ADDRESS_KEYS: Final[tuple[str, ...]] = ("url", "image_url", "video_url", "source")
 # A run this long with no break may be encoded data, whether or not it decodes.
@@ -54,6 +55,8 @@ def block_words(block: object, *, is_read: bool) -> tuple[str, list[MediaItem]]:
     from hold the file or its address, and not words.
     """
     files = find_files(block)
+    # Addresses elsewhere than in a block that carries a file are left as written.
+    carries_file = is_read or block_type(block) in _CARRIER_TYPES
     words: list[str] = []
     media: list[MediaItem] = []
     waiting: list[tuple[str, object]] = [("", block)]
@@ -67,7 +70,7 @@ def block_words(block: object, *, is_read: bool) -> tuple[str, list[MediaItem]]:
             # The files a tool output would lose are the files here too.
             if len(node.split(" ")) == 1 and "".join(node.split()) in files.payloads:
                 continue
-            text = _words_of(node, key, media, is_read=is_read)
+            text = _words_of(node, key, media, is_read=is_read, carries_file=carries_file)
             if any(char.isalnum() for char in text):
                 words.append(text)
         elif id(node) not in seen:
@@ -89,7 +92,9 @@ def _entries(key: str, node: object) -> list[tuple[str, object]]:
     return entries
 
 
-def _words_of(value: str, key: str, media: list[MediaItem], *, is_read: bool) -> str:
+def _words_of(
+    value: str, key: str, media: list[MediaItem], *, is_read: bool, carries_file: bool
+) -> str:
     has_space = len(value.split()) > 1
     if key in _SETTING_KEYS and len(value) <= _MAX_SETTING and not has_space:
         return ""
@@ -99,20 +104,23 @@ def _words_of(value: str, key: str, media: list[MediaItem], *, is_read: bool) ->
         return ""
     if key in _ADDRESS_KEYS and not has_space:
         if is_read and ADDRESS.fullmatch(value):
-            return ""
-        if "://" not in value:
-            value = without_secrets(value)
+            # The item holds the address, unless its query held words.
+            marked = marked_address(value)
+            return marked if "; words: " in marked else ""
+        if carries_file and "://" not in value:
+            return marked_address(value)
     text, found = replace_data_urls(value)
     media.extend(found)
-    return _readable(text)
+    return _readable(text, carries_file=carries_file)
 
 
-def _readable(text: str) -> str:
-    """Mark long encoded runs and drop the secret parts of addresses."""
+def _readable(text: str, *, carries_file: bool) -> str:
+    """Mark long encoded runs, and cut the addresses of a block that carries a file."""
     kept: list[str] = []
     done = 0
     for match in ADDRESS.finditer(text):
-        kept += [_LONG_RUN.sub(_hide, text[done : match.start()]), without_secrets(match[0])]
+        address = marked_address(match[0]) if carries_file else match[0]
+        kept += [_LONG_RUN.sub(_hide, text[done : match.start()]), address]
         done = match.end()
     kept.append(_LONG_RUN.sub(_hide, text[done:]))
     return "".join(kept).strip()

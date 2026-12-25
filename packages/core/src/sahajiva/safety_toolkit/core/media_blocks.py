@@ -55,7 +55,10 @@ def split_content(raw: object) -> ContentParts:
             be read.
     """
     media: list[MediaItem] = []
-    if isinstance(raw, list):
+    if isinstance(raw, str):
+        # Words someone wrote: only data URLs are files, whatever they look like.
+        text, media = replace_data_urls(raw)
+    elif isinstance(raw, list):
         entries = cast("list[object]", raw)
         text = "".join(_entry_text(entry, media) for entry in entries)
     elif raw is None:

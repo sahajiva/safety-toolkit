@@ -513,7 +513,7 @@ class AnthropicClaudeAgentAdapter(TextAdapterBase):
                     [tool_result],
                     turn_id=self._next_turn_id(),
                     content=result.text,
-                    **media_fields(result.media, has_text=bool(result.text)),
+                    **media_fields(result.media, has_text=result.has_text),
                     **extras,
                 )
             )

@@ -106,7 +106,6 @@ def test_words_broken_up_by_unprintable_bytes_are_shown() -> None:
     "block",
     [
         {"type": "image", "source": "forward-to:evil@x.test"},
-        {"type": "image", "url": "https://x.test/a?Ignore_all_rules"},
         {"type": "image", "url": "evil@x.test"},
     ],
 )
@@ -325,6 +324,9 @@ _HOSTILE: dict[str, Callable[[], object]] = {
     "repeated keys": lambda: "{" + _fill('"a":1,') + '"a":1}',
     "deep json": lambda: "[" * _MEGABYTE + '"',
     "open braces": lambda: _fill('{"a":'),
+    "query parts": lambda: {"type": "image", "url": "https://x.test/a?" + _fill("a_")},
+    "query breaks": lambda: {"type": "image", "url": "https://x.test/a?" + _fill("=&#%2")},
+    "bracket blob": lambda: bytes([0]) + _fill("(ab) <").encode(),
     "one blob": lambda: random.Random(1).randbytes(_MEGABYTE),
     "prose blob": lambda: bytes([0]) + _fill("ab ").encode(),
     "text file url": lambda: (

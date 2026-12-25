@@ -150,7 +150,7 @@ Known limits:
 * In a file field, an unbroken run of 16 or more characters that looks encoded is replaced, even if a person could read words in it.
 * Bytes that are mostly printable are text, unless all of them are one encoded run of 64 characters or more.
 * In bytes that are a file, only phrases with three plain words are kept. Shorter fragments of text are not.
-* A query with `name=value` in an address in a media block is removed, even if it reads as words.
+* The query and fragment of an address in a media block are replaced by `?[query not shown]`. Only the parts of them that hold three words are shown after it, so parameter names such as `X-Amz-Signature` can appear.
 
 The two extension keys and what `content` holds are listed in the [extension-namespace policy](../../2026-05-14-schema-extension-policy.md). Judges do not look at images or audio yet.
 

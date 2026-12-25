@@ -19,8 +19,10 @@ cannot deliver scenario media.
   Their audio stays on the `user_turn`. There is no transcript.
 - File data in tool arguments and tool output is replaced by a marker. A tool's
   output is otherwise recorded as `str` writes it, so a value that holds a file
-  keeps its field names beside the marker, and an event with such a file has
-  `content_modality` `mixed`.
+  keeps its field names beside the marker. Output that is media blocks alone,
+  with no words in them, has `content_modality` `image`, `audio` or `video`.
+- The query and fragment of an address in a media block are replaced by
+  `?[query not shown]`, followed by any words found in them.
 - Words in a media block are kept, as in `[image text: ...]`, also where they
   stand in the field meant for the file. A block of a type that is not
   understood leaves a marker such as `[document]` and its words.

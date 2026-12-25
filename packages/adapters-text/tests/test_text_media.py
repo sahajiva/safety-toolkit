@@ -120,9 +120,9 @@ def test_tool_returning_blocks_stores_no_file_data(adapter: LangChainAdapter) ->
     events = adapter.flush()
 
     assert media_items(events[0])[0].sha256 == SHA
-    # The model read ``str`` of the list, so its field names are text beside the image.
+    # The model read ``str`` of the list; its field names are not separate text.
     assert events[0].content == str([_image()]).replace(B64, "[file data, not shown]")
-    assert events[0].content_modality == "mixed"
+    assert events[0].content_modality == "image"
     _no_file_data(events)
 
 
@@ -273,7 +273,7 @@ def test_openai_tool_image_output_stores_no_file_data(ctx: AdapterContext) -> No
     events = _openai(ctx, spans=[("FunctionSpanData", fields)])
 
     assert _shape(events)[1][1].startswith("[{'type': 'input_image', 'image_url': '[image/png")
-    assert _shape(events)[1][2] == "mixed"
+    assert _shape(events)[1][2] == "image"
     assert media_items(events[1])[0].sha256 == SHA
     _no_file_data(events)
 

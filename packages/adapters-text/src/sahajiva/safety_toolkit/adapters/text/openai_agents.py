@@ -477,7 +477,7 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
                 [tool_result],
                 turn_id=self._next_turn_id(),
                 content=output_text,
-                **media_fields(output.media, has_text=bool(output_text)),
+                **media_fields(output.media, has_text=output.has_text),
                 **extras,
             )
         )
