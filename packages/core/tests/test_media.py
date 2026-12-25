@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -221,3 +222,14 @@ def test_copy_to_keeps_the_source(tmp_path: Path) -> None:
     copied = first.copy_to(second, item)
     assert copied == item
     assert second.read(copied) == PNG
+
+
+def test_a_named_pipe_in_a_media_folder_is_refused(tmp_path: Path) -> None:
+    store = MediaStore(tmp_path)
+    item = store.put(b"x", "image/png")
+    assert item.path is not None
+    (tmp_path / item.path).unlink()
+    os.mkfifo(tmp_path / item.path)
+
+    with pytest.raises(StorageError):
+        store.read(item)

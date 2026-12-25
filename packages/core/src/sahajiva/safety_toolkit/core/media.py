@@ -246,6 +246,9 @@ class MediaStore:
             # Resolving follows links, so one that leads outside is refused too.
             target = (self._folder / path).resolve()
             if not Path(path).is_absolute() and target.is_relative_to(self._folder.resolve()):
+                # Reading a named pipe waits for a writer that may never come.
+                if target.exists() and not target.is_file():
+                    raise StorageError("The media path is not a regular file", path=path)
                 return target.read_bytes()
         except (OSError, RuntimeError, ValueError) as exc:
             raise StorageError("Cannot read a media file", path=path) from exc
