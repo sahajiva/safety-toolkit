@@ -71,6 +71,11 @@ from typing import TYPE_CHECKING, Any, Final, cast
 from uuid import UUID
 
 from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory, history_key
+from sahajiva.safety_toolkit.adapters.text._internal.spoken_reply import (
+    Reply,
+    plain_reply,
+    with_audio,
+)
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.text.base import TextAdapterBase
 from sahajiva.safety_toolkit.core import (
@@ -344,9 +349,10 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
             _require_base_message(message)
         self._history.start_prompt()
         for message in messages[0]:
-            read = _read_message(message)
+            said = _read_message(message)
+            read = RecordedContent(said.text, said.media)
             content = read.text
-            media = media_fields(read.media, has_text=bool(content))
+            media = said.media_fields()
             role = message.type
             key = _message_key(message, read)
             if self._history.is_resent(key):
@@ -417,16 +423,16 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         del kwargs
         text = _llm_result_text(response)
         reply = getattr(response.generations[0][0], "message", None)
-        images = read_content(getattr(reply, "content", "")).media
-        self._history.record(history_key(("ai", text, _tool_call_ids(reply)), images))
+        said = Reply(text) if reply is None else _read_message(reply)
+        self._history.record(history_key(("ai", said.text, _tool_call_ids(reply)), said.media))
         model = _served_model(response) or self._requested_models.pop(str(run_id), None)
         run_extras = _run_extras(run_id, parent_run_id)
         self._buffer(
             self.emit_agent_turn(
-                text,
+                said.text,
                 turn_id=self._next_turn_id(),
                 model_fingerprint=model,
-                **media_fields(images, has_text=bool(text)),
+                **said.media_fields(),
                 **run_extras,
             )
         )
@@ -727,7 +733,8 @@ def _tool_output(output: Any) -> tuple[RecordedContent, str, dict[str, Any]]:
     if isinstance(tool_call_id, str) and tool_call_id:
         extras[_TOOL_CALL_ID_KEY] = tool_call_id
     status = "error" if getattr(output, "status", None) == "error" else "ok"
-    return _read_message(output), status, extras
+    said = _read_message(output)
+    return RecordedContent(said.text, said.media), status, extras
 
 
 def _requested_model(kwargs: dict[str, Any]) -> str | None:
@@ -771,12 +778,20 @@ def _require_base_message(message: Any) -> None:
         )
 
 
-def _read_message(message: Any) -> RecordedContent:
-    """Read a message's content. A tool's string may hold blocks as JSON."""
+def _read_message(message: Any) -> Reply:
+    """Read a message's content, and the spoken part of a model's reply.
+
+    A tool's string may hold blocks as JSON.
+    """
     raw: Any = getattr(message, "content", "")
-    if message.type == "tool" and isinstance(raw, str):
-        return read_tool_output(raw)
-    return read_content(raw)
+    role: Any = getattr(message, "type", "")
+    if role == "tool" and isinstance(raw, str):
+        return plain_reply(read_tool_output(raw))
+    if role != "ai":
+        return plain_reply(read_content(raw))
+    extra: Any = getattr(message, "additional_kwargs", None)
+    audio: object = extra.get("audio") if isinstance(extra, dict) else None
+    return with_audio(read_content(raw), audio)
 
 
 def _message_content_as_str(message: Any) -> str:

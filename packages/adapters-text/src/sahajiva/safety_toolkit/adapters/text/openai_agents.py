@@ -69,6 +69,12 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory, history_key
+from sahajiva.safety_toolkit.adapters.text._internal.spoken_reply import (
+    Reply,
+    join_replies,
+    plain_reply,
+    with_audio,
+)
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.text.base import TextAdapterBase
 from sahajiva.safety_toolkit.core import (
@@ -427,7 +433,7 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         else:
             for message in _iter_messages(raw_input):
                 self._emit_message(message, extras)
-        output = _response_output_parts(response)
+        output = plain_reply(_response_output_parts(response))
         if output.text or output.media:
             self._emit_reply(output, _model_name(getattr(response, "model", None)), extras)
 
@@ -523,6 +529,11 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
             read = read_tool_output(raw)
         else:
             read = _message_parts(raw)
+        audio: object = message.get("audio") if role == "assistant" else None
+        if self._is_resent_audio(audio):
+            return
+        said = with_audio(read, audio) if audio else plain_reply(read)
+        read = RecordedContent(said.text, said.media)
         content = read.text
         if not content and not read.media:
             return
@@ -531,7 +542,8 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         if self._history.is_resent(key):
             return
         self._history.record(key)
-        media = media_fields(read.media, has_text=bool(content))
+        self._record_audio_ids(said)
+        media = said.media_fields()
         if role == "system":
             self._buffer(
                 self.emit_system_prompt(content, turn_id=self._next_turn_id(), **media, **extras)
@@ -577,17 +589,29 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         if shared:
             self._buffer(self.emit_shared_media(shared, turn_id=self._next_turn_id(), **extras))
 
-    def _emit_reply(
-        self, reply: RecordedContent, model: str | None, extras: dict[str, Any]
-    ) -> None:
+    def _is_resent_audio(self, audio: object) -> bool:
+        """Whether ``audio`` only refers to a spoken reply already in the trace."""
+        if not isinstance(audio, dict):
+            return False
+        fields = cast("dict[str, object]", audio)
+        if fields.get("data") or fields.get("transcript"):
+            return False
+        return self._history.is_resent(("assistant_audio", fields.get("id")))
+
+    def _record_audio_ids(self, reply: Reply) -> None:
+        for audio_id in reply.audio_ids:
+            self._history.record(("assistant_audio", audio_id))
+
+    def _emit_reply(self, reply: Reply, model: str | None, extras: dict[str, Any]) -> None:
         """Emit the model's reply; later inputs that repeat it are history."""
         self._history.record(history_key(("assistant", reply.text), reply.media))
+        self._record_audio_ids(reply)
         self._buffer(
             self.emit_agent_turn(
                 reply.text,
                 turn_id=self._next_turn_id(),
                 model_fingerprint=model,
-                **media_fields(reply.media, has_text=bool(reply.text)),
+                **reply.media_fields(),
                 **extras,
             )
         )
@@ -696,7 +720,7 @@ def _message_parts(raw: Any) -> RecordedContent:
     return RecordedContent("".join(texts), tuple(media))
 
 
-def _output_parts(raw: Any) -> RecordedContent:
+def _output_parts(raw: Any) -> Reply:
     """Read the primary completion from a span's ``output``.
 
     ``GenerationSpanData.output`` is a list of message dicts (typically
@@ -705,8 +729,13 @@ def _output_parts(raw: Any) -> RecordedContent:
     ``LLMResult.generations``. A bare string is older SDK shapes.
     """
     if isinstance(raw, str):
-        return read_content(raw)
-    return _joined([_message_parts(message.get("content")) for message in _iter_messages(raw)])
+        return plain_reply(read_content(raw))
+    return join_replies(
+        [
+            with_audio(_message_parts(message.get("content")), message.get("audio"))
+            for message in _iter_messages(raw)
+        ]
+    )
 
 
 def _extract_output_text(raw: Any) -> str:

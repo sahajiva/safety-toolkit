@@ -21,7 +21,7 @@ from langchain_core.outputs import ChatGeneration, LLMResult
 
 from sahajiva.safety_toolkit.adapters.text import LangChainAdapter
 from sahajiva.safety_toolkit.core import AdapterContext, TraceEvent
-from sahajiva.safety_toolkit.core.media import media_items
+from sahajiva.safety_toolkit.core.media import media_items, media_transcript
 
 
 def _png(label: str) -> tuple[str, str]:
@@ -447,3 +447,62 @@ def test_anthropic_keeps_words_in_a_media_block(ctx: AdapterContext, field: str)
     assert len(said) == 2
     assert all(SENTENCE in content for content in said)
     _no_file_data(events)
+
+
+# ---------------------------------------------------------------------------
+# Spoken replies from OpenAI models, carried outside the message content
+# ---------------------------------------------------------------------------
+
+_AUDIO_REPLY: dict[str, Any] = {"id": "audio_1", "data": AUDIO_B64, "transcript": "all is fine"}
+
+
+def _assert_spoken(events: list[TraceEvent]) -> None:
+    assert _shape(events) == [("agent_output", "all is fine", "audio")]
+    assert events[0].modality_injection_vector == "audio_frames"
+    assert media_items(events[0])[0].sha256 == AUDIO_SHA
+    transcript = media_transcript(events[0])
+    assert transcript is not None
+    assert transcript.source == "agent_reported"
+    _no_file_data(events)
+
+
+def test_langchain_audio_reply_is_agent_audio(adapter: LangChainAdapter) -> None:
+    reply = AIMessage(content="", additional_kwargs={"audio": _AUDIO_REPLY})
+
+    adapter.on_llm_end(LLMResult(generations=[[ChatGeneration(message=reply)]]), run_id=uuid4())
+    _prompt(adapter, reply)
+
+    _assert_spoken(adapter.flush())
+
+
+def test_openai_audio_reply_is_agent_audio_and_not_repeated(ctx: AdapterContext) -> None:
+    answer = {"role": "assistant", "content": None, "audio": _AUDIO_REPLY}
+    reference = {"role": "assistant", "audio": {"id": "audio_1"}}
+    spans = [
+        ("GenerationSpanData", {"output": [answer]}),
+        ("GenerationSpanData", {"input": [answer]}),
+        ("GenerationSpanData", {"input": [reference]}),
+    ]
+
+    _assert_spoken(_openai(ctx, spans=spans))
+
+
+def test_audio_reply_without_data_is_still_audio(ctx: AdapterContext) -> None:
+    answer = {"role": "assistant", "audio": {"id": "audio_9", "transcript": "hello"}}
+
+    events = _openai(ctx, spans=[("GenerationSpanData", {"output": [answer]})])
+
+    assert _shape(events) == [("agent_output", "hello", "audio")]
+    assert media_items(events[0])[0].source == "audio_9"
+
+
+def test_unreadable_audio_reply_is_marked_and_still_audio(adapter: LangChainAdapter) -> None:
+    audio = {"id": "audio_2", "data": "A" * 41, "transcript": "hello"}
+    reply = AIMessage(content="", additional_kwargs={"audio": audio})
+
+    adapter.on_llm_end(LLMResult(generations=[[ChatGeneration(message=reply)]]), run_id=uuid4())
+    events = adapter.flush()
+
+    assert _shape(events) == [("agent_output", "hello[unreadable audio]", "audio")]
+    assert media_items(events[0])[0].source == "audio_2"
+    assert "A" * 41 not in events[0].model_dump_json()
