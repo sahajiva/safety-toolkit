@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 import traceback
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -21,6 +22,15 @@ from sahajiva.safety_toolkit.core import (
     ToolResult,
     TraceEvent,
     redact_event,
+)
+from sahajiva.safety_toolkit.core.media import (
+    MEDIA_ITEMS_KEY,
+    MEDIA_TRANSCRIPT_KEY,
+    MediaItem,
+    Transcript,
+    media_fields,
+    media_items,
+    media_transcript,
 )
 
 SECRET = "alice@example.com"
@@ -221,3 +231,62 @@ def test_every_trace_event_field_is_classified() -> None:
         "dollar_cost",
     }
     assert content | structural == set(TraceEvent.model_fields)
+
+
+class MaskDigitsAndName:
+    def redact(self, text: str) -> str:
+        return re.sub(r"\d", "#", text).replace("Ana", "[name]")
+
+
+def test_media_reference_survives_and_spoken_text_is_redacted() -> None:
+    sha = "0123456789" * 6 + "abcd"
+    stored = MediaItem(mime_type="audio/wav", sha256=sha, size_bytes=9, path=f"{sha}.wav")
+    remote = MediaItem(mime_type="image/png", source="https://x.example/Ana.png")
+    transcript = Transcript(source="transcriber", intended_text="Ana, take 15 mg")
+    event = _event(
+        content="Ana, take 50 mg",
+        **media_fields([stored, remote], has_text=True, transcript=transcript),
+    )
+
+    redacted = redact_event(event, MaskDigitsAndName())
+
+    first, second = media_items(redacted)
+    assert first == stored
+    assert second.source == "https://x.example/[name].png"
+    assert second.mime_type == "image/png"
+    assert redacted.content == "[name], take ## mg"
+    spoken = media_transcript(redacted)
+    assert spoken is not None
+    assert spoken.intended_text == "[name], take ## mg"
+
+
+def test_transcript_origin_survives_a_hook_that_masks_its_words() -> None:
+    transcript = Transcript(source="scenario_text")
+    event = _event(**{MEDIA_TRANSCRIPT_KEY: transcript.model_dump(mode="json")})
+
+    class MaskEverything:
+        def redact(self, text: str) -> str:
+            return "#"
+
+    assert media_transcript(redact_event(event, MaskEverything())) == transcript
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        (MEDIA_ITEMS_KEY, f"data for {SECRET}"),
+        (MEDIA_ITEMS_KEY, None),
+        (MEDIA_ITEMS_KEY, [{"mime_type": "image/png", "data": SECRET}]),
+        (MEDIA_ITEMS_KEY, [SECRET]),
+        (MEDIA_TRANSCRIPT_KEY, SECRET),
+        (MEDIA_TRANSCRIPT_KEY, {"source": SECRET}),
+    ],
+)
+def test_unreadable_media_value_fails_closed(key: str, value: object) -> None:
+    with pytest.raises(AdapterError) as caught:
+        redact_event(_event(**{key: value}), MaskSecret())
+
+    assert caught.value.operation == "redact"  # type: ignore[attr-defined]
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+    assert SECRET not in "".join(traceback.format_exception(caught.value))

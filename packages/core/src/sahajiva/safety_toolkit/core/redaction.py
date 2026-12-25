@@ -16,13 +16,17 @@ Content-bearing, and therefore redacted:
 * every ``sahajiva.safety_toolkit.*`` extension value on the event or its sub-models
 
 Identifiers and structural fields (session, principal, tenant, call and tool
-names, timestamps, provenance) are left as they are.
+names, timestamps, provenance) are left as they are. So that a media reference
+stays valid, neither are the ``sha256``, ``mime_type``, ``size_bytes`` and
+``path`` of a media item, nor the ``source`` kind of a transcript. A media
+item's ``source`` address and a transcript's ``intended_text`` are redacted.
 
 A redacted event carries ``sahajiva.safety_toolkit.redaction.applied: true``. It says
 the hook ran over the event, not that the hook found anything to remove.
 
 Failure is closed: when the hook raises, returns something other than ``str``,
-or the event holds a value that cannot be inspected as text, an
+or the event holds a value that cannot be inspected as text or a media value
+that cannot be read, an
 :class:`AdapterError` is raised and no event is produced. That error never
 carries the hook's own exception, whose message may quote the raw content.
 """
@@ -32,9 +36,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Protocol, cast, runtime_checkable
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.core.media import (
+    MEDIA_ITEMS_KEY,
+    MEDIA_TRANSCRIPT_KEY,
+    MediaItem,
+    Transcript,
+)
 from sahajiva.safety_toolkit.core.schema import TraceEvent
 
 __all__ = ["Redactor", "redact_event"]
@@ -100,9 +110,40 @@ def _rebuild[M: BaseModel](model: M, redactor: Redactor, updates: Mapping[str, A
     """Revalidate ``model`` with ``updates`` applied and its extensions redacted."""
     data = {name: getattr(model, name) for name in model.model_fields_set}
     for key, value in (model.model_extra or {}).items():
-        data[key] = _redact_value(value, redactor)
+        data[key] = _redact_extension(key, value, redactor)
     data.update(updates)
     return type(model).model_validate(data)
+
+
+def _redact_extension(key: str, value: object, redactor: Redactor) -> Any:
+    if key == MEDIA_ITEMS_KEY:
+        if not isinstance(value, list | tuple):
+            raise AdapterError("Redaction failed: media items are not a list", operation="redact")
+        return [
+            _redact_part(MediaItem, item, redactor, "source")
+            for item in cast("list[object]", value)
+        ]
+    if key == MEDIA_TRANSCRIPT_KEY and value is not None:
+        return _redact_part(Transcript, value, redactor, "intended_text")
+    return _redact_value(value, redactor)
+
+
+def _redact_part(
+    model: type[BaseModel], value: object, redactor: Redactor, field: str
+) -> dict[str, Any]:
+    """Return a media value with only the text in ``field`` redacted."""
+    try:
+        part = model.model_validate(value)
+    except ValidationError:
+        pass
+    else:
+        data = part.model_dump(mode="json", exclude_unset=True)
+        if field in data:
+            data[field] = _redact_value(data[field], redactor)
+        return data
+    # Raised outside the handler so that the pydantic error, which holds the
+    # unredacted value, is neither the cause nor the context.
+    raise AdapterError(f"Redaction failed: invalid {model.__name__}", operation="redact")
 
 
 def _redact_value(value: object, redactor: Redactor) -> Any:
