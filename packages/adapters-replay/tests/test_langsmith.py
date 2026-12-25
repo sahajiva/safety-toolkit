@@ -35,7 +35,7 @@ from sahajiva.safety_toolkit.adapters.replay.langsmith import (
     _extract_documents,  # pyright: ignore[reportPrivateUsage]
     _extract_llm_text,  # pyright: ignore[reportPrivateUsage]
     _extract_messages,  # pyright: ignore[reportPrivateUsage]
-    _message_content,  # pyright: ignore[reportPrivateUsage]
+    _message_parts,  # pyright: ignore[reportPrivateUsage]
     _message_role,  # pyright: ignore[reportPrivateUsage]
 )
 from sahajiva.safety_toolkit.core import TraceEvent
@@ -731,19 +731,20 @@ class TestPrivateHelpers:
                 {"type": "image_url", "image_url": "..."},
             ]
         }
-        assert _message_content(msg) == "headbody"
+        # "..." is not an address, so the block is marked rather than dropped.
+        assert _message_parts(msg).text == "headbody[unreadable image]"
 
     def test_message_content_object_attribute(self) -> None:
         class Msg:
             content = "from-attr"
 
-        assert _message_content(Msg()) == "from-attr"
+        assert _message_parts(Msg()).text == "from-attr"
 
     def test_message_content_no_content_returns_empty(self) -> None:
-        assert _message_content({"data": {}}) == ""
+        assert _message_parts({"data": {}}).text == ""
 
     def test_message_content_unknown_type(self) -> None:
-        assert _message_content(42) == ""
+        assert _message_parts(42).text == ""
 
     def test_extract_llm_text_chat_generation(self) -> None:
         outputs = {

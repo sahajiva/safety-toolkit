@@ -66,12 +66,11 @@ from sahajiva.safety_toolkit.adapters.text.anthropic_claude_agent import (
     _block_as_dict,
     _cache_control_extras,
     _coerce_system,
-    _content_blocks_to_text,
     _iter_messages,
     _parse_assistant_blocks,
     _parse_response_content,
     _response_extras,
-    _tool_result_content_to_str,
+    _tool_result_parts,
 )
 from sahajiva.safety_toolkit.core import (
     Adapter,
@@ -809,38 +808,11 @@ class TestHelpers:
     def test_coerce_system_non_list_non_string(self) -> None:
         assert _coerce_system(7) == ("", False)
 
-    def test_content_blocks_to_text_string(self) -> None:
-        assert _content_blocks_to_text("hi") == "hi"
-
-    def test_content_blocks_to_text_list(self) -> None:
-        assert (
-            _content_blocks_to_text(
-                [{"type": "text", "text": "a"}, {"type": "image", "source": "..."}]
-            )
-            == "a"
-        )
-
-    def test_content_blocks_to_text_object_with_type(self) -> None:
-        class _BlockObj:
-            type = "text"
-            text = "obj-text"
-
-        assert _content_blocks_to_text([_BlockObj()]) == "obj-text"
-
-    def test_content_blocks_to_text_non_list_non_string(self) -> None:
-        assert _content_blocks_to_text(7) == ""
-
-    def test_tool_result_content_string(self) -> None:
-        assert _tool_result_content_to_str("x") == "x"
-
-    def test_tool_result_content_list(self) -> None:
-        assert _tool_result_content_to_str([{"type": "text", "text": "ok"}]) == "ok"
-
-    def test_tool_result_content_none(self) -> None:
-        assert _tool_result_content_to_str(None) == ""
-
-    def test_tool_result_content_other(self) -> None:
-        assert _tool_result_content_to_str(42) == "42"
+    def test_tool_result_parts_text_shapes(self) -> None:
+        assert _tool_result_parts("x").text == "x"
+        assert _tool_result_parts([{"type": "text", "text": "ok"}]).text == "ok"
+        assert _tool_result_parts(None).text == ""
+        assert _tool_result_parts(42).text == "42"
 
     def test_block_as_dict_dict(self) -> None:
         assert _block_as_dict({"type": "text", "text": "a"}) == {"type": "text", "text": "a"}

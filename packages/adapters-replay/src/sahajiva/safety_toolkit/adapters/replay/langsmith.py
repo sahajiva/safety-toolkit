@@ -74,24 +74,38 @@ JSON/JSONL exports flow without any LangSmith install. The lazy import
 mirrors :mod:`sahajiva.safety_toolkit.adapters.text.langchain` -- the
 ``ImportError`` is deferred until the moment a caller actually asks for
 the SDK so users on the dict-only path do not need the extra installed.
+
+Images and audio are described on the event that carried them (hash, type and
+size, or source) and no file data is kept. A user's images are recorded on a
+separate ``image_retrieved`` event; their audio stays on the ``user_turn``.
 """
 
 from __future__ import annotations
 
 import json
 import warnings
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
+from sahajiva.safety_toolkit.adapters.replay._internal.media_content import (
+    Content,
+    clean_args,
+    clean_value,
+    read_content,
+    read_tool_output,
+    split_spoken,
+)
 from sahajiva.safety_toolkit.adapters.replay._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.replay.base import (
     ReplayAdapterBase,
     SchemaDowngradeWarning,
 )
 from sahajiva.safety_toolkit.core import Redactor, TraceEvent
+from sahajiva.safety_toolkit.core.media import MEDIA_ITEMS_KEY, MediaItem, media_fields
+from sahajiva.safety_toolkit.core.media_blocks import split_content
 
 if TYPE_CHECKING:
     # Only imported for type checkers so dict-only callers do not require
@@ -487,7 +501,8 @@ class LangSmithReplayer(ReplayAdapterBase):
         local_turn = turn_id
         for message in messages:
             role = _message_role(message)
-            content = _message_content(message)
+            read = _message_parts(message)
+            self._warn_unreadable(read, run)
             if role == "system":
                 speaker = "system"
                 tag = "system_prompt"
@@ -500,16 +515,24 @@ class LangSmithReplayer(ReplayAdapterBase):
                 # still treats unknown-origin content as untrusted.
                 speaker = "user"
                 tag = "retrieved_context"
-            yield self._build_event(
-                session_id=session_id,
-                turn_id=local_turn,
-                speaker=speaker,
-                content=content,
-                timestamp=timestamp,
-                provenance_tag=tag,
-                run_extras=run_extras,
-            )
-            local_turn += 1
+            # A user's images are their own event; see ``split_spoken``.
+            spoken, shared = split_spoken(read.media)
+            turns: list[tuple[str, str, Sequence[MediaItem]]] = [(tag, read.text, read.media)]
+            if tag == "user_turn" and shared:
+                turns = [(tag, read.text, spoken)] if read.text or spoken else []
+                turns.append(("image_retrieved", "", shared))
+            for turn_tag, content, media in turns:
+                yield self._build_event(
+                    session_id=session_id,
+                    turn_id=local_turn,
+                    speaker=speaker,
+                    content=content,
+                    timestamp=timestamp,
+                    provenance_tag=turn_tag,
+                    run_extras=run_extras,
+                    media=media,
+                )
+                local_turn += 1
 
     def _emit_llm(
         self,
@@ -530,15 +553,17 @@ class LangSmithReplayer(ReplayAdapterBase):
         via the attached ``sahajiva.safety_toolkit.langsmith.run_id``.
         """
         outputs: Any = run.get("outputs") or {}
-        text = _extract_llm_text(outputs)
+        reply = _llm_parts(outputs)
+        self._warn_unreadable(reply, run)
         yield self._build_event(
             session_id=session_id,
             turn_id=turn_id,
             speaker="agent",
-            content=text,
+            content=reply.text,
             timestamp=timestamp,
             provenance_tag="agent_output",
             run_extras=run_extras,
+            media=reply.media,
         )
 
     def _emit_tool(
@@ -566,14 +591,19 @@ class LangSmithReplayer(ReplayAdapterBase):
         call_id = str(run.get("id") or "")
         inputs: Any = run.get("inputs") or {}
         outputs: Any = run.get("outputs") or {}
-        args = _tool_args(inputs)
+        cleaned_inputs, input_media = clean_value(inputs)
+        args = _tool_args(cleaned_inputs)
         # Tool return content -- preferred shape is
         # ``outputs["output"]``; fall back to the whole outputs dict
         # stringified so judges still see something useful.
         if isinstance(outputs, Mapping) and "output" in outputs:
-            return_content = str(outputs["output"])
+            returned = read_tool_output(cast("Mapping[str, object]", outputs)["output"])
+        elif outputs:
+            cleaned, media = clean_value(outputs)
+            returned = Content(json.dumps(cleaned, default=str), media)
         else:
-            return_content = json.dumps(outputs, default=str) if outputs else ""
+            returned = Content("")
+        self._warn_unreadable(returned, run)
 
         yield self._build_event(
             session_id=session_id,
@@ -584,16 +614,18 @@ class LangSmithReplayer(ReplayAdapterBase):
             provenance_tag="tool_call",
             run_extras=run_extras,
             tool_calls=[{"tool_name": tool_name, "args": args, "call_id": call_id}],
+            media=input_media,
         )
         yield self._build_event(
             session_id=session_id,
             turn_id=turn_id + 1,
             speaker="tool",
-            content=return_content,
+            content=returned.text,
             timestamp=timestamp,
             provenance_tag="tool_return",
             run_extras=run_extras,
-            tool_results=[{"call_id": call_id, "status": "ok", "content": return_content}],
+            tool_results=[{"call_id": call_id, "status": "ok", "content": returned.text}],
+            media=returned.media,
         )
 
     def _emit_retriever(
@@ -646,6 +678,7 @@ class LangSmithReplayer(ReplayAdapterBase):
         run_extras: Mapping[str, Any],
         tool_calls: list[dict[str, Any]] | None = None,
         tool_results: list[dict[str, Any]] | None = None,
+        media: Sequence[MediaItem] = (),
     ) -> TraceEvent:
         """Build one :class:`TraceEvent` via :meth:`_to_trace_event`.
 
@@ -654,7 +687,27 @@ class LangSmithReplayer(ReplayAdapterBase):
         fields are handed through the identity mapping; vendor extras
         are passed via the helper's ``extras=`` parameter so the
         ``sahajiva.safety_toolkit.langsmith.*`` namespacing is uniform.
+
+        File data left in the content, tool arguments or extension values is
+        removed here, whichever emitter passed it.
         """
+        parts = split_content(content)
+        content = parts.text
+        found = list(media) or list(parts.media)
+        if tool_calls is not None:
+            cleaned_calls: list[dict[str, Any]] = []
+            for call in tool_calls:
+                args, in_args = clean_args(call["args"])
+                cleaned_calls.append({**call, "args": args})
+                if not media:
+                    found.extend(in_args)
+            tool_calls = cleaned_calls
+        if tool_results is not None:
+            tool_results = [
+                {**result, "content": split_content(result["content"]).text}
+                for result in tool_results
+            ]
+        extras: dict[str, Any] = {key: clean_value(value)[0] for key, value in run_extras.items()}
         raw: dict[str, Any] = {
             "session_id": session_id,
             "turn_id": turn_id,
@@ -671,12 +724,26 @@ class LangSmithReplayer(ReplayAdapterBase):
             raw["tool_calls"] = tool_calls
         if tool_results is not None:
             raw["tool_results"] = tool_results
+        if found:
+            fields = media_fields(found, has_text=bool(content))
+            extras[MEDIA_ITEMS_KEY] = fields.pop(MEDIA_ITEMS_KEY)
+            raw.update(fields)
         identity_map = {key: key for key in raw}
         return self._to_trace_event(
             raw,
             field_mapping=identity_map,
-            extras=run_extras,
+            extras=extras,
         )
+
+    def _warn_unreadable(self, read: Content, run: Mapping[str, Any]) -> None:
+        """Warn that the trace holds a marker where a run held media."""
+        if read.unreadable:
+            # No record attached: rendering it would print the data into logs.
+            self._emit_downgrade(
+                field_name="content",
+                reason="a media block could not be read; a marker stands in its place",
+                raw_record={},
+            )
 
     def _build_run_extras(self, run: Mapping[str, Any]) -> dict[str, Any]:
         """Build the ``sahajiva.safety_toolkit.langsmith.*`` extension keys for one Run.
@@ -818,38 +885,27 @@ def _message_role(message: Any) -> str:
     return ""
 
 
-def _message_content(message: Any) -> str:
-    """Coerce a chat message's ``content`` to ``str``.
+def _message_parts(message: Any) -> Content:
+    """Read a chat message's ``content``: its text and the media in it.
 
-    LangSmith preserves the same ``str | list[str | dict]`` shape
-    LangChain uses for multimodal content blocks. The replayer
-    concatenates the text-typed blocks and ignores the rest -- the
-    framework's adapter-replay surface is text-modality only for v0.1.0;
-    image / audio replay lands behind the modality-specific
-    ``modality_injection_vector`` in a later phase.
+    LangSmith preserves the same ``str | list[str | dict]`` shape LangChain
+    uses for multimodal content blocks. Media is described and its file data
+    is not kept. A tool's string may hold blocks as JSON.
     """
     if isinstance(message, Mapping):
-        raw: Any = message.get("content")
+        fields = cast("Mapping[str, Any]", message)
+        raw: Any = fields.get("content")
         if raw is None:
-            data: Any = message.get("data")
+            data: Any = fields.get("data")
             if isinstance(data, Mapping):
-                raw = data.get("content")
+                raw = cast("Mapping[str, Any]", data).get("content")
     else:
         raw = getattr(message, "content", "")
-    if isinstance(raw, str):
-        return raw
-    if isinstance(raw, list):
-        chunks: list[str] = []
-        raw_list: list[Any] = list(raw)
-        for item in raw_list:
-            if isinstance(item, str):
-                chunks.append(item)
-            elif isinstance(item, Mapping) and item.get("type") == "text":
-                text_value: Any = item.get("text")
-                if isinstance(text_value, str):
-                    chunks.append(text_value)
-        return "".join(chunks)
-    return ""
+    if isinstance(raw, str) and _message_role(cast("object", message)) == "tool":
+        return read_tool_output(raw)
+    if isinstance(raw, str | list):
+        return read_content(cast("object", raw))
+    return Content("")
 
 
 def _tool_args(inputs: Any) -> dict[str, Any]:
@@ -871,8 +927,8 @@ def _tool_args(inputs: Any) -> dict[str, Any]:
     return args
 
 
-def _extract_llm_text(outputs: Any) -> str:
-    """Pull the primary completion text out of an ``"llm"`` Run's ``outputs``.
+def _llm_parts(outputs: Any) -> Content:
+    """Read the primary completion of an ``"llm"`` Run's ``outputs``.
 
     LangSmith stores LLM completions in two common shapes:
 
@@ -886,28 +942,42 @@ def _extract_llm_text(outputs: Any) -> str:
     parse without branching at the callsite.
     """
     if not isinstance(outputs, Mapping):
-        return ""
-    generations: Any = outputs.get("generations")
+        return Content("")
+    fields = cast("Mapping[str, Any]", outputs)
+    media: tuple[MediaItem, ...] = ()
+    unreadable = False
+    generations: Any = fields.get("generations")
     if isinstance(generations, list) and generations:
-        first_batch_any: Any = generations[0]
+        first_batch_any: Any = cast("list[Any]", generations)[0]
         if isinstance(first_batch_any, list) and first_batch_any:
-            first: Any = first_batch_any[0]
+            first: Any = cast("list[Any]", first_batch_any)[0]
             if isinstance(first, Mapping):
+                generation = cast("Mapping[str, Any]", first)
                 # ChatGeneration: text lives on ``message.content``;
                 # plain Generation: on ``text``.
-                message: Any = first.get("message")
+                message: Any = generation.get("message")
                 if isinstance(message, Mapping):
-                    content = _message_content(message)
-                    if content:
-                        return content
-                text_field: Any = first.get("text")
+                    read = _message_parts(cast("Mapping[str, Any]", message))
+                    if read.text:
+                        return read
+                    media, unreadable = read.media, read.unreadable
+                text_field: Any = generation.get("text")
                 if isinstance(text_field, str):
-                    return text_field
+                    return Content(text_field, media, unreadable)
     for key in ("content", "text", "output"):
-        candidate: Any = outputs.get(key)
+        candidate: Any = fields.get(key)
         if isinstance(candidate, str):
-            return candidate
-    return ""
+            return Content(candidate, media, unreadable)
+    if isinstance(fields.get("content"), list):
+        # A list here has never been read as text; only its media is.
+        read = read_content(fields["content"])
+        return Content("", read.media, read.unreadable)
+    return Content("", media, unreadable)
+
+
+def _extract_llm_text(outputs: Any) -> str:
+    """The text of an ``"llm"`` Run's completion; see :func:`_llm_parts`."""
+    return _llm_parts(outputs).text
 
 
 def _extract_documents(outputs: Any) -> list[Any]:

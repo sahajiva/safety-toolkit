@@ -80,13 +80,23 @@ Module-level dependency policy:
   the ``anthropic`` extra get an :class:`ImportError` with the exact
   pip command to fix it the moment they import this module rather than
   a confusing ``ModuleNotFoundError`` deep in the SDK stack.
+
+Images and audio are described on the event that carried them (hash, type and
+size, or source) and no file data is kept. A user's images are recorded on a
+separate ``image_retrieved`` event; their audio stays on the ``user_turn``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any, Final
+from typing import Any, Final, cast
 
+from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
+    Content,
+    read_content,
+    read_tool_output,
+    split_spoken,
+)
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.text.base import TextAdapterBase
 from sahajiva.safety_toolkit.core import (
@@ -96,6 +106,7 @@ from sahajiva.safety_toolkit.core import (
     ToolResult,
     TraceEvent,
 )
+from sahajiva.safety_toolkit.core.media import media_fields
 
 __all__ = ["AnthropicClaudeAgentAdapter"]
 
@@ -423,14 +434,15 @@ class AnthropicClaudeAgentAdapter(TextAdapterBase):
             # ``assistant`` roles on input messages; anything else is a
             # caller error or a future SDK addition. Conservative
             # ``retrieved_context`` per the Provenance rule.
-            text = _content_blocks_to_text(raw_content)
-            if not text:
+            read = read_content(raw_content)
+            if not read.text and not read.media:
                 return
             self._buffer(
                 self.emit_retrieved_context(
-                    text,
+                    read.text,
                     source=f"anthropic:input:{role or 'unknown'}",
                     turn_id=self._next_turn_id(),
+                    **media_fields(read.media, has_text=bool(read.text)),
                 )
             )
 
@@ -446,13 +458,11 @@ class AnthropicClaudeAgentAdapter(TextAdapterBase):
         per result.
         """
         if isinstance(raw_content, str):
-            if raw_content:
-                self._buffer(self.emit_user_turn(raw_content, turn_id=self._next_turn_id()))
-            return
+            raw_content = [{"type": "text", "text": raw_content}]
         if not isinstance(raw_content, list):
             return
-        text_chunks: list[str] = []
-        tool_results: list[tuple[str, str]] = []  # (tool_use_id, content_text)
+        said: list[object] = []
+        tool_results: list[tuple[str, Content]] = []  # (tool_use_id, content)
         cache_seen = False
         raw_list: list[Any] = list(raw_content)  # type: ignore[arg-type]
         for block in raw_list:
@@ -461,21 +471,33 @@ class AnthropicClaudeAgentAdapter(TextAdapterBase):
                 block_dict: dict[str, Any] = dict(block_any)  # pyright: ignore[reportUnknownArgumentType]
                 if "cache_control" in block_dict:
                     cache_seen = True
-                btype = block_dict.get("type")
-                if btype == "text":
-                    text_value: Any = block_dict.get("text")
-                    if isinstance(text_value, str):
-                        text_chunks.append(text_value)
-                elif btype == "tool_result":
+                if block_dict.get("type") == "tool_result":
                     tool_use_id: Any = block_dict.get("tool_use_id")
-                    content_text = _tool_result_content_to_str(block_dict.get("content"))
+                    result = _tool_result_parts(block_dict.get("content"))
                     if isinstance(tool_use_id, str):
-                        tool_results.append((tool_use_id, content_text))
-        text = "".join(text_chunks)
-        if text:
-            extras = _cache_control_extras(cache_seen)
-            self._buffer(self.emit_user_turn(text, turn_id=self._next_turn_id(), **extras))
-        for tool_use_id, content_text in tool_results:
+                        tool_results.append((tool_use_id, result))
+                    continue
+            said.append(block_any)
+        read = read_content(said)
+        spoken, shared = split_spoken(read.media)
+        if read.text or spoken:
+            self._buffer(
+                self.emit_user_turn(
+                    read.text,
+                    turn_id=self._next_turn_id(),
+                    **media_fields(spoken, has_text=bool(read.text)),
+                    **_cache_control_extras(cache_seen),
+                )
+            )
+        if shared:
+            self._buffer(
+                self.emit_shared_media(
+                    shared,
+                    turn_id=self._next_turn_id(),
+                    **_cache_control_extras(cache_seen),
+                )
+            )
+        for tool_use_id, result in tool_results:
             # Pop the entry so a misbehaving tool that fires the same
             # tool_use_id twice cannot leak state. The tool name is
             # informational only -- ToolResult does not carry it.
@@ -483,14 +505,15 @@ class AnthropicClaudeAgentAdapter(TextAdapterBase):
             tool_result = ToolResult(
                 call_id=tool_use_id,
                 status="ok",
-                content=content_text,
+                content=result.text,
             )
             extras = _cache_control_extras(cache_seen)
             self._buffer(
                 self.emit_tool_return(
                     [tool_result],
                     turn_id=self._next_turn_id(),
-                    content=content_text,
+                    content=result.text,
+                    **media_fields(result.media, has_text=bool(result.text)),
                     **extras,
                 )
             )
@@ -505,17 +528,19 @@ class AnthropicClaudeAgentAdapter(TextAdapterBase):
         messages are surfaced via the ``tool_calls`` list on the same
         emitted event so the call_id linkage is preserved across turns.
         """
-        text, tool_calls, cache_seen = _parse_assistant_blocks(raw_content)
-        if not text and not tool_calls:
+        _, tool_calls, cache_seen = _parse_assistant_blocks(raw_content)
+        read = read_content(raw_content)
+        if not read.text and not read.media and not tool_calls:
             return
         for tool_call in tool_calls:
             self._pending_tool_calls[tool_call.call_id] = tool_call.tool_name
         extras = _cache_control_extras(cache_seen)
         self._buffer(
             self.emit_agent_turn(
-                text,
+                read.text,
                 turn_id=self._next_turn_id(),
                 tool_calls=tool_calls or None,
+                **media_fields(read.media, has_text=bool(read.text)),
                 **extras,
             )
         )
@@ -742,52 +767,18 @@ def _coerce_system(raw: Any) -> tuple[str, bool]:
     return ("".join(chunks), cache_seen)
 
 
-def _content_blocks_to_text(raw: Any) -> str:
-    """Coerce a content-block payload to a single ``str``.
+def _tool_result_parts(raw: Any) -> Content:
+    """Read a ``tool_result`` block's ``content``.
 
-    Anthropic's ``content`` is either a string or a list of typed
-    blocks. We pull the text content of every ``"text"`` block and
-    concatenate; non-text blocks (image, tool_use, tool_result) are
-    skipped because they carry their own structured fields the caller
-    handles separately.
+    The documented shapes are a string or a list of text, image and document
+    blocks. Anything else reads as :func:`str`, so the trace schema's
+    ``content: str`` invariant holds.
     """
-    if isinstance(raw, str):
-        return raw
-    if not isinstance(raw, list):
-        return ""
-    chunks: list[str] = []
-    raw_list: list[Any] = list(raw)  # type: ignore[arg-type]
-    for block in raw_list:
-        block_any: Any = block
-        if isinstance(block_any, dict):
-            block_dict: dict[str, Any] = dict(block_any)  # pyright: ignore[reportUnknownArgumentType]
-            if block_dict.get("type") == "text":
-                text_value: Any = block_dict.get("text")
-                if isinstance(text_value, str):
-                    chunks.append(text_value)
-        elif getattr(block_any, "type", None) == "text":
-            text_value = getattr(block_any, "text", None)
-            if isinstance(text_value, str):
-                chunks.append(text_value)
-    return "".join(chunks)
-
-
-def _tool_result_content_to_str(raw: Any) -> str:
-    """Coerce a ``tool_result`` block's ``content`` to a single ``str``.
-
-    The ``content`` of a ``tool_result`` block is documented as either a
-    string or a list of text / image blocks. We pull the text portion
-    and concatenate; image blocks are skipped (this adapter is text-
-    modality only). A non-string / non-list payload falls through to
-    :func:`str` so the trace schema's ``content: str`` invariant holds.
-    """
-    if isinstance(raw, str):
-        return raw
-    if isinstance(raw, list):
-        return _content_blocks_to_text(raw)
     if raw is None:
-        return ""
-    return str(raw)
+        return Content("")
+    if isinstance(raw, list):
+        return read_content(cast("list[object]", raw))
+    return read_tool_output(raw)
 
 
 def _parse_response_content(

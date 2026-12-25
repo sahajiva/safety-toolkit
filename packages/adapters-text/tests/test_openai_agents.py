@@ -65,7 +65,7 @@ from sahajiva.safety_toolkit.adapters.text.openai_agents import (
     _extract_output_text,
     _extract_response_output_text,
     _iter_messages,
-    _message_content_as_str,
+    _message_parts,
     _span_extras,
 )
 from sahajiva.safety_toolkit.core import (
@@ -655,23 +655,23 @@ class TestHelpers:
     def test_iter_messages_returns_empty_for_non_list(self) -> None:
         assert _iter_messages("not a list") == []
 
-    def test_message_content_as_str_string(self) -> None:
-        assert _message_content_as_str("hello") == "hello"
+    def test_message_parts_string(self) -> None:
+        assert _message_parts("hello").text == "hello"
 
-    def test_message_content_as_str_text_blocks(self) -> None:
+    def test_message_parts_text_blocks(self) -> None:
         blocks = [{"type": "text", "text": "hi "}, {"type": "text", "text": "there"}]
-        assert _message_content_as_str(blocks) == "hi there"
+        assert _message_parts(blocks).text == "hi there"
 
-    def test_message_content_as_str_string_block(self) -> None:
-        assert _message_content_as_str(["one", "two"]) == "onetwo"
+    def test_message_parts_string_block(self) -> None:
+        assert _message_parts(["one", "two"]).text == "onetwo"
 
-    def test_message_content_as_str_unknown_block_with_content_field(self) -> None:
+    def test_message_parts_unknown_block_with_content_field(self) -> None:
         blocks = [{"type": "tool_use", "content": "fallback"}]
-        assert _message_content_as_str(blocks) == "fallback"
+        assert _message_parts(blocks).text == "fallback"
 
-    def test_message_content_as_str_empty(self) -> None:
-        assert _message_content_as_str(None) == ""
-        assert _message_content_as_str(7) == ""
+    def test_message_parts_empty(self) -> None:
+        assert _message_parts(None).text == ""
+        assert _message_parts(7).text == ""
 
     def test_extract_output_text_string(self) -> None:
         assert _extract_output_text("plain") == "plain"

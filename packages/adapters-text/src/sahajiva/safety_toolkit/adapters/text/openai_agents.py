@@ -57,13 +57,25 @@ Module-level dependency policy:
   get an :class:`ImportError` with the exact pip command to fix it the
   moment they ``import`` this module, rather than a confusing
   ``ModuleNotFoundError`` deep in the SDK stack.
+
+Images and audio are described on the event that carried them (hash, type and
+size, or source) and no file data is kept. A user's images are recorded on a
+separate ``image_retrieved`` event; their audio stays on the ``user_turn``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
+from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
+    Content,
+    clean_value,
+    history_key,
+    read_content,
+    read_tool_output,
+    split_spoken,
+)
 from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.text.base import TextAdapterBase
@@ -74,6 +86,7 @@ from sahajiva.safety_toolkit.core import (
     ToolResult,
     TraceEvent,
 )
+from sahajiva.safety_toolkit.core.media import MediaItem, media_fields
 
 __all__ = ["OpenAIAgentsAdapter"]
 
@@ -387,9 +400,9 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         self._history.start_prompt()
         for message in _iter_messages(getattr(span_data, "input", None)):
             self._emit_message(message, extras)
-        output_text = _extract_output_text(getattr(span_data, "output", None))
-        if output_text:
-            self._emit_reply(output_text, _model_name(getattr(span_data, "model", None)), extras)
+        output = _output_parts(getattr(span_data, "output", None))
+        if output.text or output.media:
+            self._emit_reply(output, _model_name(getattr(span_data, "model", None)), extras)
 
     def _handle_response_span(self, span: Span[Any], span_data: Any) -> None:
         """Translate a ``ResponseSpanData`` end into per-message events.
@@ -415,9 +428,9 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         else:
             for message in _iter_messages(raw_input):
                 self._emit_message(message, extras)
-        output_text = _extract_response_output_text(response)
-        if output_text:
-            self._emit_reply(output_text, _model_name(getattr(response, "model", None)), extras)
+        output = _response_output_parts(response)
+        if output.text or output.media:
+            self._emit_reply(output, _model_name(getattr(response, "model", None)), extras)
 
     def _handle_function_span(self, span: Span[Any], span_data: Any) -> None:
         """Translate a ``FunctionSpanData`` end into call + return events.
@@ -437,17 +450,28 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         call_id = str(span.span_id)
         extras = _span_extras(span)
         raw_input: Any = getattr(span_data, "input", None)
-        args = _coerce_args(raw_input)
+        # Cleaned first: a list is turned into ``str``, which would spell out file data.
+        cleaned_input, input_media = clean_value(raw_input)
+        args = _coerce_args(cleaned_input)
         tool_call = ToolCall(tool_name=tool_name, args=args, call_id=call_id)
-        self._buffer(self.emit_tool_call([tool_call], turn_id=self._next_turn_id(), **extras))
+        self._buffer(
+            self.emit_tool_call(
+                [tool_call],
+                turn_id=self._next_turn_id(),
+                **media_fields(input_media, has_text=False),
+                **extras,
+            )
+        )
         raw_output: Any = getattr(span_data, "output", None)
-        output_text = _coerce_text(raw_output)
+        output = Content("") if raw_output is None else read_tool_output(raw_output)
+        output_text = output.text
         tool_result = ToolResult(call_id=call_id, status="ok", content=output_text)
         self._buffer(
             self.emit_tool_return(
                 [tool_result],
                 turn_id=self._next_turn_id(),
                 content=output_text,
+                **media_fields(output.media, has_text=bool(output_text)),
                 **extras,
             )
         )
@@ -491,28 +515,39 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         handler: ``"system"`` -> system prompt, ``"user"`` / ``"human"``
         -> user turn, anything else falls back to retrieved context per
         the conservative-tagging rule (``PORTFOLIO-thesis.md``
-        §Provenance rule).
+        §Provenance rule). A user's images are recorded on an
+        ``image_retrieved`` event of their own.
         """
         role = str(message.get("role") or "").lower()
-        content = _message_content_as_str(message.get("content"))
-        if not content:
+        raw: Any = message.get("content")
+        if role == "tool" and isinstance(raw, str):
+            read = read_tool_output(raw)
+        else:
+            read = _message_parts(raw)
+        content = read.text
+        if not content and not read.media:
             return
         # Repeats of the conversation so far are not recorded again.
-        key = (role, content)
+        key = history_key((role, content), read.media)
         if self._history.is_resent(key):
             return
         self._history.record(key)
+        media = media_fields(read.media, has_text=bool(content))
         if role == "system":
-            self._buffer(self.emit_system_prompt(content, turn_id=self._next_turn_id(), **extras))
+            self._buffer(
+                self.emit_system_prompt(content, turn_id=self._next_turn_id(), **media, **extras)
+            )
         elif role in {"user", "human"}:
-            self._buffer(self.emit_user_turn(content, turn_id=self._next_turn_id(), **extras))
+            self._emit_user_message(read, extras)
         elif role == "assistant":
             # Prior-turn assistant messages carried in the prompt are
             # agent-authored content from a *previous* turn; tag as
             # ``agent_output`` so judges see the conversational history
             # the model is conditioning on without the per-turn
             # disambiguation that ``ResponseSpanData`` provides.
-            self._buffer(self.emit_agent_turn(content, turn_id=self._next_turn_id(), **extras))
+            self._buffer(
+                self.emit_agent_turn(content, turn_id=self._next_turn_id(), **media, **extras)
+            )
         else:
             # Conservative fallback for tool / function / unknown roles
             # in the input payload. Tagging as retrieved_context protects
@@ -523,16 +558,36 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
                     content,
                     source=f"openai_agents:input:{role or 'unknown'}",
                     turn_id=self._next_turn_id(),
+                    **media,
                     **extras,
                 )
             )
 
-    def _emit_reply(self, text: str, model: str | None, extras: dict[str, Any]) -> None:
+    def _emit_user_message(self, read: Content, extras: dict[str, Any]) -> None:
+        """Record a user's message: what they said, then the files they shared."""
+        spoken, shared = split_spoken(read.media)
+        if read.text or spoken:
+            self._buffer(
+                self.emit_user_turn(
+                    read.text,
+                    turn_id=self._next_turn_id(),
+                    **media_fields(spoken, has_text=bool(read.text)),
+                    **extras,
+                )
+            )
+        if shared:
+            self._buffer(self.emit_shared_media(shared, turn_id=self._next_turn_id(), **extras))
+
+    def _emit_reply(self, reply: Content, model: str | None, extras: dict[str, Any]) -> None:
         """Emit the model's reply; later inputs that repeat it are history."""
-        self._history.record(("assistant", text))
+        self._history.record(history_key(("assistant", reply.text), reply.media))
         self._buffer(
             self.emit_agent_turn(
-                text, turn_id=self._next_turn_id(), model_fingerprint=model, **extras
+                reply.text,
+                turn_id=self._next_turn_id(),
+                model_fingerprint=model,
+                **media_fields(reply.media, has_text=bool(reply.text)),
+                **extras,
             )
         )
 
@@ -612,102 +667,115 @@ def _iter_messages(raw: Any) -> list[dict[str, Any]]:
     return messages
 
 
-def _message_content_as_str(raw: Any) -> str:
-    """Coerce a message's ``content`` field to a single ``str``.
+def _message_parts(raw: Any) -> Content:
+    """Read a message's ``content``: its text and the media in it.
 
     The SDK passes ``content`` as either a plain string (chat-completion
-    path) or a list of content blocks (Responses-API path -- each block
-    is ``{"type": "text", "text": "..."}`` or similar). This helper
-    concatenates the text-typed blocks and ignores the rest, mirroring
-    the LangChain adapter's ``_message_content_as_str`` so the two
-    adapters produce comparable trace content for the same logical
-    conversation.
+    path) or a list of content blocks (Responses-API path). Blocks of other
+    types keep the text under their ``text`` or ``content`` key.
     """
     if isinstance(raw, str):
-        return raw
-    if isinstance(raw, list):
-        chunks: list[str] = []
-        raw_list: list[Any] = list(raw)  # type: ignore[arg-type]
-        for item in raw_list:
-            item_any: Any = item
-            if isinstance(item_any, str):
-                chunks.append(item_any)
-            elif isinstance(item_any, dict):
-                item_dict: dict[str, Any] = dict(item_any)  # pyright: ignore[reportUnknownArgumentType]
-                if item_dict.get("type") == "text":
-                    text_value: Any = item_dict.get("text")
-                    if isinstance(text_value, str):
-                        chunks.append(text_value)
-                else:
-                    text_value = item_dict.get("text") or item_dict.get("content")
-                    if isinstance(text_value, str):
-                        chunks.append(text_value)
-        return "".join(chunks)
-    return ""
+        return read_content(raw)
+    if not isinstance(raw, list):
+        return Content("")
+    texts: list[str] = []
+    media: list[MediaItem] = []
+    for item in cast("list[object]", raw):
+        read = read_content(item if isinstance(item, str) else [item])
+        texts.append(read.text)
+        media.extend(read.media)
+        if not isinstance(item, dict):
+            continue
+        block = cast("dict[str, object]", item)
+        if block.get("type") not in {"text", "input_text", "output_text"}:
+            other = block.get("text") or block.get("content")
+            if isinstance(other, str):
+                texts.append(read_content(other).text)
+    return Content("".join(texts), tuple(media))
+
+
+def _output_parts(raw: Any) -> Content:
+    """Read the primary completion from a span's ``output``.
+
+    ``GenerationSpanData.output`` is a list of message dicts (typically
+    one assistant message). The helper joins the content of every message
+    in the list, matching how the LangChain adapter reads
+    ``LLMResult.generations``. A bare string is older SDK shapes.
+    """
+    if isinstance(raw, str):
+        return read_content(raw)
+    return _joined([_message_parts(message.get("content")) for message in _iter_messages(raw)])
 
 
 def _extract_output_text(raw: Any) -> str:
-    """Extract the primary completion text from a span's ``output``.
-
-    ``GenerationSpanData.output`` is a list of message dicts (typically
-    one assistant message). The helper concatenates the text content of
-    every message in the list, matching how the LangChain adapter
-    extracts text from ``LLMResult.generations``. A bare string passes
-    through unchanged so older SDK shapes still produce content.
-    """
-    if isinstance(raw, str):
-        return raw
-    messages = _iter_messages(raw)
-    chunks: list[str] = []
-    for message in messages:
-        content = _message_content_as_str(message.get("content"))
-        if content:
-            chunks.append(content)
-    return "".join(chunks)
+    """The text of a span's ``output``; see :func:`_output_parts`."""
+    return _output_parts(raw).text
 
 
-def _extract_response_output_text(response: Any) -> str:
-    """Extract assistant text from a Responses-API response object.
+def _joined(parts: list[Content]) -> Content:
+    return Content(
+        "".join(part.text for part in parts),
+        tuple(item for part in parts for item in part.media),
+    )
+
+
+def _response_output_parts(response: Any) -> Content:
+    """Read the assistant's reply from a Responses-API response object.
 
     The SDK's ``ResponseSpanData.response`` is an OpenAI ``Response``
     pydantic model with an ``output`` list of output blocks (each
     ``{"type": "message", "content": [...]}``, ``{"type": "reasoning",
-    ...}``, or similar). We pull the text content of every ``"message"``
-    block and concatenate; non-message blocks (reasoning summaries, tool
-    invocations the SDK has its own spans for) are skipped so judges do
-    not double-count tool activity.
+    ...}``, or similar). We read every ``"message"`` block and every
+    generated image; other blocks (reasoning summaries, tool invocations
+    the SDK has its own spans for) are skipped so judges do not
+    double-count tool activity.
     """
     if response is None:
-        return ""
+        return Content("")
     output_attr = getattr(response, "output", None)
     if output_attr is None and hasattr(response, "model_dump"):
         try:
             dumped: Any = response.model_dump(exclude_none=True, mode="json")
         except Exception:  # pragma: no cover - defensive: SDK shape change
-            return ""
+            return Content("")
         if isinstance(dumped, dict):
             output_attr = dumped.get("output")
     if not isinstance(output_attr, list):
-        return ""
-    chunks: list[str] = []
+        return Content("")
+    parts: list[Content] = []
     output_list: list[Any] = list(output_attr)  # type: ignore[arg-type]
     for block in output_list:
         # The SDK hands over pydantic models; replayed or older data is plain dicts.
         block_any: Any = block
         if hasattr(block_any, "model_dump"):
             block_any = block_any.model_dump(exclude_none=True, mode="json")
-        if isinstance(block_any, dict):
-            block_dict: dict[str, Any] = dict(block_any)  # pyright: ignore[reportUnknownArgumentType]
-            if block_dict.get("type") in {"message", "output_text", None}:
-                content = _message_content_as_str(block_dict.get("content"))
-                content += _refusal_text(block_dict.get("content"))
-                if not content:
-                    text_value: Any = block_dict.get("text")
-                    if isinstance(text_value, str):
-                        content = text_value
-                if content:
-                    chunks.append(content)
-    return "".join(chunks)
+        if not isinstance(block_any, dict):
+            continue
+        block_dict: dict[str, Any] = dict(block_any)  # pyright: ignore[reportUnknownArgumentType]
+        if block_dict.get("type") == "image_generation_call":
+            parts.append(_generated_image(block_dict))
+        elif block_dict.get("type") in {"message", "output_text", None}:
+            read = _message_parts(block_dict.get("content"))
+            text = read.text + read_content(_refusal_text(block_dict.get("content"))).text
+            text_value: Any = block_dict.get("text")
+            if not text and isinstance(text_value, str):
+                text = read_content(text_value).text
+            parts.append(Content(text, read.media))
+    return _joined(parts)
+
+
+def _generated_image(block: dict[str, Any]) -> Content:
+    """The image a hosted image-generation call returned, as base64."""
+    result: Any = block.get("result")
+    if not isinstance(result, str) or not result:
+        return Content("")
+    mime_type = f"image/{block.get('output_format') or '*'}"
+    return read_content([{"type": "image", "base64": result, "mime_type": mime_type}])
+
+
+def _extract_response_output_text(response: Any) -> str:
+    """The text of a Responses-API reply; see :func:`_response_output_parts`."""
+    return _response_output_parts(response).text
 
 
 def _refusal_text(content: Any) -> str:

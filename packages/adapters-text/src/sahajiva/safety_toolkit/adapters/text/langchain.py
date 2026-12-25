@@ -73,8 +73,10 @@ from uuid import UUID
 from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
     Content,
     clean_value,
+    history_key,
     read_content,
     read_tool_output,
+    split_spoken,
 )
 from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
@@ -87,7 +89,7 @@ from sahajiva.safety_toolkit.core import (
     ToolResult,
     TraceEvent,
 )
-from sahajiva.safety_toolkit.core.media import MediaItem, media_fields
+from sahajiva.safety_toolkit.core.media import media_fields
 
 __all__ = ["LangChainAdapter"]
 
@@ -417,7 +419,7 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         text = _llm_result_text(response)
         reply = getattr(response.generations[0][0], "message", None)
         images = read_content(getattr(reply, "content", "")).media
-        self._history.record(_history_key(("ai", text, _tool_call_ids(reply)), images))
+        self._history.record(history_key(("ai", text, _tool_call_ids(reply)), images))
         model = _served_model(response) or self._requested_models.pop(str(run_id), None)
         run_extras = _run_extras(run_id, parent_run_id)
         self._buffer(
@@ -505,7 +507,7 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
         read, status, extras = _tool_output(output)
         content = read.text
         tool_result = ToolResult(call_id=call_id, status=status, content=content)
-        self._history.record(_history_key(("tool", content), read.media))
+        self._history.record(history_key(("tool", content), read.media))
         # Pop the pending entry so a misbehaving tool that fires
         # ``on_tool_end`` twice for the same ``run_id`` cannot leak
         # state. A second emit_tool_return for the same call_id is still
@@ -614,8 +616,7 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
 
     def _record_user_message(self, read: Content, run_extras: dict[str, Any]) -> None:
         """Record a user's message: what they said, then the files they shared."""
-        spoken = [item for item in read.media if item.kind == "audio"]
-        shared = [item for item in read.media if item.kind != "audio"]
+        spoken, shared = split_spoken(read.media)
         if read.text or spoken or not shared:
             self._buffer(
                 self.emit_user_turn(
@@ -697,13 +698,6 @@ def _run_extras(run_id: UUID, parent_run_id: UUID | None) -> dict[str, Any]:
     return extras
 
 
-def _history_key(key: tuple[Any, ...], media: tuple[MediaItem, ...]) -> tuple[Any, ...]:
-    """``key`` plus what identifies each media file, so two images differ."""
-    if not media:
-        return key
-    return (*key, tuple(item.sha256 or item.source for item in media))
-
-
 def _message_key(message: Any, read: Content) -> tuple[Any, ...]:
     """What makes a prompt message the same message as one already recorded.
 
@@ -712,10 +706,10 @@ def _message_key(message: Any, read: Content) -> tuple[Any, ...]:
     """
     role = message.type
     if role == "ai":
-        return _history_key(("ai", read.text, _tool_call_ids(message)), read.media)
+        return history_key(("ai", read.text, _tool_call_ids(message)), read.media)
     if role == "tool":
-        return _history_key(("tool", read.text), read.media)
-    return _history_key((role, read.text), read.media)
+        return history_key(("tool", read.text), read.media)
+    return history_key((role, read.text), read.media)
 
 
 def _tool_call_ids(message: Any) -> tuple[str, ...]:

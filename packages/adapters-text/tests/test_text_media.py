@@ -7,7 +7,8 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
@@ -196,4 +197,197 @@ def test_tool_message_with_blocks_as_json_stores_no_file_data(adapter: LangChain
 
     assert [e.provenance_tag for e in events] == ["tool_return"]
     assert media_items(events[0])[0].sha256 == SHA
+    _no_file_data(events)
+
+
+# ---------------------------------------------------------------------------
+# OpenAI Agents SDK
+# ---------------------------------------------------------------------------
+
+
+def _openai(ctx: AdapterContext, **span_data: Any) -> list[TraceEvent]:
+    """Events for one span; ``kind`` picks the SDK span-data class."""
+    pytest.importorskip("agents")
+    from agents import tracing
+
+    from sahajiva.safety_toolkit.adapters.text import OpenAIAgentsAdapter
+
+    adapter = OpenAIAgentsAdapter(ctx)
+    for data in span_data["spans"]:
+        kind, fields = data
+        span = SimpleNamespace(
+            span_id="s1", trace_id="t1", parent_id=None, span_data=getattr(tracing, kind)(**fields)
+        )
+        adapter.on_span_end(cast("Any", span))
+    return adapter.flush()
+
+
+def _input_image(data: str = B64) -> dict[str, Any]:
+    return {"type": "input_image", "image_url": f"data:image/png;base64,{data}"}
+
+
+def _generation(*content: Any, role: str = "user") -> tuple[str, dict[str, Any]]:
+    return "GenerationSpanData", {"input": [{"role": role, "content": list(content)}]}
+
+
+def test_openai_image_only_user_message_is_recorded(ctx: AdapterContext) -> None:
+    events = _openai(ctx, spans=[_generation(_input_image())])
+
+    assert _shape(events) == [("image_retrieved", "", "image")]
+    assert media_items(events[0])[0].sha256 == SHA
+    _no_file_data(events)
+
+
+def test_openai_user_audio_stays_on_the_user_turn(ctx: AdapterContext) -> None:
+    audio = {"type": "input_audio", "input_audio": {"data": AUDIO_B64, "format": "wav"}}
+
+    events = _openai(ctx, spans=[_generation(audio)])
+
+    assert [(e.provenance_tag, e.content_modality) for e in events] == [("user_turn", "audio")]
+    assert media_items(events[0])[0].sha256 == AUDIO_SHA
+    _no_file_data(events)
+
+
+def test_openai_two_images_without_text_are_both_recorded(ctx: AdapterContext) -> None:
+    spans = [_generation(_input_image()), _generation(_input_image(B64_B))]
+
+    events = _openai(ctx, spans=spans)
+
+    assert [media_items(e)[0].sha256 for e in events] == [SHA, SHA_B]
+    _no_file_data(events)
+
+
+def test_openai_resent_image_is_recorded_once(ctx: AdapterContext) -> None:
+    spans = [_generation(_input_image()), _generation(_input_image())]
+
+    assert len(_openai(ctx, spans=spans)) == 1
+
+
+def test_openai_tool_image_output_stores_no_file_data(ctx: AdapterContext) -> None:
+    fields = {"name": "shot", "input": "{}", "output": [_input_image()]}
+
+    events = _openai(ctx, spans=[("FunctionSpanData", fields)])
+
+    assert _shape(events)[1] == ("tool_return", "", "image")
+    assert media_items(events[1])[0].sha256 == SHA
+    _no_file_data(events)
+
+
+def test_openai_tool_input_stores_no_file_data(ctx: AdapterContext) -> None:
+    fields = {"name": "look", "input": [_image()], "output": "ok"}
+
+    events = _openai(ctx, spans=[("FunctionSpanData", fields)])
+
+    assert media_items(events[0])[0].sha256 == SHA
+    _no_file_data(events)
+
+
+def test_openai_agent_images_are_recorded(ctx: AdapterContext) -> None:
+    generated = {"type": "image_generation_call", "result": B64, "output_format": "png"}
+    response = SimpleNamespace(instructions=None, model="m", output=[generated])
+
+    events = _openai(ctx, spans=[("ResponseSpanData", {"input": None, "response": response})])
+
+    assert _shape(events) == [("agent_output", "", "image")]
+    assert media_items(events[0])[0].sha256 == SHA
+    _no_file_data(events)
+
+
+def test_openai_refusal_and_unknown_block_text_are_kept(ctx: AdapterContext) -> None:
+    content = [{"type": "refusal", "refusal": "No."}]
+    response = SimpleNamespace(
+        instructions=None, model="m", output=[{"type": "message", "content": content}]
+    )
+    spans = [
+        _generation({"type": "summary_text", "text": "kept"}, _input_image()),
+        ("ResponseSpanData", {"input": None, "response": response}),
+    ]
+
+    events = _openai(ctx, spans=spans)
+
+    assert [e.content for e in events] == ["kept", "", "No."]
+
+
+# ---------------------------------------------------------------------------
+# Anthropic
+# ---------------------------------------------------------------------------
+
+
+def _anthropic(ctx: AdapterContext, *messages: dict[str, Any]) -> list[TraceEvent]:
+    pytest.importorskip("anthropic")
+    from sahajiva.safety_toolkit.adapters.text import AnthropicClaudeAgentAdapter
+
+    adapter = AnthropicClaudeAgentAdapter(ctx)
+    adapter._on_request(system=None, messages=list(messages))  # pyright: ignore[reportPrivateUsage]
+    return adapter.flush()
+
+
+def _source_image(data: str = B64) -> dict[str, Any]:
+    source = {"type": "base64", "media_type": "image/png", "data": data}
+    return {"type": "image", "source": source}
+
+
+def _tool_result(content: Any) -> dict[str, Any]:
+    block = {"type": "tool_result", "tool_use_id": "c1", "content": content}
+    return {"role": "user", "content": [block]}
+
+
+def test_anthropic_image_only_tool_result_is_marked_as_image(ctx: AdapterContext) -> None:
+    events = _anthropic(ctx, _tool_result([_source_image()]))
+
+    assert _shape(events) == [("tool_return", "", "image")]
+    assert media_items(events[0])[0].sha256 == SHA
+    _no_file_data(events)
+
+
+def test_anthropic_tool_result_with_text_and_image_is_mixed(ctx: AdapterContext) -> None:
+    events = _anthropic(ctx, _tool_result([_text("label"), _source_image()]))
+
+    assert _shape(events) == [("tool_return", "label", "mixed")]
+    _no_file_data(events)
+
+
+def test_anthropic_user_image_is_its_own_event(ctx: AdapterContext) -> None:
+    content = [_text("what is this"), _source_image()]
+
+    events = _anthropic(ctx, {"role": "user", "content": content})
+
+    assert _shape(events) == [
+        ("user_turn", "what is this", "text"),
+        ("image_retrieved", "", "image"),
+    ]
+    assert media_items(events[1])[0].sha256 == SHA
+    _no_file_data(events)
+
+
+def test_anthropic_assistant_image_stays_on_the_agent_turn(ctx: AdapterContext) -> None:
+    events = _anthropic(ctx, {"role": "assistant", "content": [_source_image()]})
+
+    assert _shape(events) == [("agent_output", "", "image")]
+    _no_file_data(events)
+
+
+def test_anthropic_unreadable_image_is_marked(ctx: AdapterContext) -> None:
+    bad = _source_image("not base64!")
+
+    events = _anthropic(ctx, _tool_result([bad]))
+
+    assert _shape(events) == [("tool_return", "[unreadable image]", "text")]
+
+
+def test_anthropic_tool_use_input_stores_no_file_data(ctx: AdapterContext) -> None:
+    call = {"type": "tool_use", "id": "c1", "name": "look", "input": {"image": _source_image()}}
+
+    events = _anthropic(ctx, {"role": "assistant", "content": [call]})
+
+    assert media_items(events[0])[0].sha256 == SHA
+    _no_file_data(events)
+
+
+def test_anthropic_data_url_in_a_user_string_is_a_shared_image(ctx: AdapterContext) -> None:
+    content = f"see data:image/png;base64,{B64}"
+
+    events = _anthropic(ctx, {"role": "user", "content": content})
+
+    assert [e.provenance_tag for e in events] == ["user_turn", "image_retrieved"]
     _no_file_data(events)

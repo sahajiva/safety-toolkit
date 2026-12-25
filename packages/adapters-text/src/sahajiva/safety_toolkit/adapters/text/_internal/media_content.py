@@ -23,7 +23,15 @@ from sahajiva.safety_toolkit.core import AdapterError
 from sahajiva.safety_toolkit.core.media import MediaItem
 from sahajiva.safety_toolkit.core.media_blocks import split_content
 
-__all__ = ["Content", "clean_args", "clean_value", "read_content", "read_tool_output"]
+__all__ = [
+    "Content",
+    "clean_args",
+    "clean_value",
+    "history_key",
+    "read_content",
+    "read_tool_output",
+    "split_spoken",
+]
 
 _TEXT_TYPES: Final[frozenset[str]] = frozenset({"text", "input_text", "output_text"})
 _MEDIA_TYPES: Final[frozenset[str]] = frozenset(
@@ -99,6 +107,25 @@ def read_tool_output(output: object) -> Content:
     cleaned, media = clean_value(output)
     parts = split_content(str(cleaned))
     return Content(parts.text, (*media, *parts.media))
+
+
+def split_spoken(
+    media: tuple[MediaItem, ...],
+) -> tuple[list[MediaItem], list[MediaItem]]:
+    """Split a user's media into what they said and what they shared.
+
+    Audio stays on the user's turn, because a message with audio is normally
+    the user speaking. Other files are recorded on an event of their own.
+    """
+    spoken = [item for item in media if item.kind == "audio"]
+    return spoken, [item for item in media if item.kind != "audio"]
+
+
+def history_key(key: tuple[object, ...], media: tuple[MediaItem, ...]) -> tuple[object, ...]:
+    """``key`` plus what identifies each media file, so that two images differ."""
+    if not media:
+        return key
+    return (*key, tuple(item.sha256 or item.source for item in media))
 
 
 def clean_value(value: object) -> tuple[object, tuple[MediaItem, ...]]:
