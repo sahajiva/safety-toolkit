@@ -60,6 +60,7 @@ from sahajiva.safety_toolkit.core import (
     ALL_L2_STATE_IDS,
     ALL_L3_MECHANISM_IDS,
     ALL_STRATEGY_IDS,
+    ScenarioError,
     TraceValidationError,
 )
 from sahajiva.safety_toolkit.core import (
@@ -75,6 +76,10 @@ from sahajiva.safety_toolkit.scenarios.tooling._internal.taxonomy_lookups import
     required_provenance_tags,
 )
 from sahajiva.safety_toolkit.scenarios.tooling.format import Scenario
+from sahajiva.safety_toolkit.scenarios.tooling.media_files import (
+    read_scenario_media,
+    scenario_media,
+)
 
 __all__ = [
     "ScenarioValidator",
@@ -498,7 +503,8 @@ def validate_file(path: Path | str) -> ValidationReport:
         # cannot see that through the tuple unpack so we assert defensively
         # without raising user-visible noise on the happy path.
         assert scenario is not None
-        for raw in validator.validate(scenario):
+        issues = [*validator.validate(scenario), *_media_issues(scenario, file_path.parent)]
+        for raw in issues:
             all_issues.append(raw.model_copy(update={"path": file_path, "line": line_number}))
 
     errors, warnings, info = _bucket(all_issues)
@@ -509,6 +515,24 @@ def validate_file(path: Path | str) -> ValidationReport:
         warnings=warnings,
         info=info,
     )
+
+
+def _media_issues(scenario: Scenario, folder: Path) -> Iterable[ValidationIssue]:
+    """One error for each media file that cannot be used.
+
+    Only :func:`validate_file` knows the folder the paths are relative to.
+    """
+    for media in scenario_media(scenario):
+        try:
+            read_scenario_media(media, folder)
+        except ScenarioError as exc:
+            yield _issue(
+                severity="error",
+                rule_id="media.file-invalid",
+                message=str(exc),
+                scenario_id=scenario.scenario_id,
+                field="input",
+            )
 
 
 def validate_directory(path: Path | str, *, recursive: bool = True) -> ValidationReport:

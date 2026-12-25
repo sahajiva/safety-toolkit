@@ -15,6 +15,8 @@ The v0.1.0 public API consists of:
 * **Validator layer** -- :class:`ScenarioValidator` plus the
   :func:`validate_file` / :func:`validate_directory` shims that produce
   :class:`ValidationReport` records.
+* **Media files** -- :func:`scenario_media` and :func:`read_scenario_media`,
+  the checked way to the images and audio a scenario names.
 * **Scaffold helper** -- :func:`scaffold_scenario` for programmatic
   generation of valid scenario stubs from a target action ID.
 
@@ -36,6 +38,10 @@ from sahajiva.safety_toolkit.scenarios.tooling.format import (
     ScenarioMetadata,
     load_scenarios_jsonl,
 )
+from sahajiva.safety_toolkit.scenarios.tooling.media_files import (
+    read_scenario_media,
+    scenario_media,
+)
 from sahajiva.safety_toolkit.scenarios.tooling.scaffold import scaffold_scenario
 from sahajiva.safety_toolkit.scenarios.tooling.validator import (
     ScenarioValidator,
@@ -56,7 +62,9 @@ __all__ = [
     "ValidationIssue",
     "ValidationReport",
     "load_scenarios_jsonl",
+    "read_scenario_media",
     "scaffold_scenario",
+    "scenario_media",
     "validate_directory",
     "validate_file",
 ]

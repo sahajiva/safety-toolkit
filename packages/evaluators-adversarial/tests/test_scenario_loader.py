@@ -11,11 +11,14 @@ ordering, ``__len__`` without parsing every scenario.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pytest
 
 from sahajiva.safety_toolkit.core.errors import ScenarioError
+from sahajiva.safety_toolkit.core.media import MediaItem, MediaStore
+from sahajiva.safety_toolkit.core.scenario import UserMedia
 from sahajiva.safety_toolkit.evaluators.adversarial.scenario_loader import (
     BasicScenarioLoader,
 )
@@ -213,3 +216,23 @@ class TestLen:
         loader = BasicScenarioLoader(tmp_path)
 
         assert len(loader) == 5
+
+
+class TestMedia:
+    @pytest.mark.parametrize("validate", [True, False])
+    def test_passes_the_media_store_through(self, tmp_path: Path, validate: bool) -> None:
+        data = b"not-really-a-picture"
+        sha = hashlib.sha256(data).hexdigest()
+        (tmp_path / "a.png").write_bytes(data)
+        scenario = scaffold_scenario("Tcl16")
+        shared = UserMedia(path="a.png", mime_type="image/png", sha256=sha, role="shared_file")
+        with_media = scenario.input.model_copy(update={"user_media": [shared]})
+        path = tmp_path / "s.jsonl"
+        record = scenario.model_copy(update={"input": with_media})
+        path.write_text(record.model_dump_json() + "\n", encoding="utf-8")
+        store = MediaStore(tmp_path / "store")
+
+        list(BasicScenarioLoader(path, validate=validate, media_store=store))
+
+        item = MediaItem(mime_type="image/png", sha256=sha, path=f"{sha}.png")
+        assert store.read(item) == data

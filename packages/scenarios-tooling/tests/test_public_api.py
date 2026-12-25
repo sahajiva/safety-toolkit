@@ -27,7 +27,9 @@ EXPECTED_PUBLIC_API: frozenset[str] = frozenset(
         "ValidationIssue",
         "ValidationReport",
         "load_scenarios_jsonl",
+        "read_scenario_media",
         "scaffold_scenario",
+        "scenario_media",
         "validate_directory",
         "validate_file",
     }

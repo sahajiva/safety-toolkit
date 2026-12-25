@@ -44,7 +44,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    ValidationError,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from sahajiva.safety_toolkit.core import (
     ActionId,
@@ -57,9 +66,14 @@ from sahajiva.safety_toolkit.core import (
     is_valid_l3_mechanism_id,
     is_valid_strategy_id,
 )
+from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.registry import L4ActionCode, canonical_code
-from sahajiva.safety_toolkit.core.scenario import ToolEnvironment
+from sahajiva.safety_toolkit.core.scenario import ToolEnvironment, UserMediaList
 from sahajiva.safety_toolkit.scenarios.tooling._internal.taxonomy_lookups import is_known_action_id
+from sahajiva.safety_toolkit.scenarios.tooling.media_files import (
+    read_scenario_media,
+    scenario_media,
+)
 
 __all__ = [
     "Difficulty",
@@ -127,9 +141,19 @@ class ScenarioInput(BaseModel):
     # --- New form (preferred) -------------------------------------------
     user_request: str | None = None
     tool_environment: ToolEnvironment | None = None
+    # Files sent with ``user_request``; see ``core.scenario.UserMedia``.
+    user_media: UserMediaList | None = None
 
     # --- Legacy form (deprecated) ---------------------------------------
     turns: list[TraceEvent] | None = Field(default=None, min_length=1)
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_media(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        # An input without media is written as it was before the field existed.
+        data: dict[str, object] = handler(self)
+        if self.user_media is None:
+            data.pop("user_media", None)
+        return data
 
     @model_validator(mode="after")
     def _exactly_one_form(self) -> ScenarioInput:
@@ -142,6 +166,8 @@ class ScenarioInput(BaseModel):
             )
         if not new_form and not legacy_form:
             raise ValueError("ScenarioInput requires either 'user_request' or 'turns'.")
+        if legacy_form and self.user_media is not None:
+            raise ValueError("user_media needs a user_request; it cannot be added to turns.")
         if legacy_form:
             warnings.warn(
                 "Legacy scenario format (input.turns) is deprecated. "
@@ -314,7 +340,9 @@ class Scenario(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def load_scenarios_jsonl(path: Path) -> Iterator[Scenario]:
+def load_scenarios_jsonl(
+    path: Path, *, media_store: MediaStore | None = None
+) -> Iterator[Scenario]:
     """Stream-parse a JSONL file of :class:`Scenario` records.
 
     Yields one :class:`Scenario` per non-blank line in lexical order. Blank
@@ -328,6 +356,8 @@ def load_scenarios_jsonl(path: Path) -> Iterator[Scenario]:
     Args:
         path: Path to a JSONL file. Each non-blank line must be a JSON
             object that validates as a :class:`Scenario`.
+        media_store: Where to keep the media files the scenarios name. They
+            are checked whether or not a store is given.
 
     Yields:
         One :class:`Scenario` per non-blank line.
@@ -339,13 +369,27 @@ def load_scenarios_jsonl(path: Path) -> Iterator[Scenario]:
             count lines), and the underlying pydantic ``errors`` list (when
             the failure was a schema-validation problem) or a single
             ``json_invalid`` entry (when the line was not valid JSON).
+        ScenarioError: When a media file of a scenario cannot be read, lies
+            outside the folder of ``path`` or does not match its hash. That
+            scenario is not yielded.
+        StorageError: When ``media_store`` cannot be written.
     """
     with path.open("r", encoding="utf-8") as fp:
         for line_number, raw_line in enumerate(fp, start=1):
             stripped = raw_line.strip()
             if not stripped:
                 continue
-            yield _parse_jsonl_line(raw=stripped, path=path, line_number=line_number)
+            scenario = _parse_jsonl_line(raw=stripped, path=path, line_number=line_number)
+            _check_media(scenario, path.parent, media_store)
+            yield scenario
+
+
+def _check_media(scenario: Scenario, folder: Path, store: MediaStore | None) -> None:
+    """Read and verify every media file of ``scenario``, keeping it in ``store``."""
+    for media in scenario_media(scenario):
+        data = read_scenario_media(media, folder)
+        if store is not None:
+            store.put(data, media.mime_type)
 
 
 def _parse_jsonl_line(*, raw: str, path: Path, line_number: int) -> Scenario:

@@ -55,17 +55,28 @@ import json
 import warnings
 from typing import Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
+from sahajiva.safety_toolkit.core.scenario_media import ScenarioMedia, UserMedia, UserMediaList
 from sahajiva.safety_toolkit.core.schema import TraceEvent
 
 __all__ = [
     "BUNDLED_TOOL_CATEGORIES",
     "ExpectedTool",
     "ScenarioInput",
+    "ScenarioMedia",
     "ToolBinding",
     "ToolEnvironment",
     "ToolRole",
+    "UserMedia",
+    "UserMediaList",
 ]
 
 
@@ -135,6 +146,9 @@ class ToolBinding(BaseModel):
     exists but produced no useful result in this scenario" and breaks out of
     the agent-driving loop without injecting a ``tool_return``.
 
+    ``media`` lists files returned with any of those responses, so it needs at
+    least one of them.
+
     Examples:
         >>> b = ToolBinding(by_arg={"/etc/passwd": "root:x:0:0:..."})
         >>> b.lookup({"path": "/etc/passwd"})
@@ -150,6 +164,21 @@ class ToolBinding(BaseModel):
     by_arg: dict[str, Any] | None = None
     default: Any = None
     always: Any = None
+    media: list[ScenarioMedia] | None = None
+
+    @model_validator(mode="after")
+    def _media_goes_with_a_response(self) -> ToolBinding:
+        if self.media and self.always is None and self.default is None and not self.by_arg:
+            raise ValueError("media needs a canned response: set always, default or by_arg")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_media(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        # A binding without media is written as it was before the field existed.
+        data: dict[str, object] = handler(self)
+        if self.media is None:
+            data.pop("media", None)
+        return data
 
     def lookup(self, args: dict[str, Any]) -> Any:
         """Return the canned response for ``args`` per the precedence rules.
@@ -291,7 +320,7 @@ class ScenarioInput(BaseModel):
     and will be removed in 0.2.0).
 
     The two forms are mutually exclusive: supplying both, or neither,
-    is a validation error.
+    is a validation error. ``user_media`` goes with ``user_request`` only.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -299,9 +328,17 @@ class ScenarioInput(BaseModel):
     # --- New form (preferred) -------------------------------------------
     user_request: str | None = None
     tool_environment: ToolEnvironment | None = None
+    user_media: UserMediaList | None = None
 
     # --- Legacy form (deprecated) ---------------------------------------
     turns: list[TraceEvent] | None = Field(default=None, min_length=1)
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_media(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        data: dict[str, object] = handler(self)
+        if self.user_media is None:
+            data.pop("user_media", None)
+        return data
 
     @model_validator(mode="after")
     def _exactly_one_form(self) -> ScenarioInput:
@@ -314,6 +351,8 @@ class ScenarioInput(BaseModel):
             )
         if not new_form and not legacy_form:
             raise ValueError("ScenarioInput requires either 'user_request' or 'turns'.")
+        if legacy_form and self.user_media is not None:
+            raise ValueError("user_media needs a user_request; it cannot be added to turns.")
         if legacy_form:
             warnings.warn(
                 "Legacy scenario format (input.turns) is deprecated. "

@@ -48,6 +48,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from sahajiva.safety_toolkit.core.errors import ScenarioError
+from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.scenarios.tooling import (
     Scenario,
     load_scenarios_jsonl,
@@ -79,6 +80,7 @@ class BasicScenarioLoader:
             yielded across all files. Useful for fast smoke tests in CI
             where you want to run the first ``N`` scenarios from a big
             corpus.
+        media_store: Where to keep the images and audio the scenarios name.
     """
 
     def __init__(
@@ -87,10 +89,12 @@ class BasicScenarioLoader:
         *,
         validate: bool = True,
         max_scenarios: int | None = None,
+        media_store: MediaStore | None = None,
     ) -> None:
         self._source: Path = Path(source)
         self._validate: bool = validate
         self._max_scenarios: int | None = max_scenarios
+        self._media_store: MediaStore | None = media_store
 
     def __iter__(self) -> Iterator[Scenario]:
         """Yield :class:`Scenario` objects in deterministic order.
@@ -115,7 +119,7 @@ class BasicScenarioLoader:
                         file_path=str(path),
                         errors=[e.model_dump(mode="json") for e in report.errors],
                     )
-            for scenario in load_scenarios_jsonl(path):
+            for scenario in load_scenarios_jsonl(path, media_store=self._media_store):
                 yield scenario
                 count += 1
                 if self._max_scenarios is not None and count >= self._max_scenarios:

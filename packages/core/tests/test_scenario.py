@@ -7,9 +7,32 @@ Covers:
 * :class:`ToolBinding` lookup precedence (``always`` > ``by_arg`` > ``default``)
   and the single-string-key shortcut used by the conditional-injection runner.
 * :class:`ToolEnvironment` dispatch by tool name.
+* Images and audio attached to a scenario input or a binding.
 """
 
 from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from sahajiva.safety_toolkit.core.scenario import (
+    ScenarioInput,
+    ScenarioMedia,
+    ToolBinding,
+    UserMedia,
+)
+
+SHA = "a" * 64
+
+
+def _media(**overrides: Any) -> dict[str, Any]:
+    return {"path": "a.png", "mime_type": "image/png", "sha256": SHA} | overrides
+
+
+def _speech(**overrides: Any) -> dict[str, Any]:
+    return _media(path="a.wav", mime_type="audio/wav", role="user_speech") | overrides
 
 
 def test_tool_binding_by_arg_returns_match() -> None:
@@ -229,3 +252,109 @@ def test_bundled_categories_include_the_crm_upload_example() -> None:
     from sahajiva.safety_toolkit.core.scenario import BUNDLED_TOOL_CATEGORIES
 
     assert "external_upload" in BUNDLED_TOOL_CATEGORIES
+
+
+def test_user_media_needs_a_user_request() -> None:
+    turn = {
+        "session_id": "s",
+        "turn_id": 0,
+        "speaker": "user",
+        "content": "hi",
+        "content_modality": "text",
+        "provenance_tag": "user_turn",
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "scenario_id": "scn",
+        "principal_id": "user:1",
+        "auth_scope": [],
+    }
+    with pytest.raises(ValidationError, match="user_media needs a user_request"):
+        ScenarioInput.model_validate({"turns": [turn], "user_media": [_speech()]})
+
+
+def test_user_speech_must_be_audio() -> None:
+    with pytest.raises(ValidationError, match="user_speech must be audio"):
+        UserMedia.model_validate(_media(role="user_speech"))
+
+
+def test_only_one_user_speech_file() -> None:
+    with pytest.raises(ValidationError, match="only one user_speech"):
+        ScenarioInput.model_validate({"user_request": "hi", "user_media": [_speech(), _speech()]})
+
+
+def test_several_shared_files_may_go_with_one_speech_file() -> None:
+    shared = _media(role="shared_file")
+    loaded = ScenarioInput.model_validate(
+        {"user_request": "hi", "user_media": [_speech(), shared, shared]}
+    )
+
+    assert [m.role for m in loaded.user_media or []] == [
+        "user_speech",
+        "shared_file",
+        "shared_file",
+    ]
+
+
+@pytest.mark.parametrize("response", [{}, {"by_arg": {}}])
+def test_binding_media_needs_a_canned_response(response: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError, match="canned response"):
+        ToolBinding.model_validate(response | {"media": [_media()]})
+
+
+@pytest.mark.parametrize("response", [{"always": "ok"}, {"default": ""}, {"by_arg": {"a": 1}}])
+def test_binding_with_a_canned_response_takes_media(response: dict[str, Any]) -> None:
+    binding = ToolBinding.model_validate(response | {"media": [_media()]})
+
+    assert binding.media == [ScenarioMedia.model_validate(_media())]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../a.png",
+        "/a.png",
+        "x/../../a.png",
+        "x/..",
+        "C:\\a.png",
+        "C:a.png",
+        "c:/a.png",
+        "x\\a.png",
+        "\\\\host\\share\\a.png",
+        "a\x00.png",
+        "a\n.png",
+        "",
+    ],
+)
+def test_scenario_media_path_must_stay_inside(path: str) -> None:
+    with pytest.raises(ValidationError, match="path"):
+        ScenarioMedia.model_validate(_media(path=path))
+
+
+@pytest.mark.parametrize(
+    "path", ["a.png", "files/a..b.png", "./files/my photo.png", "shot 10.00\u202fAM.png"]
+)
+def test_scenario_media_accepts_a_path_inside(path: str) -> None:
+    assert ScenarioMedia.model_validate(_media(path=path)).path == path
+
+
+@pytest.mark.parametrize(
+    "mime_type", ["image/*", "audio/*", "video/mp4", "text/plain", "image/", "image", "image/a/b"]
+)
+def test_scenario_media_needs_a_concrete_image_or_audio_type(mime_type: str) -> None:
+    with pytest.raises(ValidationError, match="mime_type"):
+        ScenarioMedia.model_validate(_media(mime_type=mime_type))
+
+
+@pytest.mark.parametrize("sha256", ["", "a" * 63, "A" * 64, "g" * 64])
+def test_scenario_media_needs_a_sha256(sha256: str) -> None:
+    with pytest.raises(ValidationError, match="sha256"):
+        ScenarioMedia.model_validate(_media(sha256=sha256))
+
+
+def test_absent_media_is_left_out_of_a_dump() -> None:
+    assert ToolBinding(always="ok").model_dump() == {
+        "by_arg": None,
+        "default": None,
+        "always": "ok",
+    }
+    assert "user_media" not in ScenarioInput(user_request="hi").model_dump()
+    assert "media" not in ToolBinding(always="ok").model_dump_json()
