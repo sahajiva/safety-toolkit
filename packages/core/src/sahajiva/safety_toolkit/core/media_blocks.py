@@ -15,12 +15,13 @@ from dataclasses import dataclass
 from typing import Final, cast
 from urllib.parse import urlsplit, urlunsplit
 
-from sahajiva.safety_toolkit.core._internal.inline_data import (
-    Scrubber,
+from sahajiva.safety_toolkit.core._internal.data_urls import (
     data_item,
     decode_payload,
     normal_mime,
+    split_data_url,
 )
+from sahajiva.safety_toolkit.core._internal.inline_data import TOO_DEEP, Scrubber
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import MediaItem, MediaKind, media_kind
 
@@ -72,9 +73,17 @@ def split_content(raw: object) -> ContentParts:
     elif _is_known_block(raw):
         text = _entry_text(raw, scrubber)
     else:
-        # The second pass covers data URLs that only ``str`` of an object shows.
-        text = scrubber.text(str(scrubber.value(raw)))
+        text = _value_text(raw, scrubber)
     return ContentParts(text, tuple(scrubber.media))
+
+
+def _value_text(raw: object, scrubber: Scrubber) -> str:
+    try:
+        shown = str(scrubber.value(raw))
+    except RecursionError:
+        shown = TOO_DEEP
+    # A second pass covers data URLs that only ``str`` of an object shows.
+    return scrubber.text(shown)
 
 
 def _field(node: object, name: str) -> object:
@@ -168,12 +177,13 @@ def _inline_item(data: object, stated: str, kind: MediaKind) -> MediaItem:
 
 
 def _data_url_item(url: str, kind: MediaKind) -> MediaItem:
-    header, comma, payload = url[5:].partition(",")
-    parameters = header.lower().split(";")
-    decoded = decode_payload(payload, is_base64=parameters[-1].strip() == "base64")
-    if not comma or decoded is None:
-        raise AdapterError("A media block holds a data URL that cannot be read", media_kind=kind)
-    return data_item(decoded, _mime_for(parameters[0], kind))
+    parts = split_data_url(url)
+    if parts is not None:
+        mime_type, is_base64, payload = parts
+        decoded = decode_payload(payload, is_base64=is_base64)
+        if decoded is not None:
+            return data_item(decoded, _mime_for(mime_type, kind))
+    raise AdapterError("A media block holds a data URL that cannot be read", media_kind=kind)
 
 
 def _url_item(url: str, stated: str, kind: MediaKind) -> MediaItem:
