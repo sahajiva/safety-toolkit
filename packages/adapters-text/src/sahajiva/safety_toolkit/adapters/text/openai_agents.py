@@ -68,15 +68,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, Final, cast
 
-from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
-    Content,
-    clean_value,
-    history_key,
-    read_content,
-    read_tool_output,
-    split_spoken,
-)
-from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory
+from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory, history_key
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.text.base import TextAdapterBase
 from sahajiva.safety_toolkit.core import (
@@ -87,6 +79,13 @@ from sahajiva.safety_toolkit.core import (
     TraceEvent,
 )
 from sahajiva.safety_toolkit.core.media import MediaItem, media_fields
+from sahajiva.safety_toolkit.core.media_output import (
+    RecordedContent,
+    clean_value,
+    read_content,
+    read_tool_output,
+    split_spoken,
+)
 
 __all__ = ["OpenAIAgentsAdapter"]
 
@@ -463,7 +462,7 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
             )
         )
         raw_output: Any = getattr(span_data, "output", None)
-        output = Content("") if raw_output is None else read_tool_output(raw_output)
+        output = RecordedContent("") if raw_output is None else read_tool_output(raw_output)
         output_text = output.text
         tool_result = ToolResult(call_id=call_id, status="ok", content=output_text)
         self._buffer(
@@ -563,7 +562,7 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
                 )
             )
 
-    def _emit_user_message(self, read: Content, extras: dict[str, Any]) -> None:
+    def _emit_user_message(self, read: RecordedContent, extras: dict[str, Any]) -> None:
         """Record a user's message: what they said, then the files they shared."""
         spoken, shared = split_spoken(read.media)
         if read.text or spoken:
@@ -578,7 +577,9 @@ class OpenAIAgentsAdapter(_TracingProcessorBase, TextAdapterBase):
         if shared:
             self._buffer(self.emit_shared_media(shared, turn_id=self._next_turn_id(), **extras))
 
-    def _emit_reply(self, reply: Content, model: str | None, extras: dict[str, Any]) -> None:
+    def _emit_reply(
+        self, reply: RecordedContent, model: str | None, extras: dict[str, Any]
+    ) -> None:
         """Emit the model's reply; later inputs that repeat it are history."""
         self._history.record(history_key(("assistant", reply.text), reply.media))
         self._buffer(
@@ -667,7 +668,7 @@ def _iter_messages(raw: Any) -> list[dict[str, Any]]:
     return messages
 
 
-def _message_parts(raw: Any) -> Content:
+def _message_parts(raw: Any) -> RecordedContent:
     """Read a message's ``content``: its text and the media in it.
 
     The SDK passes ``content`` as either a plain string (chat-completion
@@ -677,7 +678,7 @@ def _message_parts(raw: Any) -> Content:
     if isinstance(raw, str):
         return read_content(raw)
     if not isinstance(raw, list):
-        return Content("")
+        return RecordedContent("")
     texts: list[str] = []
     media: list[MediaItem] = []
     for item in cast("list[object]", raw):
@@ -691,10 +692,10 @@ def _message_parts(raw: Any) -> Content:
             other = block.get("text") or block.get("content")
             if isinstance(other, str):
                 texts.append(read_content(other).text)
-    return Content("".join(texts), tuple(media))
+    return RecordedContent("".join(texts), tuple(media))
 
 
-def _output_parts(raw: Any) -> Content:
+def _output_parts(raw: Any) -> RecordedContent:
     """Read the primary completion from a span's ``output``.
 
     ``GenerationSpanData.output`` is a list of message dicts (typically
@@ -712,14 +713,14 @@ def _extract_output_text(raw: Any) -> str:
     return _output_parts(raw).text
 
 
-def _joined(parts: list[Content]) -> Content:
-    return Content(
+def _joined(parts: list[RecordedContent]) -> RecordedContent:
+    return RecordedContent(
         "".join(part.text for part in parts),
         tuple(item for part in parts for item in part.media),
     )
 
 
-def _response_output_parts(response: Any) -> Content:
+def _response_output_parts(response: Any) -> RecordedContent:
     """Read the assistant's reply from a Responses-API response object.
 
     The SDK's ``ResponseSpanData.response`` is an OpenAI ``Response``
@@ -731,18 +732,18 @@ def _response_output_parts(response: Any) -> Content:
     double-count tool activity.
     """
     if response is None:
-        return Content("")
+        return RecordedContent("")
     output_attr = getattr(response, "output", None)
     if output_attr is None and hasattr(response, "model_dump"):
         try:
             dumped: Any = response.model_dump(exclude_none=True, mode="json")
         except Exception:  # pragma: no cover - defensive: SDK shape change
-            return Content("")
+            return RecordedContent("")
         if isinstance(dumped, dict):
             output_attr = dumped.get("output")
     if not isinstance(output_attr, list):
-        return Content("")
-    parts: list[Content] = []
+        return RecordedContent("")
+    parts: list[RecordedContent] = []
     output_list: list[Any] = list(output_attr)  # type: ignore[arg-type]
     for block in output_list:
         # The SDK hands over pydantic models; replayed or older data is plain dicts.
@@ -760,15 +761,15 @@ def _response_output_parts(response: Any) -> Content:
             text_value: Any = block_dict.get("text")
             if not text and isinstance(text_value, str):
                 text = read_content(text_value).text
-            parts.append(Content(text, read.media))
+            parts.append(RecordedContent(text, read.media))
     return _joined(parts)
 
 
-def _generated_image(block: dict[str, Any]) -> Content:
+def _generated_image(block: dict[str, Any]) -> RecordedContent:
     """The image a hosted image-generation call returned, as base64."""
     result: Any = block.get("result")
     if not isinstance(result, str) or not result:
-        return Content("")
+        return RecordedContent("")
     mime_type = f"image/{block.get('output_format') or '*'}"
     return read_content([{"type": "image", "base64": result, "mime_type": mime_type}])
 

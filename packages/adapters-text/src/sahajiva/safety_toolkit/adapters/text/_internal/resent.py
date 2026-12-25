@@ -20,7 +20,16 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Hashable
 
-__all__ = ["ResentHistory"]
+from sahajiva.safety_toolkit.core.media import MediaItem
+
+__all__ = ["ResentHistory", "history_key"]
+
+
+def history_key(key: tuple[object, ...], media: tuple[MediaItem, ...]) -> tuple[object, ...]:
+    """``key`` plus what identifies each media file, so that two images differ."""
+    if not media:
+        return key
+    return (*key, tuple(item.sha256 or item.source for item in media))
 
 
 class ResentHistory:

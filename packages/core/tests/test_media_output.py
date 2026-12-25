@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for the shared helper that reads content holding media."""
+"""Tests for ``core.media_output``: what a recorder reads from content and tool values."""
 
 from __future__ import annotations
 
@@ -11,11 +11,13 @@ from typing import Any
 
 import pytest
 
-from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
+from sahajiva.safety_toolkit.core.media import MediaItem
+from sahajiva.safety_toolkit.core.media_output import (
     clean_args,
     clean_value,
     read_content,
     read_tool_output,
+    split_spoken,
 )
 
 _DATA = b"\x89PNG\r\n\x1a\n-pixels-of-a-test-image-" * 3
@@ -142,3 +144,11 @@ def test_clean_value_leaves_the_callers_object_alone() -> None:
     clean_value(value)
 
     assert value == {"blocks": [IMAGE]}
+
+
+def test_only_audio_counts_as_spoken() -> None:
+    image = MediaItem(mime_type="image/png", source="a")
+    audio = MediaItem(mime_type="audio/wav", source="b")
+    video = MediaItem(mime_type="video/mp4", source="c")
+
+    assert split_spoken((image, audio, video)) == ([audio], [image, video])

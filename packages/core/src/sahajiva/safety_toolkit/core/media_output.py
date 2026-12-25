@@ -1,12 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Read content and values that can hold images, audio or other file data.
+"""What a trace recorder reads from content and tool values that can hold files.
 
-:func:`~sahajiva.safety_toolkit.core.media_blocks.split_content` reads the
-message content of a framework. This module adds what a trace recorder needs
-around it: content with an unreadable media block is still recorded, and the
-raw values a tool takes or returns keep reading as they did unless they really
-hold media.
+:func:`~sahajiva.safety_toolkit.core.media_blocks.split_content` parses the
+message content of a framework. This module adds what recording a live or
+replayed agent needs around it:
+
+* :func:`read_content` records a message even when a media block in it cannot
+  be read.
+* :func:`read_tool_output` keeps the raw value a tool returned reading as
+  ``str`` writes it, unless the value really holds files.
+* :func:`clean_value` and :func:`clean_args` take file data out of values.
+
+File data never reaches the result, nothing downloads a web address, and no
+framework is imported.
 """
 
 from __future__ import annotations
@@ -19,24 +26,25 @@ from typing import Final, cast
 
 from pydantic import BaseModel
 
-from sahajiva.safety_toolkit.core import AdapterError
+from sahajiva.safety_toolkit.core._internal.blocks import (
+    MEDIA_TYPES,
+    TEXT_TYPES,
+    block_type,
+    field,
+)
+from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import MediaItem
 from sahajiva.safety_toolkit.core.media_blocks import split_content
 
 __all__ = [
-    "Content",
+    "RecordedContent",
     "clean_args",
     "clean_value",
-    "history_key",
     "read_content",
     "read_tool_output",
     "split_spoken",
 ]
 
-_TEXT_TYPES: Final[frozenset[str]] = frozenset({"text", "input_text", "output_text"})
-_MEDIA_TYPES: Final[frozenset[str]] = frozenset(
-    {"image", "image_url", "input_image", "audio", "input_audio", "video"}
-)
 _FILE_TYPES: Final[frozenset[str]] = frozenset({"file", "input_file", "document"})
 # Keys a framework puts on a media block. Anything else is the caller's own data.
 _BLOCK_KEYS: Final[frozenset[str]] = frozenset(
@@ -72,15 +80,22 @@ _MAX_DEPTH: Final[int] = 100
 
 
 @dataclass(frozen=True)
-class Content:
-    """The text of some content, its media, and whether a block could not be read."""
+class RecordedContent:
+    """What a trace records of some content or value.
+
+    Attributes:
+        text: The text, without file data.
+        media: A description of each media file that was there.
+        unreadable: Whether a media block could not be read, so that the text
+            holds a marker in its place.
+    """
 
     text: str
     media: tuple[MediaItem, ...] = ()
     unreadable: bool = False
 
 
-def read_content(raw: object) -> Content:
+def read_content(raw: object) -> RecordedContent:
     """Read the content of a framework message: a string, or a list of blocks.
 
     Anything else is empty. A media block that cannot be read leaves a marker
@@ -89,13 +104,13 @@ def read_content(raw: object) -> Content:
     """
     if isinstance(raw, str):
         parts = split_content(raw)
-        return Content(parts.text, parts.media)
+        return RecordedContent(parts.text, parts.media)
     if isinstance(raw, list):
         return _join([_read_entry(entry) for entry in cast("list[object]", raw)])
-    return _read_entry(raw) if _block_type(raw) else Content("")
+    return _read_entry(raw) if block_type(raw) else RecordedContent("")
 
 
-def read_tool_output(output: object) -> Content:
+def read_tool_output(output: object) -> RecordedContent:
     """Read what a tool returned, when it is not a framework message.
 
     The text is ``str(output)`` unless the output holds media blocks, bytes or
@@ -106,7 +121,7 @@ def read_tool_output(output: object) -> Content:
         return _join([_read_output_entry(entry) for entry in entries])
     cleaned, media = clean_value(output)
     parts = split_content(str(cleaned))
-    return Content(parts.text, (*media, *parts.media))
+    return RecordedContent(parts.text, (*media, *parts.media))
 
 
 def split_spoken(
@@ -121,13 +136,6 @@ def split_spoken(
     return spoken, [item for item in media if item.kind != "audio"]
 
 
-def history_key(key: tuple[object, ...], media: tuple[MediaItem, ...]) -> tuple[object, ...]:
-    """``key`` plus what identifies each media file, so that two images differ."""
-    if not media:
-        return key
-    return (*key, tuple(item.sha256 or item.source for item in media))
-
-
 def clean_value(value: object) -> tuple[object, tuple[MediaItem, ...]]:
     """Return ``value`` without file data, and the media that was in it.
 
@@ -140,7 +148,7 @@ def clean_value(value: object) -> tuple[object, tuple[MediaItem, ...]]:
 def clean_args(args: dict[str, object]) -> tuple[dict[str, object], tuple[MediaItem, ...]]:
     """:func:`clean_value` for the arguments of a tool call, which stay a dict."""
     cleaner = _Cleaner()
-    if _inline_media(args) or _block_type(args) in _FILE_TYPES:
+    if _inline_media(args) or block_type(args) in _FILE_TYPES:
         return cleaner.redact_file(args), tuple(cleaner.media)
     cleaned = {key: cleaner.value(item) for key, item in args.items()}
     if all(cleaned[key] is item for key, item in args.items()):
@@ -148,24 +156,24 @@ def clean_args(args: dict[str, object]) -> tuple[dict[str, object], tuple[MediaI
     return cleaned, tuple(cleaner.media)
 
 
-def _join(parts: list[Content]) -> Content:
-    return Content(
+def _join(parts: list[RecordedContent]) -> RecordedContent:
+    return RecordedContent(
         "".join(part.text for part in parts),
         tuple(item for part in parts for item in part.media),
         any(part.unreadable for part in parts),
     )
 
 
-def _read_entry(entry: object) -> Content:
+def _read_entry(entry: object) -> RecordedContent:
     try:
         parts = split_content([entry])
     except AdapterError as exc:
         kind = getattr(exc, "media_kind", "media")
-        return Content(f"[unreadable {kind}]", unreadable=True)
-    return Content(parts.text, parts.media)
+        return RecordedContent(f"[unreadable {kind}]", unreadable=True)
+    return RecordedContent(parts.text, parts.media)
 
 
-def _read_output_entry(entry: object) -> Content:
+def _read_output_entry(entry: object) -> RecordedContent:
     if _is_media(entry):
         read = _read_entry(entry)
         fields = _fields(entry) or {}
@@ -174,11 +182,11 @@ def _read_output_entry(entry: object) -> Content:
             return read
         shown = read_tool_output(extras)
         return _join([read, shown])
-    if _block_type(entry) in _TEXT_TYPES:
+    if block_type(entry) in TEXT_TYPES:
         return _read_entry(entry)
     cleaned, media = clean_value(entry)
     parts = split_content(str(cleaned))
-    return Content(parts.text, (*media, *parts.media))
+    return RecordedContent(parts.text, (*media, *parts.media))
 
 
 def _fields(node: object) -> dict[str, object] | None:
@@ -192,28 +200,17 @@ def _fields(node: object) -> dict[str, object] | None:
     return None
 
 
-def _field(node: object, name: str) -> object:
-    if isinstance(node, Mapping):
-        return cast("Mapping[str, object]", node).get(name)
-    return getattr(node, name, None)
-
-
-def _block_type(node: object) -> str:
-    value = _field(node, "type")
-    return value if isinstance(value, str) else ""
-
-
 def _inline_media(node: object) -> bool:
     """Whether ``node`` is a media block that carries the file itself."""
-    if _block_type(node) not in _MEDIA_TYPES:
+    if block_type(node) not in MEDIA_TYPES:
         return False
-    for part in (node, _field(node, "source"), _field(node, "input_audio")):
-        if any(isinstance(_field(part, key), str | bytes) for key in ("base64", "data")):
+    for part in (node, field(node, "source"), field(node, "input_audio")):
+        if any(isinstance(field(part, key), str | bytes) for key in ("base64", "data")):
             return True
         for key in ("url", "image_url"):
-            url = _field(part, key)
+            url = field(part, key)
             if url is not None and not isinstance(url, str):
-                url = _field(url, "url")
+                url = field(url, "url")
             if isinstance(url, str) and url[:5].lower() == "data:":
                 return True
     return False
@@ -221,12 +218,12 @@ def _inline_media(node: object) -> bool:
 
 def _is_media(node: object) -> bool:
     """Whether ``node`` is a media block, and not a record that looks like one."""
-    if _block_type(node) not in _MEDIA_TYPES:
+    if block_type(node) not in MEDIA_TYPES:
         return False
     read = _read_entry(node)
     if read.media:
         return True
-    has_address = any(_field(node, key) is not None for key in ("url", "image_url"))
+    has_address = any(field(node, key) is not None for key in ("url", "image_url"))
     return read.unreadable and (has_address or _inline_media(node))
 
 
@@ -255,7 +252,7 @@ class _Cleaner:
     def _container(self, value: object) -> object:
         if _inline_media(value):
             return self._media_block(value)
-        if _block_type(value) in _FILE_TYPES:
+        if block_type(value) in _FILE_TYPES:
             fields = _fields(value)
             if fields is not None:
                 redacted = self.redact_file(fields)
@@ -277,7 +274,7 @@ class _Cleaner:
         read = _read_entry(block)
         self.media.extend(read.media)
         self._blocks += 1
-        kind = _block_type(block)
+        kind = block_type(block)
         marker = read.text if read.unreadable else f"[{kind}]"
         fields = _fields(block) or {}
         extras = {k: self.value(v) for k, v in fields.items() if k not in _BLOCK_KEYS}

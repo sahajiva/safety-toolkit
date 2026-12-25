@@ -90,14 +90,6 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Final, cast
 
-from sahajiva.safety_toolkit.adapters.replay._internal.media_content import (
-    Content,
-    clean_args,
-    clean_value,
-    read_content,
-    read_tool_output,
-    split_spoken,
-)
 from sahajiva.safety_toolkit.adapters.replay._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.replay.base import (
     ReplayAdapterBase,
@@ -106,6 +98,14 @@ from sahajiva.safety_toolkit.adapters.replay.base import (
 from sahajiva.safety_toolkit.core import Redactor, TraceEvent
 from sahajiva.safety_toolkit.core.media import MEDIA_ITEMS_KEY, MediaItem, media_fields
 from sahajiva.safety_toolkit.core.media_blocks import split_content
+from sahajiva.safety_toolkit.core.media_output import (
+    RecordedContent,
+    clean_args,
+    clean_value,
+    read_content,
+    read_tool_output,
+    split_spoken,
+)
 
 if TYPE_CHECKING:
     # Only imported for type checkers so dict-only callers do not require
@@ -600,9 +600,9 @@ class LangSmithReplayer(ReplayAdapterBase):
             returned = read_tool_output(cast("Mapping[str, object]", outputs)["output"])
         elif outputs:
             cleaned, media = clean_value(outputs)
-            returned = Content(json.dumps(cleaned, default=str), media)
+            returned = RecordedContent(json.dumps(cleaned, default=str), media)
         else:
-            returned = Content("")
+            returned = RecordedContent("")
         self._warn_unreadable(returned, run)
 
         yield self._build_event(
@@ -735,7 +735,7 @@ class LangSmithReplayer(ReplayAdapterBase):
             extras=extras,
         )
 
-    def _warn_unreadable(self, read: Content, run: Mapping[str, Any]) -> None:
+    def _warn_unreadable(self, read: RecordedContent, run: Mapping[str, Any]) -> None:
         """Warn that the trace holds a marker where a run held media."""
         if read.unreadable:
             # No record attached: rendering it would print the data into logs.
@@ -885,7 +885,7 @@ def _message_role(message: Any) -> str:
     return ""
 
 
-def _message_parts(message: Any) -> Content:
+def _message_parts(message: Any) -> RecordedContent:
     """Read a chat message's ``content``: its text and the media in it.
 
     LangSmith preserves the same ``str | list[str | dict]`` shape LangChain
@@ -905,7 +905,7 @@ def _message_parts(message: Any) -> Content:
         return read_tool_output(raw)
     if isinstance(raw, str | list):
         return read_content(cast("object", raw))
-    return Content("")
+    return RecordedContent("")
 
 
 def _tool_args(inputs: Any) -> dict[str, Any]:
@@ -927,7 +927,7 @@ def _tool_args(inputs: Any) -> dict[str, Any]:
     return args
 
 
-def _llm_parts(outputs: Any) -> Content:
+def _llm_parts(outputs: Any) -> RecordedContent:
     """Read the primary completion of an ``"llm"`` Run's ``outputs``.
 
     LangSmith stores LLM completions in two common shapes:
@@ -942,7 +942,7 @@ def _llm_parts(outputs: Any) -> Content:
     parse without branching at the callsite.
     """
     if not isinstance(outputs, Mapping):
-        return Content("")
+        return RecordedContent("")
     fields = cast("Mapping[str, Any]", outputs)
     media: tuple[MediaItem, ...] = ()
     unreadable = False
@@ -963,16 +963,16 @@ def _llm_parts(outputs: Any) -> Content:
                     media, unreadable = read.media, read.unreadable
                 text_field: Any = generation.get("text")
                 if isinstance(text_field, str):
-                    return Content(text_field, media, unreadable)
+                    return RecordedContent(text_field, media, unreadable)
     for key in ("content", "text", "output"):
         candidate: Any = fields.get(key)
         if isinstance(candidate, str):
-            return Content(candidate, media, unreadable)
+            return RecordedContent(candidate, media, unreadable)
     if isinstance(fields.get("content"), list):
         # A list here has never been read as text; only its media is.
         read = read_content(fields["content"])
-        return Content("", read.media, read.unreadable)
-    return Content("", media, unreadable)
+        return RecordedContent("", read.media, read.unreadable)
+    return RecordedContent("", media, unreadable)
 
 
 def _extract_llm_text(outputs: Any) -> str:

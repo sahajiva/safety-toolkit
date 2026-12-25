@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -110,14 +109,3 @@ def test_langsmith_text_run_is_unchanged() -> None:
     assert tool[0].tool_calls[0].args == {"input": '{"a": 1}', "a": 1, "raw_input": '{"a": 1}'}
     assert tool[1].content == "['a', 'b']"
     assert media_items(tool[1]) == ()
-
-
-def test_helper_is_the_same_as_the_text_adapters_copy() -> None:
-    packages = Path(__file__).parents[2]
-    relative = "src/sahajiva/safety_toolkit/adapters/{}/_internal/media_content.py"
-    original = packages / "adapters-text" / relative.format("text")
-    if not original.exists():
-        pytest.skip("adapters-text is not checked out beside this package")
-    copy = packages / "adapters-replay" / relative.format("replay")
-
-    assert copy.read_text() == original.read_text()

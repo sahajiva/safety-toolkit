@@ -10,11 +10,16 @@ downloads a web address. No framework is imported.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, cast
 from urllib.parse import urlsplit, urlunsplit
 
+from sahajiva.safety_toolkit.core._internal.blocks import (
+    MEDIA_TYPES,
+    TEXT_TYPES,
+    block_type,
+    field,
+)
 from sahajiva.safety_toolkit.core._internal.data_urls import (
     data_item,
     decode_payload,
@@ -27,15 +32,6 @@ from sahajiva.safety_toolkit.core.media import MediaItem, MediaKind, media_kind
 
 __all__ = ["ContentParts", "split_content"]
 
-_TEXT_TYPES: Final[frozenset[str]] = frozenset({"text", "input_text", "output_text"})
-_MEDIA_TYPES: Final[dict[str, MediaKind]] = {
-    "image": "image",
-    "image_url": "image",
-    "input_image": "image",
-    "audio": "audio",
-    "input_audio": "audio",
-    "video": "video",
-}
 # Known blocks that add neither text nor media.
 _SILENT_TYPES: Final[frozenset[str]] = frozenset(
     {"tool_use", "tool_result", "thinking", "reasoning", "document", "file"}
@@ -86,32 +82,21 @@ def _value_text(raw: object, scrubber: Scrubber) -> str:
     return scrubber.text(shown)
 
 
-def _field(node: object, name: str) -> object:
-    if isinstance(node, Mapping):
-        return cast("Mapping[str, object]", node).get(name)
-    return getattr(node, name, None)
-
-
-def _block_type(node: object) -> str:
-    value = _field(node, "type")
-    return value if isinstance(value, str) else ""
-
-
 def _is_known_block(node: object) -> bool:
-    kind = _block_type(node)
-    return kind in _TEXT_TYPES or kind in _MEDIA_TYPES or kind in _SILENT_TYPES
+    kind = block_type(node)
+    return kind in TEXT_TYPES or kind in MEDIA_TYPES or kind in _SILENT_TYPES
 
 
 def _entry_text(entry: object, scrubber: Scrubber) -> str:
     """Return the text one list entry adds, recording any media it holds."""
     if isinstance(entry, str):
         return scrubber.text(entry)
-    block_type = _block_type(entry)
-    if block_type in _TEXT_TYPES:
-        text = _field(entry, "text")
+    kind = block_type(entry)
+    if kind in TEXT_TYPES:
+        text = field(entry, "text")
         return scrubber.text(text) if isinstance(text, str) else ""
-    if block_type in _MEDIA_TYPES:
-        item = _media_item(entry, _MEDIA_TYPES[block_type])
+    if kind in MEDIA_TYPES:
+        item = _media_item(entry, MEDIA_TYPES[kind])
         if item is not None:
             scrubber.media.append(item)
     return ""
@@ -120,28 +105,28 @@ def _entry_text(entry: object, scrubber: Scrubber) -> str:
 def _media_item(block: object, kind: MediaKind) -> MediaItem | None:
     """Return the item for a media block, or ``None`` if it names no media."""
     # Anthropic and OpenAI audio nest the file under a key; LangChain does not.
-    nested = _field(block, "source")
+    nested = field(block, "source")
     if nested is None or isinstance(nested, str):
-        nested = _field(block, "input_audio")
+        nested = field(block, "input_audio")
     node = block if nested is None else nested
 
-    data = _field(node, "base64")
+    data = field(node, "base64")
     if data is None:
-        data = _field(node, "data")
+        data = field(node, "data")
     if data is not None:
         return _inline_item(data, _stated_type(node), kind)
 
-    url = _field(node, "url")
+    url = field(node, "url")
     if url is None:
-        url = _field(node, "image_url")
+        url = field(node, "image_url")
         if url is not None and not isinstance(url, str):
-            url = _field(url, "url")
+            url = field(url, "url")
     if isinstance(url, str):
         return _url_item(url, _stated_type(node), kind)
 
-    file_id = _field(node, "file_id")
-    if file_id is None and _field(node, "source_type") == "id":
-        file_id = _field(node, "id")
+    file_id = field(node, "file_id")
+    if file_id is None and field(node, "source_type") == "id":
+        file_id = field(node, "id")
     if isinstance(file_id, str) and file_id:
         return MediaItem(mime_type=_mime_for(_stated_type(node), kind), source=file_id)
     return None
@@ -149,10 +134,10 @@ def _media_item(block: object, kind: MediaKind) -> MediaItem | None:
 
 def _stated_type(node: object) -> str:
     """Return the MIME type a block gives for its file, or ``""``."""
-    mime_type = _field(node, "media_type") or _field(node, "mime_type")
+    mime_type = field(node, "media_type") or field(node, "mime_type")
     if isinstance(mime_type, str):
         return mime_type
-    audio_format = _field(node, "format")
+    audio_format = field(node, "format")
     if isinstance(audio_format, str) and audio_format:
         name = audio_format.lower()
         return _AUDIO_FORMATS.get(name, f"audio/{name}")

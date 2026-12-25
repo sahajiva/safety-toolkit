@@ -52,10 +52,6 @@ from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
-    clean_args,
-    clean_value,
-)
 from sahajiva.safety_toolkit.core import (
     TRACE_SCHEMA_VERSION,
     AdapterContext,
@@ -78,6 +74,10 @@ from sahajiva.safety_toolkit.core.media import (
     media_fields,
 )
 from sahajiva.safety_toolkit.core.media_blocks import split_content
+from sahajiva.safety_toolkit.core.media_output import (
+    clean_args,
+    clean_value,
+)
 
 __all__ = ["TextAdapterBase"]
 

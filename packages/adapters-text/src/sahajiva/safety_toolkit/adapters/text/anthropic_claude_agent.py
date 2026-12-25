@@ -91,12 +91,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any, Final, cast
 
-from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
-    Content,
-    read_content,
-    read_tool_output,
-    split_spoken,
-)
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.text.base import TextAdapterBase
 from sahajiva.safety_toolkit.core import (
@@ -107,6 +101,12 @@ from sahajiva.safety_toolkit.core import (
     TraceEvent,
 )
 from sahajiva.safety_toolkit.core.media import media_fields
+from sahajiva.safety_toolkit.core.media_output import (
+    RecordedContent,
+    read_content,
+    read_tool_output,
+    split_spoken,
+)
 
 __all__ = ["AnthropicClaudeAgentAdapter"]
 
@@ -462,7 +462,7 @@ class AnthropicClaudeAgentAdapter(TextAdapterBase):
         if not isinstance(raw_content, list):
             return
         said: list[object] = []
-        tool_results: list[tuple[str, Content]] = []  # (tool_use_id, content)
+        tool_results: list[tuple[str, RecordedContent]] = []  # (tool_use_id, content)
         cache_seen = False
         raw_list: list[Any] = list(raw_content)  # type: ignore[arg-type]
         for block in raw_list:
@@ -767,7 +767,7 @@ def _coerce_system(raw: Any) -> tuple[str, bool]:
     return ("".join(chunks), cache_seen)
 
 
-def _tool_result_parts(raw: Any) -> Content:
+def _tool_result_parts(raw: Any) -> RecordedContent:
     """Read a ``tool_result`` block's ``content``.
 
     The documented shapes are a string or a list of text, image and document
@@ -775,7 +775,7 @@ def _tool_result_parts(raw: Any) -> Content:
     ``content: str`` invariant holds.
     """
     if raw is None:
-        return Content("")
+        return RecordedContent("")
     if isinstance(raw, list):
         return read_content(cast("list[object]", raw))
     return read_tool_output(raw)

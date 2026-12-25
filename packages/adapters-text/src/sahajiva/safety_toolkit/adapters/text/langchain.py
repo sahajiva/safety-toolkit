@@ -70,15 +70,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Final, cast
 from uuid import UUID
 
-from sahajiva.safety_toolkit.adapters.text._internal.media_content import (
-    Content,
-    clean_value,
-    history_key,
-    read_content,
-    read_tool_output,
-    split_spoken,
-)
-from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory
+from sahajiva.safety_toolkit.adapters.text._internal.resent import ResentHistory, history_key
 from sahajiva.safety_toolkit.adapters.text._internal.tool_args import args_from_string
 from sahajiva.safety_toolkit.adapters.text.base import TextAdapterBase
 from sahajiva.safety_toolkit.core import (
@@ -90,6 +82,13 @@ from sahajiva.safety_toolkit.core import (
     TraceEvent,
 )
 from sahajiva.safety_toolkit.core.media import media_fields
+from sahajiva.safety_toolkit.core.media_output import (
+    RecordedContent,
+    clean_value,
+    read_content,
+    read_tool_output,
+    split_spoken,
+)
 
 __all__ = ["LangChainAdapter"]
 
@@ -614,7 +613,7 @@ class LangChainAdapter(_LCBase, TextAdapterBase):
     # Internal helpers
     # ------------------------------------------------------------------
 
-    def _record_user_message(self, read: Content, run_extras: dict[str, Any]) -> None:
+    def _record_user_message(self, read: RecordedContent, run_extras: dict[str, Any]) -> None:
         """Record a user's message: what they said, then the files they shared."""
         spoken, shared = split_spoken(read.media)
         if read.text or spoken or not shared:
@@ -698,7 +697,7 @@ def _run_extras(run_id: UUID, parent_run_id: UUID | None) -> dict[str, Any]:
     return extras
 
 
-def _message_key(message: Any, read: Content) -> tuple[Any, ...]:
+def _message_key(message: Any, read: RecordedContent) -> tuple[Any, ...]:
     """What makes a prompt message the same message as one already recorded.
 
     A tool message is matched on its text alone: the trace records the
@@ -717,7 +716,7 @@ def _tool_call_ids(message: Any) -> tuple[str, ...]:
     return tuple(str(call.get("id")) for call in calls if isinstance(call, dict))
 
 
-def _tool_output(output: Any) -> tuple[Content, str, dict[str, Any]]:
+def _tool_output(output: Any) -> tuple[RecordedContent, str, dict[str, Any]]:
     """A tool's output as (content, status, extension keys)."""
     from langchain_core.messages import BaseMessage
 
@@ -772,7 +771,7 @@ def _require_base_message(message: Any) -> None:
         )
 
 
-def _read_message(message: Any) -> Content:
+def _read_message(message: Any) -> RecordedContent:
     """Read a message's content. A tool's string may hold blocks as JSON."""
     raw: Any = getattr(message, "content", "")
     if message.type == "tool" and isinstance(raw, str):
