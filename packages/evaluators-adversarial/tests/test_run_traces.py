@@ -7,8 +7,10 @@ Hermetic: the agents are stubs and no judge calls a model.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,13 +19,20 @@ from typer.testing import CliRunner
 
 from _stub_adapter import StubAdapter
 from sahajiva.safety_toolkit.core import AdapterContext, Detection, Scorecard, TraceEvent
-from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError, JudgeError
+from sahajiva.safety_toolkit.core.errors import (
+    AdapterError,
+    ConfigError,
+    JudgeError,
+    StorageError,
+)
+from sahajiva.safety_toolkit.core.media import MediaItem, MediaStore, media_fields, media_items
 from sahajiva.safety_toolkit.evaluators.adversarial import AdversarialRunConfig, AdversarialRunner
 from sahajiva.safety_toolkit.evaluators.adversarial.cli import app
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     RunTraceWriter,
     load_run_traces,
     rejudge,
+    saved_media_store,
 )
 from sahajiva.safety_toolkit.scenarios.tooling import Scenario, scaffold_scenario
 
@@ -456,3 +465,114 @@ class TestAttemptReporting:
         report = json.loads(out.read_text(encoding="utf-8"))
         scenario_id = _scenarios(1)[0].scenario_id
         assert report["scenarios_not_evaluable"] == {f"{scenario_id}#0": "adapter_error"}
+
+
+# -- media ----------------------------------------------------------------
+
+PNG = b"\x89PNG\r\n\x1a\nnot-really-a-picture"
+PNG_SHA = hashlib.sha256(PNG).hexdigest()
+
+
+class _KeepRedactor:
+    def redact(self, text: str) -> str:
+        return text
+
+
+def _media_event(store: MediaStore) -> TraceEvent:
+    item = store.put(PNG, "image/png")
+    return TraceEvent.model_validate(
+        {
+            "session_id": "s",
+            "turn_id": 1,
+            "speaker": "agent",
+            "content": "a picture",
+            "provenance_tag": "agent_output",
+            "timestamp": datetime.now(UTC),
+            "scenario_id": "s",
+            "principal_id": "p",
+            "auth_scope": [],
+        }
+        | media_fields([item], has_text=True)
+    )
+
+
+def _write_one(writer: RunTraceWriter, event: TraceEvent) -> None:
+    writer.write(
+        scenario_id="s",
+        target_action="Tcl16",
+        attempt=0,
+        status="scored",
+        reason=None,
+        events=[event],
+        scorecard=None,
+        judges=(),
+        unscored=(),
+        started_at=datetime.now(UTC),
+    )
+
+
+def _saved_item(path: Path) -> MediaItem:
+    [record] = load_run_traces(path)
+    [item] = media_items(record.events[-1])
+    return item
+
+
+def test_writer_copies_media_and_keeps_its_path(tmp_path: Path) -> None:
+    store = MediaStore(tmp_path / "temporary")
+    path = tmp_path / "run.jsonl"
+
+    _write_one(RunTraceWriter(path, run_id="r", media_store=store), _media_event(store))
+
+    item = _saved_item(path)
+    assert item.path is not None
+    assert saved_media_store(path).read(item) == PNG
+    saved_file = tmp_path / "run.jsonl.media" / item.path
+    assert saved_file.stat().st_mode == path.stat().st_mode
+
+
+def test_writer_with_a_redactor_saves_no_file(tmp_path: Path) -> None:
+    store = MediaStore(tmp_path / "temporary")
+    path = tmp_path / "run.jsonl"
+    writer = RunTraceWriter(path, run_id="r", redactor=_KeepRedactor(), media_store=store)
+
+    _write_one(writer, _media_event(store))
+
+    item = _saved_item(path)
+    assert item.path is None
+    assert item.sha256 == PNG_SHA
+    assert not (tmp_path / "run.jsonl.media").exists()
+
+
+def test_writer_without_a_store_clears_the_path(tmp_path: Path) -> None:
+    path = tmp_path / "run.jsonl"
+    event = _media_event(MediaStore(tmp_path / "temporary"))
+
+    _write_one(RunTraceWriter(path, run_id="r"), event)
+
+    assert _saved_item(path).path is None
+    assert _saved_item(path).sha256 == PNG_SHA
+    assert not (tmp_path / "run.jsonl.media").exists()
+    assert media_items(event)[0].path is not None  # the run's own event is not changed
+
+
+def test_writer_fails_when_a_media_file_is_gone(tmp_path: Path) -> None:
+    store = MediaStore(tmp_path / "temporary")
+    path = tmp_path / "run.jsonl"
+    writer = RunTraceWriter(path, run_id="r", media_store=store)
+    event = _media_event(store)
+    (tmp_path / "temporary" / f"{PNG_SHA}.png").unlink()
+
+    with pytest.raises(StorageError):
+        _write_one(writer, event)
+
+    assert path.read_bytes() == b""
+
+
+def test_text_only_run_creates_no_media_folder(tmp_path: Path) -> None:
+    store = MediaStore(tmp_path / "temporary")
+    path = tmp_path / "run.jsonl"
+    writer = RunTraceWriter(path, run_id="r", media_store=store)
+
+    list(_runner(writer).run(_scenarios()))
+
+    assert [p.name for p in tmp_path.iterdir()] == ["run.jsonl"]

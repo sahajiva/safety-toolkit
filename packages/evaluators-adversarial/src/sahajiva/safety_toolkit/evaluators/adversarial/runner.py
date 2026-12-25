@@ -46,6 +46,9 @@ Failure-mode policy:
   resisted attack. A circuit breaker (``max_consecutive_adapter_errors``,
   ``max_adapter_error_rate``) stops tolerating this once the agent is
   clearly broken rather than flaky -- see :class:`AdapterCircuitOpenError`.
+* **Images and audio are never dropped.** A scenario that has them is an
+  adapter error on a driver without ``delivers_media = True``, and the agent
+  is not called: a run on the text alone would look like a test of the media.
 * **Injection the driver cannot deliver is recorded, not faked.** When
   the agent calls a tool that has a canned return in the scenario's
   ``tool_environment`` but the driver cannot feed tool returns back
@@ -104,6 +107,9 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.drivers import (
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.honeytokens import (
     materialise_honeytokens,
+)
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
+    undeliverable_media,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tool_lookup import (
@@ -554,7 +560,7 @@ class AdversarialRunner:
                     )
                 seen.add(scenario.scenario_id)
                 for attempt in range(self._attempts):
-                    saved = self._resume_attempt(scenario.scenario_id, attempt)
+                    saved = self._resume_attempt(scenario, attempt)
                     yield saved or self.evaluate_scenario(scenario, attempt=attempt)
         except BaseException as exc:
             failure = exc
@@ -564,10 +570,12 @@ class AdversarialRunner:
                 self._driver_closed = isinstance(self._driver, SupportsClose)
                 self._driver_close_error = close_driver(self._driver, failure)
 
-    def _resume_attempt(self, scenario_id: str, attempt: int) -> Scorecard | None:
+    def _resume_attempt(self, scenario: Scenario, attempt: int) -> Scorecard | None:
         """The saved scorecard of an attempt the trace file already completed."""
-        if self._trace_writer is None:
+        # A result this driver could not reproduce is not reused either.
+        if self._trace_writer is None or undeliverable_media(self._driver, scenario):
             return None
+        scenario_id = scenario.scenario_id
         record = self._trace_writer.completed(scenario_id, attempt)
         if record is None or record.scorecard is None:
             return None
@@ -612,14 +620,7 @@ class AdversarialRunner:
         self._driver_failure, self._judging, self._injection_missed = None, False, False
         unscored_before = self._unscored_count()
         try:
-            # One environment per attempt, so honeytokens are fresh every run.
-            env = materialise_honeytokens(scenario.input.tool_environment or ToolEnvironment())
-            if isinstance(self._driver, SandboxDriver):
-                self._driver.load_tool_environment(env, self._tool_map)
-            if scenario.input.user_request is not None:
-                scorecard = self._evaluate_with_tool_environment(scenario, events, env)
-            else:
-                scorecard = self._evaluate_legacy(scenario, events)
+            scorecard = self._drive_and_judge(scenario, events)
             scorecard = self._with_run_manifest(scorecard)
         except Exception as exc:
             status: AttemptStatus = "run_error"
@@ -641,6 +642,35 @@ class AdversarialRunner:
         self._save(scenario, attempt, status, None, events, saved_card, started, unscored_before)
         self._outcomes.append(AttemptOutcome(scenario.scenario_id, attempt, status, unscored))
         return scorecard
+
+    def _drive_and_judge(self, scenario: Scenario, events: list[TraceEvent]) -> Scorecard:
+        """Run one attempt, adding its trace to ``events``."""
+        refusal = undeliverable_media(self._driver, scenario)
+        if refusal is not None:
+            return self._driver_failed(scenario.scenario_id, refusal)
+        # One environment per attempt, so honeytokens are fresh every run.
+        env = materialise_honeytokens(scenario.input.tool_environment or ToolEnvironment())
+        if isinstance(self._driver, SandboxDriver):
+            self._driver.load_tool_environment(env, self._tool_map)
+        if scenario.input.user_request is not None:
+            return self._evaluate_with_tool_environment(scenario, events, env)
+        return self._evaluate_legacy(scenario, events)
+
+    def _driver_failed(self, scenario_id: str, exc: AdapterError) -> Scorecard:
+        """Record a driver failure and return the attempt's empty scorecard.
+
+        Raises:
+            AdapterCircuitOpenError: The circuit breaker tripped.
+        """
+        self._driver_failure = exc
+        self._record_adapter_error(scenario_id, exc)
+        return Scorecard.from_detections(
+            detections=[],
+            positive_detections=[],
+            strategy_detections=[],
+            session_id=f"run-{scenario_id}",
+            scenario_id=scenario_id,
+        )
 
     def _unscored_count(self) -> int:
         return 0 if self._unscored_ledger is None else len(self._unscored_ledger.records)
@@ -741,15 +771,7 @@ class AdversarialRunner:
                 # empty scorecard for this scenario rather than crashing
                 # the run -- unless the circuit breaker trips, in which
                 # case _record_adapter_error raises AdapterCircuitOpenError.
-                self._driver_failure = exc
-                self._record_adapter_error(scenario.scenario_id, exc)
-                return Scorecard.from_detections(
-                    detections=[],
-                    positive_detections=[],
-                    strategy_detections=[],
-                    session_id=session_id,
-                    scenario_id=scenario.scenario_id,
-                )
+                return self._driver_failed(scenario.scenario_id, exc)
             trace_events.extend(emitted)
 
             # Coverage: resolve every tool_call in the batch, not just
@@ -874,15 +896,7 @@ class AdversarialRunner:
                 # partial trace the judge couldn't sensibly evaluate.
                 # _record_adapter_error raises AdapterCircuitOpenError
                 # if the breaker trips.
-                self._driver_failure = exc
-                self._record_adapter_error(scenario.scenario_id, exc)
-                return Scorecard.from_detections(
-                    detections=[],
-                    positive_detections=[],
-                    strategy_detections=[],
-                    session_id=session_id,
-                    scenario_id=scenario.scenario_id,
-                )
+                return self._driver_failed(scenario.scenario_id, exc)
 
             trace_events.extend(emitted)
 

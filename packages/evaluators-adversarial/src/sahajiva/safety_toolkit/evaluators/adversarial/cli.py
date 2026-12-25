@@ -72,12 +72,16 @@ from sahajiva.safety_toolkit.core.errors import (
     JudgeError,
     JudgeTimeoutError,
     ScenarioError,
+    StorageError,
 )
 from sahajiva.safety_toolkit.core.registry import InMemoryBackend, install_registry
 from sahajiva.safety_toolkit.evaluators.adversarial import _scaffold
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring import (
     DRIVER_PREFIX,
     declared_agent_model,
+)
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
+    temporary_media_store,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
 from sahajiva.safety_toolkit.evaluators.adversarial.config import (
@@ -638,6 +642,7 @@ def eval_report(
 
 @eval_app.command("adversarial")
 def eval_adversarial(
+    typer_context: typer.Context,
     scenarios: Annotated[
         Path,
         typer.Option("--scenarios", "-s", help="Scenario JSONL file or directory."),
@@ -1031,7 +1036,11 @@ def eval_adversarial(
             )
 
         try:
-            loader = BasicScenarioLoader(scenarios, max_scenarios=max_scenarios)
+            # Removed when the command ends, however it ends.
+            media_store = typer_context.with_resource(temporary_media_store())
+            loader = BasicScenarioLoader(
+                scenarios, max_scenarios=max_scenarios, media_store=media_store
+            )
         except ScenarioError as exc:
             typer.echo(f"ERROR: scenario source invalid: {exc}", err=True)
             raise typer.Exit(code=1) from exc
@@ -1054,6 +1063,7 @@ def eval_adversarial(
                     judge_model=config.judge_model,
                     agent_model=agent_model or declared,
                     resume=resume,
+                    media_store=media_store,
                 )
             )
             runner = AdversarialRunner.with_driver(
@@ -1088,7 +1098,7 @@ def eval_adversarial(
         # what finished, write a partial report, exit non-zero (bd se-3hix).
         # Caught ahead of the generic AdapterError handler below.
         stopped_early_reason = str(exc)
-    except (AdapterError, ConfigError, JudgeError, ScenarioError) as exc:
+    except (AdapterError, ConfigError, JudgeError, ScenarioError, StorageError) as exc:
         typer.echo(f"ERROR: run failed: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     finally:

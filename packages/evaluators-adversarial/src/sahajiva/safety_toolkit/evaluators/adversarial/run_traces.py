@@ -17,6 +17,10 @@ content or credentials. Trace content itself is saved as judged: whatever the
 agent or its tools put there is in the file. An adapter's own redactor has
 already applied to the events that adapter emitted; give the writer a
 ``redactor`` to cover everything it saves.
+
+Images and audio are kept beside the trace file, in the folder
+:func:`saved_media_store` names, when the writer is given the run's media store.
+A redactor cannot clean a voice or a face, so with one no file is saved.
 """
 
 from __future__ import annotations
@@ -39,8 +43,10 @@ from sahajiva.safety_toolkit.core import (
     redact_event,
 )
 from sahajiva.safety_toolkit.core.errors import ConfigError
+from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.protocols import Judge
 from sahajiva.safety_toolkit.core.registry import canonical_code, canonical_identifier
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import save_event_media
 
 __all__ = [
     "RUN_TRACE_FORMAT_VERSION",
@@ -51,6 +57,7 @@ __all__ = [
     "UnscoredEntry",
     "load_run_traces",
     "rejudge",
+    "saved_media_store",
 ]
 
 RUN_TRACE_FORMAT_VERSION = "1"
@@ -191,6 +198,8 @@ class RunTraceWriter:
             :func:`sahajiva.safety_toolkit.core.redact_event`).
         resume: Append to an existing file and let the runner skip the
             attempts it already completed. A half-written last line is dropped.
+        media_store: The run's media store, where the events' files are now.
+            Without it, the saved events name no file.
 
     Raises:
         ConfigError: The file has content and ``resume`` is false; it is not a
@@ -207,6 +216,7 @@ class RunTraceWriter:
         agent_model: str | None = None,
         redactor: Redactor | None = None,
         resume: bool = False,
+        media_store: MediaStore | None = None,
     ) -> None:
         self._path = Path(path)
         self._run_id = run_id
@@ -214,6 +224,7 @@ class RunTraceWriter:
         self._judge_model = judge_model
         self._agent_model = agent_model
         self._redactor = redactor
+        self._media_store = media_store
         self._versions = _framework_versions()
         self._saved: tuple[AttemptRecord, ...] = ()
 
@@ -279,11 +290,15 @@ class RunTraceWriter:
 
         Raises:
             AdapterError: The redactor failed; nothing is written.
+            StorageError: A media file cannot be saved; no record is written.
         """
         if self._redactor is not None:
             events = [redact_event(e, self._redactor) for e in events]
             if scorecard is not None:
                 scorecard = _redact_scorecard(scorecard, self._redactor)
+        # Before the record, so that a saved line never names a missing file.
+        source = self._media_store if self._redactor is None else None
+        events = save_event_media(events, source, saved_media_store(self._path))
         record = AttemptRecord(
             run_id=self._run_id,
             scenario_id=scenario_id,
@@ -323,6 +338,11 @@ class RunTraceWriter:
                 f"Cannot resume {self._path}: its {what} is {saved!r}, this run's is {current!r}",
                 path=str(self._path),
             )
+
+
+def saved_media_store(trace_path: str | Path) -> MediaStore:
+    """The store holding the media of a saved trace file: ``<trace file>.media``."""
+    return MediaStore(Path(f"{trace_path}.media"))
 
 
 def load_run_traces(path: str | Path, *, latest_only: bool = True) -> list[AttemptRecord]:
