@@ -51,7 +51,8 @@ def test_tool_output_without_file_data_reads_as_str(output: object) -> None:
 def test_records_beside_media_blocks_stay_visible() -> None:
     read = read_tool_output([{"id": 1}, IMAGE, "tail", {"type": "file", "name": "a.txt"}])
 
-    assert read.text == "{'id': 1}tail{'type': 'file', 'name': 'a.txt'}"
+    shown = str([{"id": 1}, IMAGE, "tail", {"type": "file", "name": "a.txt"}])
+    assert read.text == shown.replace(B64, "[file data, not shown]")
     assert [item.sha256 for item in read.media] == [SHA]
 
 
@@ -87,7 +88,7 @@ def test_tool_output_never_keeps_file_data(output: object) -> None:
 def test_nested_block_is_recorded_as_media() -> None:
     read = read_tool_output({"results": [IMAGE]})
 
-    assert read.text == "{'results': ['[image]']}"
+    assert read.text == str({"results": [IMAGE]}).replace(B64, "[file data, not shown]")
     assert [item.sha256 for item in read.media] == [SHA]
 
 

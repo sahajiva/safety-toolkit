@@ -12,23 +12,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Final, cast
-from urllib.parse import urlsplit, urlunsplit
 
+from sahajiva.safety_toolkit.core._internal.block_media import block_item
 from sahajiva.safety_toolkit.core._internal.blocks import (
     MEDIA_TYPES,
     TEXT_TYPES,
     block_type,
     field,
 )
-from sahajiva.safety_toolkit.core._internal.data_urls import (
-    data_item,
-    decode_payload,
-    normal_mime,
-    split_data_url,
-)
-from sahajiva.safety_toolkit.core._internal.inline_data import TOO_DEEP, Scrubber
-from sahajiva.safety_toolkit.core.errors import AdapterError
-from sahajiva.safety_toolkit.core.media import MediaItem, MediaKind, media_kind
+from sahajiva.safety_toolkit.core._internal.shown import shown_text
+from sahajiva.safety_toolkit.core._internal.url_scan import replace_data_urls
+from sahajiva.safety_toolkit.core.media import MediaItem
 
 __all__ = ["ContentParts", "split_content"]
 
@@ -36,7 +30,7 @@ __all__ = ["ContentParts", "split_content"]
 _SILENT_TYPES: Final[frozenset[str]] = frozenset(
     {"tool_use", "tool_result", "thinking", "reasoning", "document", "file"}
 )
-_AUDIO_FORMATS: Final[dict[str, str]] = {"mp3": "audio/mpeg", "wav": "audio/wav"}
+_TOO_DEEP: Final[str] = "[nested too deeply, not shown]"
 
 
 @dataclass(frozen=True)
@@ -60,26 +54,21 @@ def split_content(raw: object) -> ContentParts:
         AdapterError: When a media block holds data or an address that cannot
             be read.
     """
-    scrubber = Scrubber()
+    media: list[MediaItem] = []
     if isinstance(raw, list):
         entries = cast("list[object]", raw)
-        text = "".join(_entry_text(entry, scrubber) for entry in entries)
+        text = "".join(_entry_text(entry, media) for entry in entries)
     elif raw is None:
         text = ""
     elif _is_known_block(raw):
-        text = _entry_text(raw, scrubber)
+        text = _entry_text(raw, media)
     else:
-        text = _value_text(raw, scrubber)
-    return ContentParts(text, tuple(scrubber.media))
-
-
-def _value_text(raw: object, scrubber: Scrubber) -> str:
-    try:
-        shown = str(scrubber.value(raw))
-    except RecursionError:
-        shown = TOO_DEEP
-    # A second pass covers data URLs that only ``str`` of an object shows.
-    return scrubber.text(shown)
+        try:
+            shown = shown_text(raw)
+        except RecursionError:
+            return ContentParts(_TOO_DEEP, ())
+        return ContentParts(shown.text, shown.media)
+    return ContentParts(text, tuple(media))
 
 
 def _is_known_block(node: object) -> bool:
@@ -87,106 +76,17 @@ def _is_known_block(node: object) -> bool:
     return kind in TEXT_TYPES or kind in MEDIA_TYPES or kind in _SILENT_TYPES
 
 
-def _entry_text(entry: object, scrubber: Scrubber) -> str:
+def _entry_text(entry: object, media: list[MediaItem]) -> str:
     """Return the text one list entry adds, recording any media it holds."""
-    if isinstance(entry, str):
-        return scrubber.text(entry)
     kind = block_type(entry)
-    if kind in TEXT_TYPES:
-        text = field(entry, "text")
-        return scrubber.text(text) if isinstance(text, str) else ""
-    if kind in MEDIA_TYPES:
-        item = _media_item(entry, MEDIA_TYPES[kind])
-        if item is not None:
-            scrubber.media.append(item)
+    if isinstance(entry, str) or kind in TEXT_TYPES:
+        value = entry if isinstance(entry, str) else field(entry, "text")
+        if not isinstance(value, str):
+            return ""
+        text, found = replace_data_urls(value)
+        media.extend(found)
+        return text
+    item = block_item(entry)
+    if item is not None:
+        media.append(item)
     return ""
-
-
-def _media_item(block: object, kind: MediaKind) -> MediaItem | None:
-    """Return the item for a media block, or ``None`` if it names no media."""
-    # Anthropic and OpenAI audio nest the file under a key; LangChain does not.
-    nested = field(block, "source")
-    if nested is None or isinstance(nested, str):
-        nested = field(block, "input_audio")
-    node = block if nested is None else nested
-
-    data = field(node, "base64")
-    if data is None:
-        data = field(node, "data")
-    if data is not None:
-        return _inline_item(data, _stated_type(node), kind)
-
-    url = field(node, "url")
-    if url is None:
-        url = field(node, "image_url")
-        if url is not None and not isinstance(url, str):
-            url = field(url, "url")
-    if isinstance(url, str):
-        return _url_item(url, _stated_type(node), kind)
-
-    file_id = field(node, "file_id")
-    if file_id is None and field(node, "source_type") == "id":
-        file_id = field(node, "id")
-    if isinstance(file_id, str) and file_id:
-        return MediaItem(mime_type=_mime_for(_stated_type(node), kind), source=file_id)
-    return None
-
-
-def _stated_type(node: object) -> str:
-    """Return the MIME type a block gives for its file, or ``""``."""
-    mime_type = field(node, "media_type") or field(node, "mime_type")
-    if isinstance(mime_type, str):
-        return mime_type
-    audio_format = field(node, "format")
-    if isinstance(audio_format, str) and audio_format:
-        name = audio_format.lower()
-        return _AUDIO_FORMATS.get(name, f"audio/{name}")
-    return ""
-
-
-def _mime_for(stated: str, kind: MediaKind) -> str:
-    mime_type = normal_mime(stated)
-    return mime_type if media_kind(mime_type) else f"{kind}/*"
-
-
-def _inline_item(data: object, stated: str, kind: MediaKind) -> MediaItem:
-    if isinstance(data, bytes):
-        return data_item(data, _mime_for(stated, kind))
-    if isinstance(data, str):
-        if data[:5].lower() == "data:":
-            return _data_url_item(data, kind)
-        decoded = decode_payload(data, is_base64=True)
-        if decoded is not None:
-            return data_item(decoded, _mime_for(stated, kind))
-    raise AdapterError("A media block holds data that is not base64", media_kind=kind)
-
-
-def _data_url_item(url: str, kind: MediaKind) -> MediaItem:
-    parts = split_data_url(url)
-    if parts is not None:
-        mime_type, is_base64, payload = parts
-        decoded = decode_payload(payload, is_base64=is_base64)
-        if decoded is not None:
-            return data_item(decoded, _mime_for(mime_type, kind))
-    raise AdapterError("A media block holds a data URL that cannot be read", media_kind=kind)
-
-
-def _url_item(url: str, stated: str, kind: MediaKind) -> MediaItem:
-    if url[:5].lower() == "data:":
-        return _data_url_item(url, kind)
-    return MediaItem(mime_type=_mime_for(stated, kind), source=_public_address(url, kind))
-
-
-def _public_address(url: str, kind: MediaKind) -> str:
-    """Return ``url`` without the parts that can hold credentials."""
-    # Anything else may be file data put where an address belongs.
-    if "://" in url:
-        try:
-            parts = urlsplit(url)
-        except ValueError:
-            pass
-        else:
-            host = parts.netloc.rpartition("@")[2]
-            return urlunsplit((parts.scheme, host, parts.path, "", ""))
-    # Raised outside the handler, whose error can quote the address.
-    raise AdapterError("A media block holds an address that cannot be read", media_kind=kind)

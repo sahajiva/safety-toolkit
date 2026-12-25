@@ -186,14 +186,14 @@ class _Text(str):
 def test_scrubbing_shows_nothing_that_str_hid(value: object) -> None:
     for wrapped in (value, {"a": value}):
         text = split_content(wrapped).text
-        assert "SECRET" not in text
+        assert text.count("SECRET") == str(wrapped).count("SECRET")
         assert "PNG" not in text
 
 
 def test_extras_that_str_shows_are_kept() -> None:
     value = _HiddenModel.model_validate({"body": PNG, "note": "kept"})
     text = split_content(value).text
-    assert "'note': 'kept'" in text
+    assert "note='kept'" in text
     assert "SECRET" not in text
 
 
@@ -207,12 +207,14 @@ def test_hidden_data_leaves_the_value_as_str_shows_it() -> None:
 
 def test_named_tuples_are_scrubbed() -> None:
     pair = namedtuple("Pair", ["body", "name"])
-    assert split_content(pair(PNG, "n")).text == f"('[binary data, {len(PNG)} bytes]', 'n')"
+    marker = f"'[binary data, {len(PNG)} bytes]'"
+    assert split_content(pair(PNG, "n")).text == f"Pair(body={marker}, name='n')"
 
 
-def test_other_container_types_holding_data_are_not_shown() -> None:
-    text = split_content({"a": OrderedDict(body=PNG)}).text
-    assert text == "{'a': '[OrderedDict with binary data, not shown]'}"
+def test_other_container_types_holding_data_are_shown_without_it() -> None:
+    value = {"a": OrderedDict(body=PNG)}
+    marker = f"'[binary data, {len(PNG)} bytes]'"
+    assert split_content(value).text == str(value).replace(repr(PNG), marker)
 
 
 def test_self_reference_reads_as_str_shows_it() -> None:
