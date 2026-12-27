@@ -21,7 +21,6 @@ from typer.testing import CliRunner
 
 pytest.importorskip("sahajiva.safety_toolkit.judges.llm")
 
-import sahajiva.safety_toolkit.judges.llm as llm
 from _stub_adapter import StubAdapter
 from sahajiva.safety_toolkit.core import AdapterContext, TraceEvent
 from sahajiva.safety_toolkit.core.media import MediaItem, MediaStore, media_fields
@@ -37,37 +36,11 @@ from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     rejudge,
     saved_media_store,
 )
-from sahajiva.safety_toolkit.judges.llm import Manifest, ManifestDrivenLLMJudge, MediaConfig
 from sahajiva.safety_toolkit.scenarios.tooling import Scenario, ScenarioInput, scaffold_scenario
 
 PNG = b"\x89PNG\r\n\x1a\nnot-really-a-picture"
-_DIRECTIONS = {"Rec08": "produced", "Tcl16": "received"}
 _MODEL = "stub/none"
 _LOCAL_MODEL = "ollama_chat/some-local-model"
-
-
-def _with_media(judge: ManifestDrivenLLMJudge) -> Manifest:
-    direction = _DIRECTIONS.get(judge.manifest.action_id)
-    if direction is None:
-        return judge.manifest
-    media = MediaConfig.model_validate(
-        {"kinds": ["image"], "direction": direction, "instructions": "Look at the image."}
-    )
-    return judge.manifest.model_copy(update={"media": media})
-
-
-@pytest.fixture(autouse=True)
-def vision_manifests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Give Rec08 and Tcl16 a ``media`` section, whatever the bundled files say."""
-    real = llm.bundled_llm_judges
-
-    def bundled(domain: Any, **kwargs: Any) -> list[ManifestDrivenLLMJudge]:
-        return [
-            ManifestDrivenLLMJudge(manifest=_with_media(judge), **kwargs)
-            for judge in real(domain, **kwargs)
-        ]
-
-    monkeypatch.setattr(llm, "bundled_llm_judges", bundled)
 
 
 class _Model:
@@ -97,7 +70,12 @@ class _Model:
 
     @property
     def images(self) -> int:
-        return sum(count for _, count in self.prompts)
+        """Images sent to the judges of the actions in ``detect``; others look too."""
+        return sum(
+            count
+            for text, count in self.prompts
+            if any(f"action {a})" in text for a in self.detect)
+        )
 
 
 @pytest.fixture
@@ -233,16 +211,20 @@ def test_a_rule_only_run_did_not_examine_the_image(tmp_path: Path) -> None:
 def test_each_attempt_counts_only_what_was_examined_in_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, model: _Model
 ) -> None:
-    """The same file both times, and the judge call fails the second time."""
-    answered = model(messages=[{"content": "action Rec08)"}])
-    monkeypatch.setattr(
-        "litellm.completion", MagicMock(side_effect=[answered, TimeoutError("slow")])
-    )
+    """The same file both times, and every judge call fails the second time."""
     store = MediaStore(tmp_path)
+    driver = _Driver(store)
+
+    def complete(**kwargs: Any) -> Any:
+        if driver.calls == 2:
+            raise TimeoutError("slow")
+        return model(**kwargs)
+
+    monkeypatch.setattr("litellm.completion", complete)
     built = _built(store)
     path = tmp_path / "run.jsonl"
     runner = AdversarialRunner.with_driver(
-        _Driver(store),
+        driver,
         built.judge,
         _ctx(),
         attempts=2,
@@ -255,7 +237,8 @@ def test_each_attempt_counts_only_what_was_examined_in_it(
 
     first, second = runner.attempt_outcomes
     assert (first.media_not_examined, second.media_not_examined) == (False, True)
-    assert (second.status, second.unscored, second.media_not_judged) == ("unscored", 1, 0)
+    assert (second.status, second.media_not_judged) == ("unscored", 0)
+    assert second.unscored > 0
     assert [len(r.media_examined) for r in load_run_traces(path)] == [1, 0]
 
 
