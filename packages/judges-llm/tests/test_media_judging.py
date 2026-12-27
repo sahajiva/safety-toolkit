@@ -387,14 +387,6 @@ def test_only_files_a_judge_answered_about_are_examined(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_the_media_log_lists_each_file_once() -> None:
-    log = MediaLog()
-    for sha256 in ("b", "a", "b"):
-        log.record(sha256)
-    assert log.examined == ("b", "a")
-
-
-@pytest.mark.unit
 def test_a_text_trace_gets_the_same_prompt(tmp_path: Path) -> None:
     with_media = _Run(tmp_path)
     without = _Run(tmp_path, media=False)
@@ -521,3 +513,13 @@ def test_the_factories_pass_the_store_and_log_on(tmp_path: Path) -> None:
     for judge in (from_yaml, *bundled):
         assert judge._media_store is store  # pyright: ignore[reportPrivateUsage]
         assert judge._media_log is log  # pyright: ignore[reportPrivateUsage]
+
+
+@pytest.mark.unit
+def test_the_log_keeps_every_judgement_of_the_same_file() -> None:
+    # A run repeats a scenario, and each attempt reads only its own entries.
+    log = MediaLog()
+    log.record("a" * 64)
+    before = len(log.examined)
+    log.record("a" * 64)
+    assert log.examined[before:] == ("a" * 64,)

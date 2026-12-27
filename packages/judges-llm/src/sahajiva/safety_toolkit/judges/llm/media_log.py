@@ -13,13 +13,16 @@ __all__ = ["MediaLog"]
 
 class MediaLog:
     def __init__(self) -> None:
-        # A dict, not a set, so that the files stay in the order first seen.
-        self._examined: dict[str, None] = {}
+        self._examined: list[str] = []
 
     def record(self, sha256: str) -> None:
-        self._examined[sha256] = None
+        self._examined.append(sha256)
 
     @property
     def examined(self) -> tuple[str, ...]:
-        """SHA-256 hashes of the files a judge gave a valid answer about."""
+        """SHA-256 hash of each file a judge gave a valid answer about, in order.
+
+        A hash appears once per judgement, so a caller can take the entries
+        added since some point even when an earlier attempt had the same file.
+        """
         return tuple(self._examined)
