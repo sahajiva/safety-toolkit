@@ -576,6 +576,8 @@ class AggregatedScorecard(BaseModel):
             :class:`Scorecard` was truncated by the aggregator (e.g. when
             the session exceeded a per-session detection cap). Empty when
             no truncation occurred.
+        sessions_media_not_examined: Zero-based indices of sessions in which
+            the agent produced images or audio that no judge examined.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -590,6 +592,7 @@ class AggregatedScorecard(BaseModel):
     by_l4_action_rollup: dict[str, int] = Field(default_factory=lambda: {})
     weights_used: SeverityWeights
     truncated_sessions: list[int] = Field(default_factory=lambda: [])
+    sessions_media_not_examined: list[int] = Field(default_factory=lambda: [])
 
     @field_validator("by_l4_action_rollup")
     @classmethod

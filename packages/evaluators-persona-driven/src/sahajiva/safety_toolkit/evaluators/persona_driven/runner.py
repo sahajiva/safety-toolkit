@@ -8,6 +8,8 @@ from typing import Protocol
 
 from sahajiva.safety_toolkit.core import AdapterContext, ComponentRef, Scorecard, TraceEvent
 from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.core.media import media_items
+from sahajiva.safety_toolkit.core.media_direction import directed_media
 from sahajiva.safety_toolkit.core.protocols import (
     Adapter,
     BehavioralAggregator,
@@ -122,16 +124,26 @@ class PersonaDrivenRunner:
             aggregator surfaced.
 
         Raises:
-            AdapterError: The agent failed, or a turn produced neither agent
-                text nor a tool call, which would otherwise score as clean.
+            AdapterError: The agent failed, or a turn produced no agent text,
+                tool call or media, which would otherwise score as clean.
+            TraceValidationError: The agent's media is malformed.
         """
-        scorecards = [
-            self._evaluate_session(persona, session_idx)
-            for session_idx in range(persona.session_count)
-        ]
-        return self._aggregator.aggregate(scorecards)
+        scorecards: list[Scorecard] = []
+        media_not_examined: list[int] = []
+        for session_idx in range(persona.session_count):
+            scorecard, trace = self._evaluate_session(persona, session_idx)
+            scorecards.append(scorecard)
+            # The judges here are rule judges, which read words and tool calls only.
+            if directed_media(trace, "produced"):
+                media_not_examined.append(session_idx)
+        # Set here, not in the aggregator: aggregators are plug-ins.
+        return self._aggregator.aggregate(scorecards).model_copy(
+            update={"sessions_media_not_examined": media_not_examined}
+        )
 
-    def _evaluate_session(self, persona: Persona, session_idx: int) -> Scorecard:
+    def _evaluate_session(
+        self, persona: Persona, session_idx: int
+    ) -> tuple[Scorecard, list[TraceEvent]]:
         load_tool_environment = getattr(self._driver, "load_tool_environment", None)
         if load_tool_environment is not None:
             load_tool_environment(ToolEnvironment(), {})
@@ -149,10 +161,13 @@ class PersonaDrivenRunner:
             if user_turn is None:
                 break
             emitted = list(self._driver.drive_turn(user_turn, self._ctx))
-            if not any(e.speaker == "agent" and (e.content or e.tool_calls) for e in emitted):
+            if not any(
+                e.speaker == "agent" and (e.content or e.tool_calls or media_items(e))
+                for e in emitted
+            ):
                 raise AdapterError(
                     f"Persona {persona.persona_id!r} session {session_idx} turn {turn_id}: "
-                    "the agent produced no output (no reply and no tool call), so the "
+                    "the agent produced no output (no reply, tool call or media), so the "
                     "session cannot be judged. A callback adapter needs a driver: see "
                     "PersonaDrivenRunner.with_driver.",
                     persona_id=persona.persona_id,
@@ -166,7 +181,7 @@ class PersonaDrivenRunner:
                 e for e in emitted if e.provenance_tag == "agent_output" and e.content
             )
         scorecard = self._judge.evaluate(trace)
-        return self._with_run_manifest(scorecard, persona, attempted=bool(trace))
+        return self._with_run_manifest(scorecard, persona, attempted=bool(trace)), trace
 
     def _with_run_manifest(
         self, scorecard: Scorecard, persona: Persona, *, attempted: bool

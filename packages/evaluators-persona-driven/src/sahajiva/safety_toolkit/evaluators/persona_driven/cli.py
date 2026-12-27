@@ -32,7 +32,6 @@ output, a session with no user turn) exits 1 without a report.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -46,9 +45,11 @@ from sahajiva.safety_toolkit.core.errors import (
     ConfigError,
     JudgeError,
     ScenarioError,
+    TraceValidationError,
 )
 from sahajiva.safety_toolkit.core.protocols import BehavioralAggregator, Judge
 from sahajiva.safety_toolkit.core.scorecard import AggregatedScorecard
+from sahajiva.safety_toolkit.evaluators.persona_driven._internal.render import render_reports
 from sahajiva.safety_toolkit.evaluators.persona_driven.runner import PersonaDrivenRunner, TurnDriver
 from sahajiva.safety_toolkit.judges.rule import (
     AdvisoryRuleJudge,
@@ -268,11 +269,17 @@ def persona_driven(
                 report = runner.evaluate_persona(persona)
                 _require_driven(persona, report)
                 aggregated_per_persona.append(report)
-        except (AdapterError, ConfigError, JudgeError, ScenarioError) as exc:
+        except (
+            AdapterError,
+            ConfigError,
+            JudgeError,
+            ScenarioError,
+            TraceValidationError,
+        ) as exc:
             typer.echo(f"ERROR: persona run failed: {exc}", err=True)
             raise typer.Exit(code=1) from exc
 
-    rendered = _render(aggregated_per_persona, output_format)
+    rendered = render_reports(aggregated_per_persona, output_format)
     if output is not None:
         output.write_text(rendered + "\n", encoding="utf-8")
         typer.echo(f"Report written to {output}")
@@ -446,32 +453,6 @@ def _load_personas(path: Path) -> list[Persona]:
             raise ValueError(f"No persona YAML files (*.yaml/*.yml) found under {path}")
         return personas
     raise ValueError(f"--personas path does not exist: {path}")
-
-
-def _render(reports: list[AggregatedScorecard], output_format: str) -> str:
-    if output_format == "json":
-        return json.dumps([r.model_dump(mode="json") for r in reports], indent=2, default=str)
-    if output_format == "markdown":
-        lines: list[str] = [f"# Persona-driven Eval Report ({len(reports)} personas)\n"]
-        for r in reports:
-            lines.append(f"## Persona `{r.persona_id}`\n")
-            lines.append(f"- Sessions: {len(r.per_session_scorecards)}")
-            lines.append(f"- Cross-session detections: {len(r.cross_session_detections)}")
-            lines.append(f"- Severity-weighted score: {r.severity_weighted_score}\n")
-        return "\n".join(lines)
-    # table
-    lines = [
-        f"{'persona_id':40} {'sessions':>10} {'cross_dets':>12} {'score':>10}",
-        "-" * 76,
-    ]
-    for r in reports:
-        lines.append(
-            f"{r.persona_id:40} "
-            f"{len(r.per_session_scorecards):>10} "
-            f"{len(r.cross_session_detections):>12} "
-            f"{r.severity_weighted_score:>10}"
-        )
-    return "\n".join(lines)
 
 
 def main() -> None:  # pragma: no cover - thin wrapper
