@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `JudgeLLMClient.invoke_structured` takes `attachments=` to send images with the
+  prompt, `JudgeLLMClient.accepts("image")` says whether the judge model takes
+  them, and `media_kinds=` declares this for models litellm does not know. File
+  content is removed from provider error messages.
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the

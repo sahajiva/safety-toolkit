@@ -29,12 +29,21 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any, cast
 
 import jsonschema
 from sahajiva.safety_toolkit.core.errors import ConfigError, JudgeError, JudgeTimeoutError
+
+from sahajiva.safety_toolkit.judges.llm.attachments import (
+    Attachment,
+    JudgeMediaKind,
+    message_content,
+    model_supports_vision,
+    redact_files,
+)
 
 __all__ = [
     "JudgeBudgetExceeded",
@@ -142,7 +151,7 @@ def _drop_null_optionals(value: Any, schema: Mapping[str, Any]) -> Any:
     return cleaned
 
 
-def _default_completion(model: str, messages: list[dict[str, str]]) -> Any:
+def _default_completion(model: str, messages: list[dict[str, Any]]) -> Any:
     """Default completion fn -- imports litellm lazily so it's truly optional."""
     try:
         from litellm import completion as litellm_completion
@@ -161,6 +170,7 @@ class JudgeLLMClient:
         model: str,
         max_json_retries: int = 1,
         budget_usd: float | None = None,
+        media_kinds: frozenset[JudgeMediaKind] | None = None,
         _completion_fn: Callable[..., Any] = _default_completion,
     ) -> None:
         if budget_usd is not None:
@@ -180,6 +190,7 @@ class JudgeLLMClient:
         self._max_retries = max_json_retries
         self._budget_usd = budget_usd
         self._spent_usd = 0.0
+        self._declared_media_kinds = media_kinds
         self._completion_fn = _completion_fn
         # Optional observer callback fired after each successful completion.
         # Receives: {tokens_in, tokens_out, latency_seconds, model}
@@ -198,7 +209,24 @@ class JudgeLLMClient:
     def budget_usd(self) -> float | None:
         return self._budget_usd
 
-    def invoke_structured(self, *, prompt: str, output_schema: dict[str, Any]) -> LLMCallResult:
+    def accepts(self, kind: JudgeMediaKind) -> bool:
+        """Whether the judge model can be given files of ``kind``."""
+        return kind in self._media_kinds
+
+    @cached_property
+    def _media_kinds(self) -> frozenset[JudgeMediaKind]:
+        # A declared set is for self-hosted models that litellm does not know.
+        if self._declared_media_kinds is not None:
+            return self._declared_media_kinds
+        return frozenset({"image"}) if model_supports_vision(self._model) else frozenset()
+
+    def invoke_structured(
+        self,
+        *,
+        prompt: str,
+        output_schema: dict[str, Any],
+        attachments: Sequence[Attachment] = (),
+    ) -> LLMCallResult:
         """Call the LLM, parse JSON, validate against schema, retry on malformed."""
         attempt = 0
         last_error: Exception | None = None
@@ -211,10 +239,11 @@ class JudgeLLMClient:
                 if attempt > 0
                 else ""
             )
-            messages = [{"role": "user", "content": prompt + stricter_suffix}]
+            content_parts = message_content(prompt + stricter_suffix, attachments)
+            messages = [{"role": "user", "content": content_parts}]
             self._check_budget()
             t_start = time.monotonic()
-            response = self._complete(messages)
+            response = self._complete(messages, attachments)
             latency_seconds = time.monotonic() - t_start
             content = str(response.choices[0].message.content or "")
             usage = getattr(response, "usage", None)
@@ -275,7 +304,7 @@ class JudgeLLMClient:
                 model=self._model,
             )
 
-    def _complete(self, messages: list[dict[str, str]]) -> Any:
+    def _complete(self, messages: list[dict[str, Any]], attachments: Sequence[Attachment]) -> Any:
         """Run one completion, translating provider failures to :class:`JudgeProviderError`."""
         try:
             try:
@@ -285,10 +314,15 @@ class JudgeLLMClient:
                 return self._completion_fn(self._model, messages)
         # Provider SDKs raise their own hierarchies; translated here, not swallowed.
         except Exception as exc:
-            raise JudgeProviderError(
-                f"Judge completion failed on {self._model}: {type(exc).__name__}: {exc}",
+            detail = redact_files(str(exc), attachments)
+            error = JudgeProviderError(
+                f"Judge completion failed on {self._model}: {type(exc).__name__}: {detail}",
                 model=self._model,
-            ) from exc
+            )
+            # A traceback prints the cause, whose message may quote a file.
+            if attachments:
+                raise error from None
+            raise error from exc
 
     def _cost_estimate(self, model: str, input_tokens: int, output_tokens: int) -> float:
         return (
