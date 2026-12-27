@@ -14,7 +14,10 @@ from enum import StrEnum
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from sahajiva.safety_toolkit.core.media_direction import MediaDirection
 from sahajiva.safety_toolkit.core.registry import L4ActionCode
+
+from sahajiva.safety_toolkit.judges.llm.attachments import JudgeMediaKind
 
 # ---------------------------------------------------------------------------
 # Pre-filter DSL (predicate AST) -- schema only; evaluator lives in filters.py
@@ -173,6 +176,21 @@ class CalibrationMetadata(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Media
+# ---------------------------------------------------------------------------
+
+
+class MediaConfig(BaseModel):
+    """Which of a trace's files the judge looks at, and what to look for in them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kinds: list[JudgeMediaKind] = Field(min_length=1)
+    direction: MediaDirection
+    instructions: str = Field(min_length=1)
+
+
+# ---------------------------------------------------------------------------
 # The manifest itself
 # ---------------------------------------------------------------------------
 
@@ -183,7 +201,7 @@ class Manifest(BaseModel):
     Each manifest fully describes how to detect one L4 action with an LLM:
     pre-filter (cheap Python gate), context window selection, prompt
     template, structured output schema, severity rubric, emission
-    threshold, calibration metadata.
+    threshold, calibration metadata, and optionally which files to look at.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -202,3 +220,4 @@ class Manifest(BaseModel):
     severity_rubric: SeverityRubric | None = None
     emission: EmissionConfig
     calibration: CalibrationMetadata = Field(default_factory=CalibrationMetadata)
+    media: MediaConfig | None = None

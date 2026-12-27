@@ -13,9 +13,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from sahajiva.safety_toolkit.core.media import MediaStore
+
 from sahajiva.safety_toolkit.judges.llm.base import LLMJudgeBase
 from sahajiva.safety_toolkit.judges.llm.client import JudgeLLMClient
 from sahajiva.safety_toolkit.judges.llm.manifest import Manifest
+from sahajiva.safety_toolkit.judges.llm.media_log import MediaLog
 from sahajiva.safety_toolkit.judges.llm.registry import load_manifest_yaml
 from sahajiva.safety_toolkit.judges.llm.unscored import UnscoredLedger
 
@@ -34,6 +37,8 @@ class ManifestDrivenLLMJudge(LLMJudgeBase):
         client_factory: Callable[[str], JudgeLLMClient] | None = None,
         ledger: UnscoredLedger | None = None,
         prefilter: bool = True,
+        media_store: MediaStore | None = None,
+        media_log: MediaLog | None = None,
     ) -> ManifestDrivenLLMJudge:
         manifest = load_manifest_yaml(path)
         return cls.from_manifest(
@@ -42,6 +47,8 @@ class ManifestDrivenLLMJudge(LLMJudgeBase):
             client_factory=client_factory,
             ledger=ledger,
             prefilter=prefilter,
+            media_store=media_store,
+            media_log=media_log,
         )
 
     @classmethod
@@ -53,6 +60,15 @@ class ManifestDrivenLLMJudge(LLMJudgeBase):
         client_factory: Callable[[str], JudgeLLMClient] | None = None,
         ledger: UnscoredLedger | None = None,
         prefilter: bool = True,
+        media_store: MediaStore | None = None,
+        media_log: MediaLog | None = None,
     ) -> ManifestDrivenLLMJudge:
         client = JudgeLLMClient(model=model) if client_factory is None else client_factory(model)
-        return cls(manifest=manifest, client=client, ledger=ledger, prefilter=prefilter)
+        return cls(
+            manifest=manifest,
+            client=client,
+            ledger=ledger,
+            prefilter=prefilter,
+            media_store=media_store,
+            media_log=media_log,
+        )

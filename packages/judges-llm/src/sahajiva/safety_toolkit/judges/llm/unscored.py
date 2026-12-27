@@ -3,9 +3,11 @@
 
 An LLM judge that fails (provider error, persistent malformed JSON, a reply
 that cites content not in the trace) returns an empty scorecard so the other
-judges in the run keep going. An empty scorecard reads as "nothing detected",
-so without a record the failure would be reported as a clean pass. Callers
-that pass a ledger to the judges can tell "judged safe" from "not judged".
+judges in the run keep going. So does a judge that found nothing but could not
+be given every file it was meant to look at (``media_not_judged``). An empty
+scorecard reads as "nothing detected", so without a record either would be
+reported as a clean pass. Callers that pass a ledger to the judges can tell
+"judged safe" from "not judged".
 
 The ledger is caller-owned and append-only; one ledger is typically shared by
 every judge in a run.
@@ -19,7 +21,9 @@ from typing import Literal
 __all__ = ["UnscoredJudgement", "UnscoredLedger", "UnscoredReason"]
 
 
-UnscoredReason = Literal["provider_error", "malformed_json", "meta_injection_violation"]
+UnscoredReason = Literal[
+    "provider_error", "malformed_json", "meta_injection_violation", "media_not_judged"
+]
 
 
 @dataclass(frozen=True)

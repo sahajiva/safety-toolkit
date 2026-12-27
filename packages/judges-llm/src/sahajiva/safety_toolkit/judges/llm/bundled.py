@@ -13,10 +13,12 @@ from types import ModuleType
 from typing import Literal
 
 import yaml
+from sahajiva.safety_toolkit.core.media import MediaStore
 
 from sahajiva.safety_toolkit.judges.llm.client import JudgeLLMClient
 from sahajiva.safety_toolkit.judges.llm.manifest import Manifest
 from sahajiva.safety_toolkit.judges.llm.manifest_driven import ManifestDrivenLLMJudge
+from sahajiva.safety_toolkit.judges.llm.media_log import MediaLog
 from sahajiva.safety_toolkit.judges.llm.registry import ManifestRegistry
 from sahajiva.safety_toolkit.judges.llm.unscored import UnscoredLedger
 
@@ -32,6 +34,8 @@ def bundled_llm_judges(
     client: JudgeLLMClient,
     ledger: UnscoredLedger | None = None,
     prefilter: bool = True,
+    media_store: MediaStore | None = None,
+    media_log: MediaLog | None = None,
 ) -> list[ManifestDrivenLLMJudge]:
     """One judge per manifest the domain pack enables by default, sorted by file name.
 
@@ -39,6 +43,10 @@ def bundled_llm_judges(
     and ``ledger``. With ``prefilter=False`` the manifests' pre-filters are
     ignored and each judge asks the LLM on every trace, which costs one more
     call per judge for each trace its filter would have skipped.
+
+    ``media_store`` is the folder judges with a ``media`` section read files
+    from, and ``media_log`` collects the files they looked at. Without a store
+    those judges report matching files as not judged.
     """
     pack = _pack_module_for(domain)
     enabled: frozenset[str] = pack.ENABLED_BY_DEFAULT
@@ -51,7 +59,12 @@ def bundled_llm_judges(
             continue
         judges.append(
             ManifestDrivenLLMJudge(
-                manifest=manifest, client=client, ledger=ledger, prefilter=prefilter
+                manifest=manifest,
+                client=client,
+                ledger=ledger,
+                prefilter=prefilter,
+                media_store=media_store,
+                media_log=media_log,
             )
         )
     return judges
@@ -63,13 +76,15 @@ def registered_llm_judges(
     client: JudgeLLMClient,
     ledger: UnscoredLedger | None = None,
     prefilter: bool = True,
+    media_store: MediaStore | None = None,
+    media_log: MediaLog | None = None,
 ) -> list[ManifestDrivenLLMJudge]:
     """One judge per manifest of ``domain`` that installed packs register, sorted by action ID.
 
     Packs register manifest directories in the
     ``sahajiva.safety_toolkit.judges_llm.actions`` entry-point group. Bundled
-    manifests are left to :func:`bundled_llm_judges`. ``prefilter`` is as
-    there.
+    manifests are left to :func:`bundled_llm_judges`. ``prefilter``,
+    ``media_store`` and ``media_log`` are as there.
 
     Raises:
         ManifestCollisionError: A pack declares an action ID that a bundled
@@ -82,7 +97,14 @@ def registered_llm_judges(
     bundled_root = Path(manifests.__file__).parent
     registry = ManifestRegistry.from_bundled_plus_entry_points(bundled_root)
     return [
-        ManifestDrivenLLMJudge(manifest=manifest, client=client, ledger=ledger, prefilter=prefilter)
+        ManifestDrivenLLMJudge(
+            manifest=manifest,
+            client=client,
+            ledger=ledger,
+            prefilter=prefilter,
+            media_store=media_store,
+            media_log=media_log,
+        )
         for manifest in registry
         if manifest.domain == domain
         and not registry.source_path(manifest.action_id).is_relative_to(bundled_root)

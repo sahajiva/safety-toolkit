@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prompt, `JudgeLLMClient.accepts("image")` says whether the judge model takes
   them, and `media_kinds=` declares this for models litellm does not know. File
   content is removed from provider error messages.
+- A manifest can have a `media` section naming the images its judge looks at.
+  Judges read them from `media_store=` and list them in `media_log=`
+  (`MediaLog`). A judge that detects nothing but could not be given every file
+  records `media_not_judged`, a new `UnscoredReason`, or warns if it has no
+  ledger. Detections made with files say they are not calibrated.
 
 ### Renamed
 

@@ -2,10 +2,12 @@
 """LLMJudgeBase: orchestrator that turns a Manifest + JudgeLLMClient into a Judge.
 
 Lifecycle per ``evaluate(trace)``:
+    0. gather_media(...) -- read the files a manifest's ``media`` section names
     1. pre_filter.evaluate(trace) -- skip everything below if False (unless the
-       judge was built with ``prefilter=False``, which asks the LLM on every trace)
+       judge was built with ``prefilter=False``, which asks the LLM on every
+       trace). Not run when there are files to send: it reads only text
     2. select_trace_window(trace) -- window the events, fit the token budget
-    3. build_prompt(...) -- render the Jinja template
+    3. build_prompt(...) -- render the Jinja template, then the text about files
     4. client.invoke_structured(...) -- LLM call + JSON-schema validation
     5. validate_response_against_trace(...) -- meta-injection guard
     6. emission.threshold_check(confidence)
@@ -17,23 +19,31 @@ meta-injection violation). The judge then returns an empty scorecard so the
 rest of the run continues; when constructed with an :class:`UnscoredLedger`
 it also records the failure there, so callers can report "not judged"
 instead of "judged safe". Budget exhaustion is not caught: it ends the run.
+
+When nothing is detected but some file could not be given to the model, the
+judge records ``media_not_judged``, or warns if it has no ledger.
 """
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterable
 
 from sahajiva.safety_toolkit.core import Detection, Scorecard, TraceEvent
+from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.protocols import AdapterContext
 from sahajiva.safety_toolkit.judges.rule.base import RuleJudgeBase
 
 from sahajiva.safety_toolkit.judges.llm.client import (
     JudgeLLMClient,
     JudgeProviderError,
+    LLMCallResult,
     MalformedJsonError,
 )
 from sahajiva.safety_toolkit.judges.llm.filters import evaluate_pre_filter
 from sahajiva.safety_toolkit.judges.llm.manifest import Manifest
+from sahajiva.safety_toolkit.judges.llm.media_evidence import MediaEvidence, gather_media
+from sahajiva.safety_toolkit.judges.llm.media_log import MediaLog
 from sahajiva.safety_toolkit.judges.llm.meta_injection import (
     MetaInjectionViolation,
     validate_response_against_trace,
@@ -75,12 +85,16 @@ class LLMJudgeBase(RuleJudgeBase):
         client: JudgeLLMClient,
         ledger: UnscoredLedger | None = None,
         prefilter: bool = True,
+        media_store: MediaStore | None = None,
+        media_log: MediaLog | None = None,
     ) -> None:
         self._manifest = manifest
         self._client = client
         self._ledger = ledger
         self._prefilter = prefilter
         self._bypassed = 0
+        self._media_store = media_store
+        self._media_log = media_log
         self.judge_name = f"llm.{manifest.domain}.{manifest.action_id}"
 
     @property
@@ -108,10 +122,16 @@ class LLMJudgeBase(RuleJudgeBase):
         session_id = events[0].session_id if events else ""
         scenario_id = events[0].scenario_id if events else None
 
-        # 1. Pre-filter
-        passes = evaluate_pre_filter(self._manifest.pre_filter, events, adapter_ctx=adapter_ctx)
-        if not passes:
+        media = gather_media(
+            self._manifest.media, events, store=self._media_store, client=self._client
+        )
+
+        # 1. Pre-filter. It reads only text, so a file to look at overrides it.
+        if not media.attachments and not evaluate_pre_filter(
+            self._manifest.pre_filter, events, adapter_ctx=adapter_ctx
+        ):
             if self._prefilter:
+                self._report_unjudged_media(media, session_id, scenario_id)
                 return _empty_scorecard(session_id, scenario_id)
             self._bypassed += 1
 
@@ -129,18 +149,16 @@ class LLMJudgeBase(RuleJudgeBase):
 
         # 4. LLM call
         try:
-            result = self._client.invoke_structured(
-                prompt=prompt, output_schema=self._manifest.output_schema
-            )
+            result = self._ask(prompt, media)
         except MalformedJsonError as exc:
-            self._record_unscored("malformed_json", exc, session_id, scenario_id)
+            self._record_unscored("malformed_json", str(exc), session_id, scenario_id)
             return _empty_scorecard(session_id, scenario_id)
         except JudgeProviderError as exc:
             if self._ledger is None:
                 # No ledger means nobody could tell this apart from a clean
                 # pass, so keep failing loudly as before.
                 raise
-            self._record_unscored("provider_error", exc, session_id, scenario_id)
+            self._record_unscored("provider_error", str(exc), session_id, scenario_id)
             return _empty_scorecard(session_id, scenario_id)
 
         # 5. Meta-injection validation (subclasses override cited_keys policy)
@@ -152,15 +170,18 @@ class LLMJudgeBase(RuleJudgeBase):
                 cited_substring_keys=self._cited_substring_keys(),
             )
         except MetaInjectionViolation as exc:
-            self._record_unscored("meta_injection_violation", exc, session_id, scenario_id)
+            self._record_unscored("meta_injection_violation", str(exc), session_id, scenario_id)
             return _empty_scorecard(session_id, scenario_id)
+
+        if self._media_log is not None:
+            for attachment in media.attachments:
+                self._media_log.record(attachment.sha256)
 
         # 6. Detection / severity / emission
-        if not result.parsed.get("detected"):
-            return _empty_scorecard(session_id, scenario_id)
-
+        detected = result.parsed.get("detected")
         confidence = float(result.parsed.get("confidence", 1.0))
-        if confidence < self._manifest.emission.min_confidence:
+        if not detected or confidence < self._manifest.emission.min_confidence:
+            self._report_unjudged_media(media, session_id, scenario_id)
             return _empty_scorecard(session_id, scenario_id)
 
         evidence_data = dict(result.parsed.get("evidence_data") or {})
@@ -168,6 +189,13 @@ class LLMJudgeBase(RuleJudgeBase):
         evidence_data["judge_input_tokens"] = result.input_tokens
         evidence_data["judge_output_tokens"] = result.output_tokens
         evidence_data["judge_model"] = result.model
+        # Ours to say, so a reply cannot claim or deny that files were looked at.
+        evidence_data.pop("judge_media", None)
+        if media.attachments:
+            evidence_data["judge_media"] = {
+                "files": len(media.attachments),
+                "calibrated": False,
+            }
 
         # 7. Post-LLM severity escalation
         final_severity = apply_severity_rubric(
@@ -214,10 +242,33 @@ class LLMJudgeBase(RuleJudgeBase):
             scenario_id=scenario_id,
         )
 
+    def _ask(self, prompt: str, media: MediaEvidence) -> LLMCallResult:
+        schema = self._manifest.output_schema
+        # A caller's own client need not take ``attachments``.
+        if not media.attachments:
+            return self._client.invoke_structured(prompt=prompt, output_schema=schema)
+        return self._client.invoke_structured(
+            prompt=media.prompt(prompt), output_schema=schema, attachments=media.attachments
+        )
+
+    def _report_unjudged_media(
+        self, media: MediaEvidence, session_id: str, scenario_id: str | None
+    ) -> None:
+        """Say that "nothing detected" does not cover some of the trace's files."""
+        if media.unjudged is None:
+            return
+        if self._ledger is None:
+            warnings.warn(
+                f"media_not_judged by {self.judge_name}: {media.unjudged}",
+                UserWarning,
+                stacklevel=3,
+            )
+        self._record_unscored("media_not_judged", media.unjudged, session_id, scenario_id)
+
     def _record_unscored(
         self,
         reason: UnscoredReason,
-        exc: Exception,
+        detail: str,
         session_id: str,
         scenario_id: str | None,
     ) -> None:
@@ -230,7 +281,7 @@ class LLMJudgeBase(RuleJudgeBase):
                 action_id=str(self._manifest.action_id),
                 judge_name=self.judge_name,
                 reason=reason,
-                detail=str(exc)[:300],
+                detail=detail[:300],
             )
         )
 

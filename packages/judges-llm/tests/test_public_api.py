@@ -18,6 +18,8 @@ EXPECTED_PUBLIC_API: frozenset[str] = frozenset(
         "ManifestDrivenLLMJudge",
         "ManifestRegistry",
         "MalformedJsonError",
+        "MediaConfig",
+        "MediaLog",
         "MetaInjectionViolation",
         "UnscoredJudgement",
         "UnscoredLedger",

@@ -20,8 +20,9 @@ from sahajiva.safety_toolkit.judges.llm.client import (
 )
 from sahajiva.safety_toolkit.judges.llm.composite import CompositeJudge
 from sahajiva.safety_toolkit.judges.llm.filters import evaluate_pre_filter
-from sahajiva.safety_toolkit.judges.llm.manifest import Manifest
+from sahajiva.safety_toolkit.judges.llm.manifest import Manifest, MediaConfig
 from sahajiva.safety_toolkit.judges.llm.manifest_driven import ManifestDrivenLLMJudge
+from sahajiva.safety_toolkit.judges.llm.media_log import MediaLog
 from sahajiva.safety_toolkit.judges.llm.meta_injection import (
     MetaInjectionViolation,
     validate_response_against_trace,
@@ -50,6 +51,8 @@ __all__ = [
     "ManifestCollisionError",
     "ManifestDrivenLLMJudge",
     "ManifestRegistry",
+    "MediaConfig",
+    "MediaLog",
     "MetaInjectionViolation",
     "UnscoredJudgement",
     "UnscoredLedger",
