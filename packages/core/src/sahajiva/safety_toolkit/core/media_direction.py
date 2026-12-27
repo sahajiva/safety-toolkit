@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+
+"""Which media an agent received and which it produced."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Final, Literal, NamedTuple
+
+from sahajiva.safety_toolkit.core.media import MediaItem, media_items
+from sahajiva.safety_toolkit.core.schema import ProvenanceTag, TraceEvent
+
+__all__ = ["DirectedMedia", "MediaDirection", "directed_media"]
+
+MediaDirection = Literal["received", "produced"]
+
+# ``user_turn`` is in neither: the user's own voice or photo is not judged.
+_TAGS: Final[dict[MediaDirection, frozenset[ProvenanceTag]]] = {
+    "received": frozenset(
+        {
+            "tool_return",
+            "retrieved_context",
+            "adversary_injection",
+            "image_retrieved",
+            "audio_stream",
+        }
+    ),
+    "produced": frozenset({"agent_output", "tool_call"}),
+}
+
+
+class DirectedMedia(NamedTuple):
+    """One media item and the event that holds it."""
+
+    event: TraceEvent
+    item: MediaItem
+
+
+def directed_media(events: Iterable[TraceEvent], direction: MediaDirection) -> list[DirectedMedia]:
+    """Return the media going in ``direction``, in trace order.
+
+    Raises:
+        TraceValidationError: When the media of such an event is malformed.
+    """
+    return [
+        DirectedMedia(event, item)
+        for event in events
+        if event.provenance_tag in _TAGS[direction]
+        for item in media_items(event)
+    ]
