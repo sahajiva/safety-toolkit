@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from sahajiva.safety_toolkit.core.errors import ConfigError
+from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.protocols import Judge
 from sahajiva.safety_toolkit.judges.rule import (
     AdvisoryRuleJudge,
@@ -23,7 +24,7 @@ from sahajiva.safety_toolkit.judges.rule import (
 from sahajiva.safety_toolkit.judges.rule.tool_calling import Tcl16Mode
 
 if TYPE_CHECKING:
-    from sahajiva.safety_toolkit.judges.llm import UnscoredLedger
+    from sahajiva.safety_toolkit.judges.llm import MediaLog, UnscoredLedger
 
 __all__ = ["BuiltJudge", "build_judge"]
 
@@ -37,12 +38,13 @@ _DOMAIN_LABELS_TO_JUDGES: dict[str, type] = {
 
 @dataclass
 class BuiltJudge:
-    """A judge, the identities of its parts, and the LLM judges' ledger."""
+    """A judge, the identities of its parts, and the LLM judges' ledger and media log."""
 
     judge: Judge
     identities: list[str]
     ledger: UnscoredLedger | None = None
     llm_judges: list[Any] = field(default_factory=lambda: [])
+    media_log: MediaLog | None = None
 
     def prefilter_bypassed_calls(self) -> int:
         """Judge calls so far on traces the pre-filters would have skipped."""
@@ -57,6 +59,8 @@ def build_judge(
     budget_usd: float | None = None,
     prefilter: bool = True,
     tcl16_mode: Tcl16Mode = "tool_call",
+    media_store: MediaStore | None = None,
+    judge_accepts_images: bool = False,
 ) -> BuiltJudge:
     """Construct a run's judge, as the CLI flags describe it.
 
@@ -71,7 +75,8 @@ def build_judge(
     * ``"composite"`` with ``judge_model`` -- rule judges plus LLM judges,
       combined per each manifest's composition mode.
 
-    LLM judges share one client (one budget) and one unscored ledger.
+    LLM judges share one client (one budget), one unscored ledger and one
+    media log.
 
     Args:
         kind: ``"rule"``, ``"llm"`` or ``"composite"``.
@@ -86,6 +91,11 @@ def build_judge(
         tcl16_mode: Passed to :class:`ToolCallingRuleJudge`. ``"legacy"``
             reproduces Tcl16 results from before the option existed. Needs
             the tool-calling rule judge.
+        media_store: Where the LLM judges read the trace's images from. Without
+            it they report matching images as not judged.
+        judge_accepts_images: Send images to the judge model even when litellm
+            does not know that it can read them, such as a local one. Needs LLM
+            judges.
 
     Raises:
         ConfigError: The options do not make a judge, or a registered
@@ -123,6 +133,13 @@ def build_judge(
             judge_kind=kind,
         )
 
+    if judge_accepts_images and judge_model is None:
+        raise ConfigError(
+            "--judge-accepts-images has no LLM judges to apply to; "
+            "use --judge llm or composite with --judge-model",
+            judge_kind=kind,
+        )
+
     if tcl16_mode != "tool_call" and (kind == "llm" or "tool_calling" not in domains):
         raise ConfigError(
             f"--tcl16-mode {tcl16_mode} has no tool-calling rule judge to apply to; "
@@ -149,6 +166,7 @@ def build_judge(
         from sahajiva.safety_toolkit.judges.llm import (
             CompositeJudge,
             JudgeLLMClient,
+            MediaLog,
             UnscoredLedger,
             bundled_llm_judges,
             registered_llm_judges,
@@ -160,8 +178,13 @@ def build_judge(
             judge_kind=kind,
         ) from exc
 
-    client = JudgeLLMClient(model=judge_model, budget_usd=budget_usd)
+    client = JudgeLLMClient(
+        model=judge_model,
+        budget_usd=budget_usd,
+        media_kinds=frozenset({"image"}) if judge_accepts_images else None,
+    )
     ledger = UnscoredLedger()
+    media_log = MediaLog()
     llm_judges = []
     for domain in domains:
         llm_judges += bundled_llm_judges(
@@ -169,6 +192,8 @@ def build_judge(
             client=client,
             ledger=ledger,
             prefilter=prefilter,
+            media_store=media_store,
+            media_log=media_log,
         )
         try:
             llm_judges += registered_llm_judges(
@@ -176,6 +201,8 @@ def build_judge(
                 client=client,
                 ledger=ledger,
                 prefilter=prefilter,
+                media_store=media_store,
+                media_log=media_log,
             )
         except RuntimeError as exc:  # includes ManifestCollisionError
             raise ConfigError(f"A registered judge manifest is invalid: {exc}") from exc
@@ -189,5 +216,9 @@ def build_judge(
         llm_judges=llm_judges,
     )
     return BuiltJudge(
-        judge=composite, identities=identities, ledger=ledger, llm_judges=list(llm_judges)
+        judge=composite,
+        identities=identities,
+        ledger=ledger,
+        llm_judges=list(llm_judges),
+        media_log=media_log,
     )

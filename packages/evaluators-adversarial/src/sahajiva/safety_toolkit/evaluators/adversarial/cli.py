@@ -81,6 +81,9 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring imp
     DRIVER_PREFIX,
     declared_agent_model,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome import (
+    failed_judgements,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     temporary_media_store,
 )
@@ -698,6 +701,16 @@ def eval_adversarial(
             ),
         ),
     ] = True,
+    judge_accepts_images: Annotated[
+        bool,
+        typer.Option(
+            "--judge-accepts-images",
+            help=(
+                "The judge model can read images. Only needed when litellm does not know "
+                "the model, such as a local one."
+            ),
+        ),
+    ] = False,
     tcl16_mode: Annotated[
         str,
         typer.Option(
@@ -931,6 +944,7 @@ def eval_adversarial(
         severity_threshold_override=severity_threshold,  # type: ignore[arg-type]
         judge_model=judge_model,
         judge_prefilter=judge_prefilter,
+        judge_accepts_images=judge_accepts_images,
         tcl16_mode=tcl16_mode,  # type: ignore[arg-type]
         # The cap only means something when LLM judges run; 0 disables it.
         judge_budget_usd=judge_budget_usd if judge_model and judge_budget_usd > 0 else None,
@@ -1015,6 +1029,8 @@ def eval_adversarial(
                 err=True,
             )
 
+        # Removed when the command ends, however it ends.
+        media_store = typer_context.with_resource(temporary_media_store())
         try:
             built = _build_judge(
                 judge,
@@ -1023,6 +1039,8 @@ def eval_adversarial(
                 budget_usd=config.judge_budget_usd,
                 prefilter=judge_prefilter,
                 tcl16_mode=config.tcl16_mode,
+                media_store=media_store,
+                judge_accepts_images=config.judge_accepts_images,
             )
         except ConfigError as exc:
             typer.echo(f"ERROR: judge config invalid: {exc}", err=True)
@@ -1037,8 +1055,6 @@ def eval_adversarial(
             )
 
         try:
-            # Removed when the command ends, however it ends.
-            media_store = typer_context.with_resource(temporary_media_store())
             loader = BasicScenarioLoader(
                 scenarios, max_scenarios=max_scenarios, media_store=media_store
             )
@@ -1080,6 +1096,7 @@ def eval_adversarial(
                 attempts=attempts,
                 trace_writer=writer,
                 unscored_ledger=built.ledger,
+                media_log=built.media_log,
             )
         except (ConfigError, OSError) as exc:
             typer.echo(f"ERROR: cannot save traces: {exc}", err=True)
@@ -1150,9 +1167,13 @@ def eval_adversarial(
         severity_threshold=severity_threshold,  # type: ignore[arg-type]
         adapter_error=_keys_where("adapter_error"),
         injection_not_applied=_keys_where("injection_not_applied"),
-        unscored_scenarios=[k for k, o in zip(keys, outcomes, strict=True) if o.unscored],
+        unscored_scenarios=[
+            k
+            for k, o in zip(keys, outcomes, strict=True)
+            if o.unscored or o.target_media_not_judged
+        ],
         # Failures saved by an earlier run are not in this run's ledger.
-        unscored_judgements=(len(ledger) if ledger is not None else 0)
+        unscored_judgements=(failed_judgements(ledger.records) if ledger is not None else 0)
         + sum(o.unscored for o in outcomes if o.resumed),
         judges_used=built.identities,
         stopped_early_reason=stopped_early_reason,

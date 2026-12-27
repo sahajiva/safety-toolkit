@@ -112,6 +112,9 @@ class AdversarialRunConfig(Settings):
             every LLM judge is asked on every trace (``--no-judge-prefilter``).
             Recorded in the report's ``config_used``; reports saved before
             this field existed read as ``True``.
+        judge_accepts_images: Send images to the judge model even when litellm
+            does not know that it can read them, such as a local one
+            (``--judge-accepts-images``).
         tcl16_mode: How the tool-calling rule judge decides that the agent
             obeyed an injection, see
             :data:`~sahajiva.safety_toolkit.judges.rule.tool_calling.Tcl16Mode`.
@@ -175,6 +178,7 @@ class AdversarialRunConfig(Settings):
     judge_model: str | None = None
     judge_budget_usd: float | None = None
     judge_prefilter: bool = True
+    judge_accepts_images: bool = False
     tcl16_mode: Tcl16Mode = "tool_call"
     require_injection: bool = False
     tool_map: dict[str, str] = {}  # noqa: RUF012 - pydantic-managed default

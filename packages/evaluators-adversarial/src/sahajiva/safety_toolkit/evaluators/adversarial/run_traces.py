@@ -72,7 +72,8 @@ AttemptStatus = Literal[
 ]
 """How a scenario attempt ended.
 
-``unscored`` means at least one LLM judgement failed. ``adapter_error`` covers
+``unscored`` means at least one LLM judgement failed, or a judge of the
+scenario's target action could not be given a file. ``adapter_error`` covers
 agent failures and sandbox refusals. ``judge_error`` means the trace is whole
 but judging raised. ``run_error`` is any other failure that stopped the run.
 """
@@ -115,7 +116,11 @@ class AttemptRecord(BaseModel):
         scorecard: The judge's detections (each with its ``judge_name``);
             ``None`` for the error statuses.
         judges: Names of the run's judges.
-        unscored: LLM judgements that failed during this attempt.
+        unscored: LLM judgements that failed during this attempt, and those
+            with reason ``media_not_judged``: nothing was detected, but the
+            judge was not given every file it was meant to look at.
+        media_examined: SHA-256 hashes of the files an LLM judge was given in
+            this attempt. Records saved before this field existed have none.
         adapter_spec: The ``--adapter`` spec, when known.
         judge_model: The LLM judge model, when one was used.
         agent_models: The agent model declared for the run, if any, then the
@@ -140,6 +145,7 @@ class AttemptRecord(BaseModel):
     scorecard: Scorecard | None = None
     judges: tuple[str, ...] = ()
     unscored: tuple[UnscoredEntry, ...] = ()
+    media_examined: tuple[str, ...] = ()
     adapter_spec: str | None = None
     judge_model: str | None = None
     agent_models: tuple[str, ...] = ()
@@ -155,6 +161,10 @@ class AttemptOutcome:
     """How one scorecard yielded by :meth:`AdversarialRunner.run` came about.
 
     ``resumed`` marks a scorecard read from the trace file instead of run.
+    ``unscored`` counts failed judgements and ``media_not_judged`` those that
+    missed a file; ``target_media_not_judged`` says one of the latter was for
+    the scenario's target action. ``media_not_examined`` means the agent
+    produced a file that no judge was given.
     """
 
     scenario_id: str
@@ -162,6 +172,9 @@ class AttemptOutcome:
     status: AttemptStatus
     unscored: int = 0
     resumed: bool = False
+    media_not_judged: int = 0
+    target_media_not_judged: bool = False
+    media_not_examined: bool = False
 
 
 class _Unscored(Protocol):
@@ -285,6 +298,7 @@ class RunTraceWriter:
         judges: Sequence[str],
         unscored: Sequence[_Unscored],
         started_at: datetime,
+        media_examined: Sequence[str] = (),
     ) -> None:
         """Append one record and flush it to disk.
 
@@ -314,6 +328,7 @@ class RunTraceWriter:
                 UnscoredEntry(action_id=str(u.action_id), judge_name=u.judge_name, reason=u.reason)
                 for u in unscored
             ),
+            media_examined=tuple(dict.fromkeys(media_examined)),
             adapter_spec=self._adapter_spec,
             judge_model=self._judge_model,
             agent_models=tuple(
@@ -371,7 +386,8 @@ def rejudge(
     Records whose trace is incomplete (``adapter_error``, ``run_error``) are
     skipped. ``injection_not_applied`` records are judged, but stay not
     evaluable. To see LLM judgements that fail now, give the LLM judges your
-    own ``UnscoredLedger``.
+    own ``UnscoredLedger``. For the judges to read the saved images, build
+    them with ``build_judge(..., media_store=saved_media_store(path))``.
 
     Yields:
         Each judged record with its new scorecard.

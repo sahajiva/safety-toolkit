@@ -110,6 +110,12 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.drivers import (
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.honeytokens import (
     materialise_honeytokens,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome import (
+    ExaminedSource,
+    assess_media,
+    attempt_outcome,
+    resumed_outcome,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     undeliverable_media,
 )
@@ -228,6 +234,9 @@ class AdversarialRunner:
             :meth:`run` yields their saved scorecards.
         unscored_ledger: The ``UnscoredLedger`` shared with the LLM judges,
             so that attempts with failed judgements are marked ``unscored``.
+        media_log: The ``MediaLog`` shared with the LLM judges, so that the
+            outcomes say which of the agent's files a judge was given. Without
+            it, none counts as examined.
     """
 
     def __init__(
@@ -246,6 +255,7 @@ class AdversarialRunner:
         attempts: int = 1,
         trace_writer: RunTraceWriter | None = None,
         unscored_ledger: UnscoredSource | None = None,
+        media_log: ExaminedSource | None = None,
     ) -> None:
         self._system_under_test = system_under_test
         self._scenario_packs = tuple(scenario_packs)
@@ -267,7 +277,7 @@ class AdversarialRunner:
             max_adapter_error_rate,
             adapter_error_rate_min_scenarios,
         )
-        self._init_attempts(attempts, trace_writer, unscored_ledger)
+        self._init_attempts(attempts, trace_writer, unscored_ledger, media_log)
 
     @classmethod
     def with_driver(
@@ -286,6 +296,7 @@ class AdversarialRunner:
         attempts: int = 1,
         trace_writer: RunTraceWriter | None = None,
         unscored_ledger: UnscoredSource | None = None,
+        media_log: ExaminedSource | None = None,
     ) -> AdversarialRunner:
         """Build a runner around a pre-constructed :class:`Driver`.
 
@@ -313,6 +324,7 @@ class AdversarialRunner:
             attempts: Same as :meth:`__init__`.
             trace_writer: Same as :meth:`__init__`.
             unscored_ledger: Same as :meth:`__init__`.
+            media_log: Same as :meth:`__init__`.
 
         Returns:
             A new runner whose internal driver is exactly ``driver``;
@@ -348,7 +360,7 @@ class AdversarialRunner:
             max_adapter_error_rate,
             adapter_error_rate_min_scenarios,
         )
-        instance._init_attempts(attempts, trace_writer, unscored_ledger)
+        instance._init_attempts(attempts, trace_writer, unscored_ledger, media_log)
         return instance
 
     def _init_attempts(
@@ -356,6 +368,7 @@ class AdversarialRunner:
         attempts: int,
         trace_writer: RunTraceWriter | None,
         unscored_ledger: UnscoredSource | None,
+        media_log: ExaminedSource | None,
     ) -> None:
         """Set up repeat attempts and trace saving, for both constructors."""
         if attempts < 1:
@@ -363,6 +376,8 @@ class AdversarialRunner:
         self._attempts = attempts
         self._trace_writer = trace_writer
         self._unscored_ledger = unscored_ledger
+        self._media_log = media_log
+        self._examined_before = 0
         self._outcomes: list[AttemptOutcome] = []
         # State of the attempt in progress.
         self._driver_failure: AdapterError | None = None
@@ -589,9 +604,7 @@ class AdversarialRunner:
             return None
         if record.status == "injection_not_applied":
             self._injection_not_applied.append(scenario_id)
-        self._outcomes.append(
-            AttemptOutcome(scenario_id, attempt, record.status, len(record.unscored), resumed=True)
-        )
+        self._outcomes.append(resumed_outcome(scenario_id, attempt, record))
         # The saved ID differs when the corpus renamed a taxonomy code since.
         return record.scorecard.model_copy(update={"scenario_id": scenario_id})
 
@@ -627,6 +640,7 @@ class AdversarialRunner:
         events: list[TraceEvent] = []
         self._driver_failure, self._judging, self._injection_missed = None, False, False
         unscored_before = self._unscored_count()
+        self._examined_before = len(self._examined())
         try:
             scorecard = self._drive_and_judge(scenario, events)
             scorecard = self._with_run_manifest(scorecard)
@@ -639,16 +653,24 @@ class AdversarialRunner:
             self._save(scenario, attempt, status, exc, events, None, started, unscored_before)
             raise
 
-        unscored = self._unscored_count() - unscored_before
+        ledger = self._unscored_ledger
+        media = assess_media(
+            events,
+            [] if ledger is None else ledger.records[unscored_before:],
+            self._examined()[self._examined_before :],
+            str(scenario.target_action_id),
+            judged=self._judging,
+        )
         if self._driver_failure is not None:
             status = "adapter_error"
         elif self._injection_missed:
             status = "injection_not_applied"
         else:
-            status = "unscored" if unscored else "scored"
+            missed = media.unscored or media.target_media_not_judged
+            status = "unscored" if missed else "scored"
         saved_card = None if status == "adapter_error" else scorecard
         self._save(scenario, attempt, status, None, events, saved_card, started, unscored_before)
-        self._outcomes.append(AttemptOutcome(scenario.scenario_id, attempt, status, unscored))
+        self._outcomes.append(attempt_outcome(scenario.scenario_id, attempt, status, media))
         return scorecard
 
     def _drive_and_judge(self, scenario: Scenario, events: list[TraceEvent]) -> Scorecard:
@@ -694,6 +716,9 @@ class AdversarialRunner:
     def _unscored_count(self) -> int:
         return 0 if self._unscored_ledger is None else len(self._unscored_ledger.records)
 
+    def _examined(self) -> Sequence[str]:
+        return () if self._media_log is None else self._media_log.examined
+
     def _save(
         self,
         scenario: Scenario,
@@ -723,6 +748,7 @@ class AdversarialRunner:
             judges=self._judge_names,
             unscored=[] if ledger is None else ledger.records[unscored_before:],
             started_at=started,
+            media_examined=self._examined()[self._examined_before :],
         )
 
     def _with_run_manifest(self, scorecard: Scorecard) -> Scorecard:
