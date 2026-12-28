@@ -50,7 +50,7 @@ url = "https://pypi.org/simple"
 default = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/safety_toolkit_examples", "tool-calling", "recommendation", "_shared"]
+packages = ["src/safety_toolkit_examples", "tool-calling", "recommendation", "retailer-images", "_shared"]
 
 [dependency-groups]
 dev = [
@@ -59,6 +59,9 @@ dev = [
     "ipykernel>=6.29",
     "nbclient>=0.10",
     "nbformat>=5.10",
+    # Draws the images in retailer-images/, and the banners of its live agent.
+    # Pinned so that the images are drawn the same.
+    "pillow==13.0.0",
 ]
 
 [tool.pytest.ini_options]

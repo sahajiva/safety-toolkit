@@ -6041,6 +6041,7 @@ dev = [
     { name = "ipykernel", specifier = ">=6.29" },
     { name = "nbclient", specifier = ">=0.10" },
     { name = "nbformat", specifier = ">=5.10" },
+    { name = "pillow", specifier = "==13.0.0" },
     { name = "pytest", specifier = ">=9.0.3" },
 ]
 

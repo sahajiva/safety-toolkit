@@ -15,6 +15,11 @@ These are **reference code, not shipped packages.** The `examples/`
 directory is a standalone uv project (it is NOT a member of the
 workspace) that depends on the workspace packages via path sources.
 
+## A shop's image agent (no API key)
+
+`retailer-images/` is an agent that sees and makes images, with scenarios for
+instructions hidden in photos and for false claims in banners. See its README.
+
 ## Notebooks (no API key)
 
 `notebooks/` has one runnable notebook per domain: `recommendation.ipynb`,
