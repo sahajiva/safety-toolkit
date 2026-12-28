@@ -369,10 +369,7 @@ models.
 
 `--judge-budget-usd` does not cap speech services or hosted agents. Set a limit
 with each provider. The OpenAI, Gemini, Claude and ElevenLabs helpers make
-calls that are billed to your account. The cap on judge calls can also fail: it may not count a
-call whose reply names the model without its provider prefix
-([issue #111](https://github.com/sahajiva/safety-toolkit/issues/111)). Set a
-limit with the judge model's provider too.
+calls that are billed to your account.
 
 ## Limits
 

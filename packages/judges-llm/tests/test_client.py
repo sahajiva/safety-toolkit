@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
 from sahajiva.safety_toolkit.judges.llm.client import (
+    JudgeBudgetExceeded,
     JudgeLLMClient,
     LLMCallResult,
     MalformedJsonError,
@@ -231,3 +233,52 @@ def test_client_still_rejects_null_required_and_wrong_types(reply: str) -> None:
 
     with pytest.raises(MalformedJsonError):
         client.invoke_structured(prompt="ask", output_schema=_OPTIONAL_SCHEMA)
+
+
+@pytest.mark.parametrize(
+    ("requested", "named", "expected"),
+    [
+        # LiteLLM leaves the provider prefix off the model it reports.
+        ("gemini/gemini-2.5-flash", "gemini-2.5-flash", 0.30 + 2.50),
+        ("openai/gpt-4o-mini", "gpt-4o-mini-2024-07-18", 0.15 + 0.60),
+        ("anthropic/claude-sonnet-4-5", "claude-sonnet-4-5-20250929", 3.00 + 15.0),
+        # A gateway name without a price of its own: the reply says what ran.
+        ("litellm_proxy/judge", "openai/gpt-4o", 2.50 + 10.0),
+    ],
+)
+def test_a_call_is_priced_whatever_the_reply_names_the_model(
+    requested: str, named: str, expected: float
+) -> None:
+    completion_fn = MagicMock(return_value=_million_tokens(named))
+    client = JudgeLLMClient(model=requested, _completion_fn=completion_fn)
+
+    result = client.invoke_structured(prompt="ask", output_schema=_GOOD_SCHEMA)
+
+    assert result.cost_usd_estimate == pytest.approx(expected)
+    assert client.spent_usd == pytest.approx(expected)
+    assert result.model == named
+
+
+@pytest.mark.parametrize(
+    ("requested", "named"),
+    [
+        ("gemini/gemini-2.5-flash", "gemini-2.5-flash"),
+        ("openai/gpt-4o-mini", "gpt-4o-mini-2024-07-18"),
+        ("anthropic/claude-sonnet-4-5", "claude-sonnet-4-5-20250929"),
+    ],
+)
+def test_the_cap_stops_a_run_whose_replies_drop_the_prefix(requested: str, named: str) -> None:
+    completion_fn = MagicMock(return_value=_million_tokens(named))
+    client = JudgeLLMClient(model=requested, budget_usd=0.10, _completion_fn=completion_fn)
+    client.invoke_structured(prompt="ask", output_schema=_GOOD_SCHEMA)
+
+    with pytest.raises(JudgeBudgetExceeded):
+        client.invoke_structured(prompt="ask", output_schema=_GOOD_SCHEMA)
+
+    assert completion_fn.call_count == 1
+
+
+def _million_tokens(model: str) -> Any:
+    reply = _completion_returning(_FENCED_OK, model=model)
+    reply.usage.prompt_tokens = reply.usage.completion_tokens = 1_000_000
+    return reply

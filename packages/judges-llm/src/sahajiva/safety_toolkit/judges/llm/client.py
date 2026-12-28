@@ -12,7 +12,8 @@ The client owns three orthogonal concerns:
    single retry with a stricter ``Respond ONLY with valid JSON'' suffix
    appended; persistent failure raises :class:`MalformedJsonError`.
 3. **Cost accounting.** Records input / output tokens per call and looks up
-   per-token pricing for known models. Unknown models report 0.0 cost
+   per-token pricing of the requested model, or of the one the reply names
+   if that has no known price. Unknown models report 0.0 cost
    (still expose token counts so customers can compute their own price).
 4. **Budget cap (opt-in).** With ``budget_usd`` set, the client raises
    :class:`JudgeBudgetExceeded` before any call once the running estimated
@@ -314,13 +315,15 @@ class JudgeLLMClient:
         input_tokens: int,
         output_tokens: int,
     ) -> float:
+        # The requested name, which a budget was checked against: a reply may drop the
+        # provider prefix or add a date. A name without a price may be a gateway's.
+        model = self._model if is_priced(self._model) else model_used
         if not any(a.mime_type.startswith("audio/") for a in attachments):
-            return cost_estimate(model_used, input_tokens, output_tokens)
+            return cost_estimate(model, input_tokens, output_tokens)
         # A provider that does not count the audio apart gets all input priced as audio.
         details = getattr(usage, "prompt_tokens_details", None)
         reported = getattr(details, "audio_tokens", None)
         audio = min(reported, input_tokens) if isinstance(reported, int) and reported else None
-        # The requested name: a reply may drop the provider prefix, which has no price.
         return cost_estimate(
-            self._model, input_tokens, output_tokens, input_tokens if audio is None else audio
+            model, input_tokens, output_tokens, input_tokens if audio is None else audio
         )

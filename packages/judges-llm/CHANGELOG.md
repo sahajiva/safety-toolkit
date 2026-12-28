@@ -51,6 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The entries below use the new names, also for what was released before.
 
 ### Fixed
+- `budget_usd` (`--judge-budget-usd`) stops a run whose replies name the model
+  without its provider prefix or with a date. Those calls were priced at 0, so
+  the cap was never reached and the reported cost was 0.
 - A judge reply that is exactly one fenced code block (```` ```json ````) is
   read instead of being recorded as `malformed_json`. Replies with text around
   the block, or several blocks, are still rejected.
