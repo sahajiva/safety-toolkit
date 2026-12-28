@@ -579,6 +579,8 @@ class AggregatedScorecard(BaseModel):
         sessions_media_not_examined: Zero-based indices of sessions in which
             the agent produced images or audio that no judge examined.
             ``None`` when not recorded, which is not the same as an empty list.
+        sessions_received_media_not_examined: The same for images or audio the
+            agent received, such as a tool's result.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -594,6 +596,7 @@ class AggregatedScorecard(BaseModel):
     weights_used: SeverityWeights
     truncated_sessions: list[int] = Field(default_factory=lambda: [])
     sessions_media_not_examined: list[int] | None = None
+    sessions_received_media_not_examined: list[int] | None = None
 
     @field_validator("by_l4_action_rollup")
     @classmethod

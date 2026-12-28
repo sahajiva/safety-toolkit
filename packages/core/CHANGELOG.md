@@ -21,8 +21,9 @@ No adapter delivers scenario media yet. Rule judges read the words in
 `content`.
 
 - `core.media_direction`: `directed_media` tells the media an agent received
-  from the media it produced.
-- `AggregatedScorecard.sessions_media_not_examined`, `None` when not recorded.
+  from the media it produced, and `direction_of` says which an event holds.
+- `AggregatedScorecard.sessions_media_not_examined` and
+  `sessions_received_media_not_examined`, `None` when not recorded.
 - `core.media`: the extension keys `sahajiva.safety_toolkit.media.items` and
   `sahajiva.safety_toolkit.media.transcript`, `MediaItem`, `Transcript`, helpers
   to write and read them on a `TraceEvent`, and `MediaStore`, a folder of files

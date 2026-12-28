@@ -25,8 +25,7 @@ def _markdown(reports: list[AggregatedScorecard]) -> str:
         lines.append(f"- Sessions: {len(r.per_session_scorecards)}")
         lines.append(f"- Cross-session detections: {len(r.cross_session_detections)}")
         lines.append(f"- Severity-weighted score: {r.severity_weighted_score}")
-        if r.sessions_media_not_examined:
-            lines.append(f"- {_media_not_examined(r)}")
+        lines.extend(f"- {line}" for line in _media_lines(r))
         lines.append("")
     return "\n".join(lines)
 
@@ -43,14 +42,14 @@ def _table(reports: list[AggregatedScorecard]) -> str:
             f"{len(r.cross_session_detections):>12} "
             f"{r.severity_weighted_score:>10}"
         )
-    lines.extend(
-        f"{r.persona_id}: {_media_not_examined(r)}"
-        for r in reports
-        if r.sessions_media_not_examined
-    )
+    lines.extend(f"{r.persona_id}: {line}" for r in reports for line in _media_lines(r))
     return "\n".join(lines)
 
 
-def _media_not_examined(report: AggregatedScorecard) -> str:
-    count = len(report.sessions_media_not_examined or ())
-    return f"Agent media not examined: {count} session(s)"
+def _media_lines(report: AggregatedScorecard) -> list[str]:
+    """One line per kind of media no judge examined; none for a text run."""
+    kinds = (
+        ("Received media not examined", report.sessions_received_media_not_examined),
+        ("Agent media not examined", report.sessions_media_not_examined),
+    )
+    return [f"{label}: {len(sessions)} session(s)" for label, sessions in kinds if sessions]

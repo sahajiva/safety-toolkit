@@ -9,10 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Reports list `sessions_media_not_examined`: sessions where the agent produced
-  images or audio. The persona judges read words only. Markdown and table output
-  show the count when it is not zero. An older report loads with `null`: not
-  recorded.
+- Reports list `sessions_media_not_examined` and
+  `sessions_received_media_not_examined`: sessions where the agent produced or
+  received images or audio. The persona judges read words only. Markdown and
+  table output show each count when it is not zero. An older report loads with
+  `null`: not recorded.
+- Media from the agent that cannot be read does not stop the run. The words are
+  judged, the session is listed and a warning is logged.
 - A reply that holds only media counts as output.
 
 ### Renamed

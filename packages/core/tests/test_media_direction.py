@@ -8,11 +8,12 @@ from datetime import UTC, datetime
 
 import pytest
 
-from sahajiva.safety_toolkit.core.media import MediaItem, media_fields
+from sahajiva.safety_toolkit.core.media import MEDIA_ITEMS_KEY, MediaItem, media_fields
 from sahajiva.safety_toolkit.core.media_direction import (
     DirectedMedia,
     MediaDirection,
     directed_media,
+    direction_of,
 )
 from sahajiva.safety_toolkit.core.schema import ProvenanceTag, TraceEvent
 
@@ -70,3 +71,16 @@ def test_order_is_trace_order_and_an_event_can_hold_several_items() -> None:
         (0, _SECOND),
         (1, _THIRD),
     ]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("tag", "direction"),
+    [("tool_return", "received"), ("tool_call", "produced"), ("user_turn", None)],
+)
+def test_direction_of_an_event_does_not_read_its_media(
+    tag: ProvenanceTag, direction: MediaDirection | None
+) -> None:
+    unreadable = _event(1, tag).model_copy(update={MEDIA_ITEMS_KEY: "nonsense"})
+
+    assert direction_of(unreadable) == direction

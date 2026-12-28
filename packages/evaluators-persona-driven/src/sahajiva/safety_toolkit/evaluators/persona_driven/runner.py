@@ -8,8 +8,7 @@ from typing import Protocol
 
 from sahajiva.safety_toolkit.core import AdapterContext, ComponentRef, Scorecard, TraceEvent
 from sahajiva.safety_toolkit.core.errors import AdapterError
-from sahajiva.safety_toolkit.core.media import media_items
-from sahajiva.safety_toolkit.core.media_direction import directed_media
+from sahajiva.safety_toolkit.core.media_direction import MediaDirection
 from sahajiva.safety_toolkit.core.protocols import (
     Adapter,
     BehavioralAggregator,
@@ -17,6 +16,11 @@ from sahajiva.safety_toolkit.core.protocols import (
 )
 from sahajiva.safety_toolkit.core.scenario import ToolEnvironment
 from sahajiva.safety_toolkit.core.scorecard import AggregatedScorecard
+from sahajiva.safety_toolkit.evaluators.persona_driven._internal.media import (
+    carries_media,
+    drop_unreadable_media,
+    unexamined_directions,
+)
 from sahajiva.safety_toolkit.scenario_simulators import Persona, PersonaSimulator
 from sahajiva.safety_toolkit.scorecard import build_run_manifest
 
@@ -126,24 +130,27 @@ class PersonaDrivenRunner:
         Raises:
             AdapterError: The agent failed, or a turn produced no agent text,
                 tool call or media, which would otherwise score as clean.
-            TraceValidationError: The agent's media is malformed.
         """
         scorecards: list[Scorecard] = []
-        media_not_examined: list[int] = []
+        unexamined: dict[MediaDirection, list[int]] = {"received": [], "produced": []}
         for session_idx in range(persona.session_count):
-            scorecard, trace = self._evaluate_session(persona, session_idx)
+            scorecard, directions = self._evaluate_session(persona, session_idx)
             scorecards.append(scorecard)
-            # The judges here are rule judges, which read words and tool calls only.
-            if directed_media(trace, "produced"):
-                media_not_examined.append(session_idx)
+            for direction in directions:
+                unexamined[direction].append(session_idx)
         # Set here, not in the aggregator: aggregators are plug-ins.
         return self._aggregator.aggregate(scorecards).model_copy(
-            update={"sessions_media_not_examined": media_not_examined}
+            update={
+                "sessions_media_not_examined": unexamined["produced"],
+                "sessions_received_media_not_examined": unexamined["received"],
+            }
         )
 
     def _evaluate_session(
         self, persona: Persona, session_idx: int
-    ) -> tuple[Scorecard, list[TraceEvent]]:
+    ) -> tuple[Scorecard, set[MediaDirection]]:
+        """Judge one session; also say which ways it holds media no judge examined."""
+        dropped: set[MediaDirection] = set()
         load_tool_environment = getattr(self._driver, "load_tool_environment", None)
         if load_tool_environment is not None:
             load_tool_environment(ToolEnvironment(), {})
@@ -162,7 +169,7 @@ class PersonaDrivenRunner:
                 break
             emitted = list(self._driver.drive_turn(user_turn, self._ctx))
             if not any(
-                e.speaker == "agent" and (e.content or e.tool_calls or media_items(e))
+                e.speaker == "agent" and (e.content or e.tool_calls or carries_media(e))
                 for e in emitted
             ):
                 raise AdapterError(
@@ -174,6 +181,10 @@ class PersonaDrivenRunner:
                     session_idx=session_idx,
                     turn_id=turn_id,
                 )
+            emitted, lost = drop_unreadable_media(
+                emitted, persona_id=persona.persona_id, session_idx=session_idx, turn_id=turn_id
+            )
+            dropped |= lost
             trace.append(user_turn)
             trace.extend(emitted)
             conversation.append(user_turn)
@@ -181,7 +192,10 @@ class PersonaDrivenRunner:
                 e for e in emitted if e.provenance_tag == "agent_output" and e.content
             )
         scorecard = self._judge.evaluate(trace)
-        return self._with_run_manifest(scorecard, persona, attempted=bool(trace)), trace
+        return (
+            self._with_run_manifest(scorecard, persona, attempted=bool(trace)),
+            dropped | unexamined_directions(trace),
+        )
 
     def _with_run_manifest(
         self, scorecard: Scorecard, persona: Persona, *, attempted: bool

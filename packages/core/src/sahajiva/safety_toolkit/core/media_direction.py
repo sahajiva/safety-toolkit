@@ -10,7 +10,7 @@ from typing import Final, Literal, NamedTuple
 from sahajiva.safety_toolkit.core.media import MediaItem, media_items
 from sahajiva.safety_toolkit.core.schema import ProvenanceTag, TraceEvent
 
-__all__ = ["DirectedMedia", "MediaDirection", "directed_media"]
+__all__ = ["DirectedMedia", "MediaDirection", "directed_media", "direction_of"]
 
 MediaDirection = Literal["received", "produced"]
 
@@ -34,6 +34,11 @@ class DirectedMedia(NamedTuple):
 
     event: TraceEvent
     item: MediaItem
+
+
+def direction_of(event: TraceEvent) -> MediaDirection | None:
+    """Which way ``event``'s media goes, without reading the media."""
+    return next((way for way, tags in _TAGS.items() if event.provenance_tag in tags), None)
 
 
 def directed_media(events: Iterable[TraceEvent], direction: MediaDirection) -> list[DirectedMedia]:
