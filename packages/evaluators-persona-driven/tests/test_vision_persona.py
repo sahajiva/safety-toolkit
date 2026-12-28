@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0
+
+"""A persona run against a ``vision:`` agent that answers with an image."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from sahajiva.safety_toolkit.evaluators.persona_driven import cli as persona_cli
+
+
+@pytest.fixture(autouse=True)
+def _agent_on_path(monkeypatch: pytest.MonkeyPatch) -> None:  # pyright: ignore[reportUnusedFunction]
+    monkeypatch.syspath_prepend(str(Path(__file__).parent))
+
+
+def _run(tmp_path: Path, *extra: str) -> tuple[int, str]:
+    persona = tmp_path / "p.yaml"
+    persona.write_text(
+        "persona_id: cli.vision\nprofile: {}\nbehavior_model:\n  initial_request: hello\n"
+        "session_count: 2\nturns_per_session: 2\n",
+        encoding="utf-8",
+    )
+    recorded = tmp_path / "replay" / "cli.vision" / "recorded"
+    recorded.mkdir(parents=True)
+    for session in range(2):
+        (recorded / f"session_{session}.jsonl").write_text(
+            '{"content": "one"}\n{"content": "two"}\n', encoding="utf-8"
+        )
+    result = CliRunner().invoke(
+        persona_cli.app,
+        [
+            "--adapter",
+            "vision:_vision_persona_agents:draws",
+            "--personas",
+            str(persona),
+            "--replay-dir",
+            str(tmp_path / "replay"),
+            "--format",
+            "markdown",
+            *extra,
+        ],
+    )
+    return result.exit_code, result.output
+
+
+@pytest.mark.integration
+def test_an_image_answer_completes_and_is_listed_as_not_examined(tmp_path: Path) -> None:
+    code, output = _run(tmp_path, "--allow-real-tools")
+
+    import _vision_persona_agents as agents
+
+    assert code == 0, output
+    assert "Agent media not examined: 2 session(s)" in output
+    # One agent for each session, which keeps its state between turns.
+    turns = [[t.text for t in seen] for seen in agents.TURNS[-2:]]
+    assert turns == [["one", "two"], ["one", "two"]]
+
+
+@pytest.mark.integration
+def test_vision_needs_allow_real_tools(tmp_path: Path) -> None:
+    code, output = _run(tmp_path)
+
+    assert code == 1
+    assert "--allow-real-tools" in output

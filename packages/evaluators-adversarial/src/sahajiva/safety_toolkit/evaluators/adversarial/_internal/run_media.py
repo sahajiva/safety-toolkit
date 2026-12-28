@@ -12,10 +12,12 @@ from pathlib import Path
 from sahajiva.safety_toolkit.core import TraceEvent
 from sahajiva.safety_toolkit.core.errors import AdapterError, TraceValidationError
 from sahajiva.safety_toolkit.core.media import MEDIA_ITEMS_KEY, MediaStore, media_items
+from sahajiva.safety_toolkit.core.scenario import UserMedia
 from sahajiva.safety_toolkit.scenarios.tooling import Scenario, scenario_media
 
 __all__ = [
     "check_agent_media",
+    "prepare_opening",
     "save_event_media",
     "temporary_media_store",
     "undeliverable_media",
@@ -58,6 +60,24 @@ def check_agent_media(events: Sequence[TraceEvent]) -> None:
                 media_items(event)
     except TraceValidationError as exc:
         raise AdapterError("The agent's media is malformed.") from exc
+
+
+def prepare_opening(
+    driver: object, turn: TraceEvent, media: Sequence[UserMedia]
+) -> list[TraceEvent]:
+    """The events that open a scenario. The first is the one to drive the agent with.
+
+    A driver with ``prepare_turn`` says what they are.
+
+    Raises:
+        AdapterError: The driver cannot open the scenario.
+    """
+    prepare = getattr(driver, "prepare_turn", None)
+    if prepare is None:
+        return [turn]
+    events: list[TraceEvent] = list(prepare(turn, media))
+    check_agent_media(events)
+    return events
 
 
 @contextmanager

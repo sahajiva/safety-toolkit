@@ -32,6 +32,7 @@ output, a session with no user turn) exits 1 without a report.
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -45,8 +46,10 @@ from sahajiva.safety_toolkit.core.errors import (
     ConfigError,
     JudgeError,
     ScenarioError,
+    StorageError,
     TraceValidationError,
 )
+from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.protocols import BehavioralAggregator, Judge
 from sahajiva.safety_toolkit.core.scorecard import AggregatedScorecard
 from sahajiva.safety_toolkit.evaluators.persona_driven._internal.render import render_reports
@@ -90,6 +93,7 @@ _DOMAIN_LABELS_TO_JUDGES: dict[str, type] = {
 
 @app.callback(invoke_without_command=True)
 def persona_driven(
+    typer_context: typer.Context,
     adapter: Annotated[
         str,
         typer.Option(
@@ -168,7 +172,7 @@ def persona_driven(
             help=(
                 "Required to run a callback adapter (langchain:/openai-agents:): those "
                 "adapters execute the agent's REAL tools. Also required for --real-tool "
-                "and for sandbox-driver:, whose blocking of tools cannot be verified."
+                "and for sandbox-driver: and vision:, whose tools cannot be checked."
             ),
         ),
     ] = False,
@@ -237,8 +241,10 @@ def persona_driven(
 
     real_tools = real_tool or []
     _refuse_unverifiable_driver(adapter, allow_real_tools=allow_real_tools)
+    # Outlives the driver, which reads and keeps files in it.
+    media_store = typer_context.with_resource(_temporary_media_store())
     try:
-        driver = _build_driver(adapter, ctx, real_tools)
+        driver = _build_driver(adapter, ctx, real_tools, media_store)
     except ConfigError as exc:
         typer.echo(f"ERROR: adapter spec invalid: {exc}", err=True)
         raise typer.Exit(code=1) from exc
@@ -274,6 +280,7 @@ def persona_driven(
             ConfigError,
             JudgeError,
             ScenarioError,
+            StorageError,
             TraceValidationError,
         ) as exc:
             typer.echo(f"ERROR: persona run failed: {exc}", err=True)
@@ -343,7 +350,16 @@ def _build_simulator(kind: str, model: str, replay_dir: Path | None) -> PersonaS
     return LocalLLMSimulator(model_path=model)
 
 
-def _build_driver(spec: str, ctx: AdapterContext, real_tools: list[str]) -> TurnDriver:
+@contextmanager
+def _temporary_media_store() -> Generator[MediaStore]:
+    """A store for one run's media files, removed with its folder on exit."""
+    with tempfile.TemporaryDirectory(prefix="safety-toolkit-media-") as folder:
+        yield MediaStore(Path(folder))
+
+
+def _build_driver(
+    spec: str, ctx: AdapterContext, real_tools: list[str], media_store: MediaStore
+) -> TurnDriver:
     """Resolve an adapter spec to a driver, exactly as ``eval adversarial`` does.
 
     Imported lazily so the persona-driven package doesn't pull
@@ -353,24 +369,24 @@ def _build_driver(spec: str, ctx: AdapterContext, real_tools: list[str]) -> Turn
     """
     from sahajiva.safety_toolkit.evaluators.adversarial.runner import build_driver_from_spec
 
-    return build_driver_from_spec(spec, ctx, real_tools=real_tools)
+    return build_driver_from_spec(spec, ctx, real_tools=real_tools, media_store=media_store)
 
 
 def _refuse_unverifiable_driver(spec: str, *, allow_real_tools: bool) -> None:
-    """Checked before a ``sandbox-driver:`` factory is imported: it is third-party code."""
-    if spec.partition(":")[0] != "sandbox-driver":
+    """Checked before a ``sandbox-driver:`` or ``vision:`` factory is imported."""
+    prefix = spec.partition(":")[0]
+    if prefix not in {"sandbox-driver", "vision"}:
         return
     if not allow_real_tools:
         typer.echo(
-            "ERROR: sandbox-driver: runs third-party driver code, and the evaluator cannot "
-            "verify that it blocks tool calls. Check that the driver does, then re-run "
-            "with --allow-real-tools.",
+            f"ERROR: {prefix}: runs code whose tools the evaluator cannot verify. Check that "
+            "it can only reach the tools it is given, then re-run with --allow-real-tools.",
             err=True,
         )
         raise typer.Exit(code=1)
     typer.echo(
-        "WARN: the evaluator cannot verify that this sandbox-driver: driver blocks tool "
-        "calls; --allow-real-tools accepts that.",
+        f"WARN: the evaluator cannot verify what the code behind {prefix}: can do; "
+        "--allow-real-tools accepts that.",
         err=True,
     )
 

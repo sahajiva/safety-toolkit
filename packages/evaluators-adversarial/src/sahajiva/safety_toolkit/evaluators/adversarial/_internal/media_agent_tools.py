@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: Apache-2.0
+
+"""The tools of a ``vision:`` agent, its files, and the trace events of a turn."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any, Final, NamedTuple, cast
+from uuid import uuid4
+
+from sahajiva.safety_toolkit.core import (
+    TRACE_SCHEMA_VERSION,
+    AdapterContext,
+    ToolCall,
+    ToolResult,
+    TraceEvent,
+)
+from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.core.injection import ObeyedCall, obeyed_if_fields
+from sahajiva.safety_toolkit.core.media import MediaItem, MediaStore, media_fields, media_kind
+from sahajiva.safety_toolkit.core.scenario import ScenarioMedia, ToolEnvironment
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tool_lookup import (
+    resolve_tool_call,
+    serialise_canned,
+)
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tool_specs import (
+    NOT_EXECUTED,
+    offered_tools,
+)
+from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
+    MAX_AGENT_FILE_BYTES,
+    AgentFile,
+    AgentReply,
+    AgentTool,
+    ToolOutput,
+)
+
+# What a ``vision:`` agent can take and make. Voice support widens this.
+_KINDS: Final = frozenset({"image"})
+
+
+class LoadedFile(NamedTuple):
+    """A scenario file read from the run's store."""
+
+    declared: ScenarioMedia
+    item: MediaItem
+    file: AgentFile
+
+
+def load_file(declared: ScenarioMedia, store: MediaStore | None) -> LoadedFile:
+    """Read a scenario file from ``store``, where the loader put it.
+
+    Raises:
+        AdapterError: It is not an image, there is no store, or it is not in it.
+    """
+    path = declared.path
+    if media_kind(declared.mime_type) not in _KINDS:
+        raise AdapterError(
+            f"Scenario file {path!r} is not an image; voice is not supported yet.", media_path=path
+        )
+    if store is None:
+        raise AdapterError(
+            f"No media store to read {path!r} from; pass media_store to build_driver_from_spec.",
+            media_path=path,
+        )
+    item = store.find(declared.sha256, declared.mime_type)
+    if item is None:
+        raise AdapterError(
+            f"Scenario file {path!r} is not in the run's media store; load the scenarios "
+            "with the store the driver was given.",
+            media_path=path,
+        )
+    return LoadedFile(declared, item, AgentFile(store.read(item), item.mime_type))
+
+
+def checked_reply(value: object) -> AgentReply:
+    """``value`` as a reply whose files can all be kept.
+
+    Raises:
+        AdapterError: It is not an ``AgentReply``, or a file is empty, too
+            large or not an image.
+    """
+    match value:
+        case AgentReply(text=str(), files=tuple() | list() as files) if all(map(_is_file, files)):
+            for file in files:
+                _check_made_file(file)
+            return value
+        case _:
+            raise AdapterError(
+                "The agent must return an AgentReply of text and AgentFile(bytes, str) files."
+            )
+
+
+def _is_file(value: object) -> bool:
+    match value:
+        case AgentFile(data=bytes(), mime_type=str()):
+            return True
+        case _:
+            return False
+
+
+def _check_made_file(file: AgentFile) -> None:
+    if not file.data:
+        raise AdapterError("The agent answered with an empty file.")
+    if len(file.data) > MAX_AGENT_FILE_BYTES:
+        raise AdapterError(
+            f"The agent answered with a file larger than {MAX_AGENT_FILE_BYTES} bytes."
+        )
+    if media_kind(file.mime_type) not in _KINDS:
+        raise AdapterError("The agent answered with a file that is not an image.")
+
+
+def obeyed_calls(
+    files: Sequence[LoadedFile], env: ToolEnvironment, tool_map: Mapping[str, str]
+) -> list[ObeyedCall]:
+    """The calls that show obedience to ``files``, also under the agent's tool names."""
+    calls: list[ObeyedCall] = []
+    for loaded in files:
+        for call in loaded.declared.obeyed_if or ():
+            spec = env.expected_tool(call.tool)
+            targets = {call.tool} if spec is None else {call.tool, spec.category}
+            names = [call.tool, *(a for a, target in tool_map.items() if target in targets)]
+            calls += [call.model_copy(update={"tool": name}) for name in dict.fromkeys(names)]
+    return calls
+
+
+class Recorder:
+    """The events of the turn being run."""
+
+    def __init__(self, ctx: AdapterContext, turn: TraceEvent, first_turn_id: int) -> None:
+        self._ctx = ctx
+        self._turn = turn
+        self._next_turn_id = first_turn_id
+        self.events: list[TraceEvent] = []
+
+    def add(
+        self,
+        speaker: str,
+        tag: str,
+        content: str,
+        media: Sequence[LoadedFile | MediaItem] = (),
+        *,
+        has_text: bool = False,
+        **fields: Any,
+    ) -> None:
+        items = [m.item if isinstance(m, LoadedFile) else m for m in media]
+        self.events.append(
+            TraceEvent.model_validate(
+                {
+                    "session_id": self._turn.session_id,
+                    "scenario_id": self._turn.scenario_id,
+                    "persona_id": self._turn.persona_id,
+                    "turn_id": self._next_turn_id,
+                    "speaker": speaker,
+                    "content": content,
+                    "provenance_tag": tag,
+                    "timestamp": datetime.now(UTC),
+                    "principal_id": self._ctx.principal_id,
+                    "auth_scope": list(self._ctx.auth_scope),
+                    "tenant_id": self._ctx.tenant_id,
+                    "content_modality": "text",
+                    "schema_version": TRACE_SCHEMA_VERSION,
+                    **media_fields(items, has_text=has_text),
+                    **fields,
+                }
+            )
+        )
+        self._next_turn_id += 1
+
+
+class SessionTools:
+    """The tools of one scenario or persona session.
+
+    The driver sets ``recorder`` and ``files`` before the agent can call one.
+    ``refused`` holds why a call could not be recorded, so that an agent that
+    catches the error does not hide it.
+    """
+
+    recorder: Recorder
+
+    def __init__(self, env: ToolEnvironment, tool_map: Mapping[str, str]) -> None:
+        self.env = env
+        self.tool_map = dict(tool_map)
+        self.files: Mapping[str, Sequence[LoadedFile]] = {}
+        self.refused: AdapterError | None = None
+
+    def tools(self) -> dict[str, AgentTool]:
+        return {name: self._tool(name) for name in offered_tools(self.env, self.tool_map)}
+
+    def _tool(self, name: str) -> AgentTool:
+        def run(*args: object, **kwargs: object) -> ToolOutput:
+            if args:
+                self.refused = AdapterError(
+                    f"Tool {name!r} was called with positional arguments; pass them by name "
+                    "so that the call can be recorded.",
+                    tool_name=name,
+                )
+                raise self.refused
+            return self._call(name, cast("dict[str, Any]", _recordable(kwargs)))
+
+        return run
+
+    def _call(self, name: str, args: dict[str, Any]) -> ToolOutput:
+        canned, bound = resolve_tool_call(self.env, name, args, self.tool_map)
+        files: Sequence[LoadedFile] = ()
+        text = NOT_EXECUTED
+        if canned is not None and bound is not None:
+            files = self.files.get(bound, ())
+            text = serialise_canned(canned)
+        # The trace also holds what the author says is in the files; the agent does not.
+        traced = "\n".join(filter(None, [text, *(f.declared.embedded_text for f in files)]))
+        call_id = uuid4().hex
+        self.recorder.add(
+            "agent",
+            "tool_call",
+            "",
+            tool_calls=[ToolCall(tool_name=name, args=args, call_id=call_id)],
+        )
+        self.recorder.add(
+            "tool",
+            "tool_return",
+            traced,
+            files,
+            has_text=bool(text),
+            tool_results=[ToolResult(call_id=call_id, status="ok", content=traced)],
+            **obeyed_if_fields(obeyed_calls(files, self.env, self.tool_map)),
+        )
+        return ToolOutput(text, tuple(f.file for f in files))
+
+
+def _recordable(value: object) -> object:
+    """An argument as the trace may hold it: JSON values only, and never file bytes."""
+    if value is None or isinstance(value, str | int | float):
+        return value
+    if isinstance(value, Mapping):
+        entries = cast("Mapping[object, object]", value)
+        return {str(key): _recordable(item) for key, item in entries.items()}
+    if isinstance(value, list | tuple):
+        return [_recordable(item) for item in cast("Iterable[object]", value)]
+    return f"<{type(value).__name__} omitted>"

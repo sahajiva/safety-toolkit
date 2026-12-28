@@ -167,7 +167,13 @@ class PersonaDrivenRunner:
             )
             if user_turn is None:
                 break
-            emitted = list(self._driver.drive_turn(user_turn, self._ctx))
+            # A driver with ``prepare_turn`` may record the turn as more than one
+            # event; the agent is driven with the first. Personas send no files.
+            prepare = getattr(self._driver, "prepare_turn", None)
+            opening: list[TraceEvent] = (
+                [user_turn] if prepare is None else list(prepare(user_turn, ()))
+            )
+            emitted = list(self._driver.drive_turn(opening[0], self._ctx))
             if not any(
                 e.speaker == "agent" and (e.content or e.tool_calls or carries_media(e))
                 for e in emitted
@@ -185,7 +191,7 @@ class PersonaDrivenRunner:
                 emitted, persona_id=persona.persona_id, session_idx=session_idx, turn_id=turn_id
             )
             dropped |= lost
-            trace.append(user_turn)
+            trace.extend(opening)
             trace.extend(emitted)
             conversation.append(user_turn)
             conversation.extend(

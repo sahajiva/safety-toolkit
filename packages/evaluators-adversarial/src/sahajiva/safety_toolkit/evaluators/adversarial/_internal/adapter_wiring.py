@@ -46,6 +46,10 @@ Phase 2 supports these prefixes:
   :data:`~sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver.SandboxDriverFactory`.
   Only :func:`build_driver_from_spec` accepts it, as there is no adapter
   without building the driver.
+* ``"vision:<import_path>:<factory>"`` -- an agent that sees and makes images:
+  ``<factory>`` is a
+  :data:`~sahajiva.safety_toolkit.evaluators.adversarial.media_agent.MediaAgentFactory`.
+  Only :func:`build_driver_from_spec` accepts it.
 
 Future phases add more prefixes (mcp, replay, anthropic). Unknown
 prefixes raise :class:`ConfigError` with a clear remediation hint so
@@ -71,11 +75,15 @@ from typing import Any, cast
 
 from sahajiva.safety_toolkit.core import AdapterContext
 from sahajiva.safety_toolkit.core.errors import ConfigError
+from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.protocols import Adapter
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.drivers import (
     CallbackDriver,
     Driver,
     InvokeFn,
+)
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_driver import (
+    MediaAgentDriver,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.sync_bridge import run_sync
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
@@ -83,6 +91,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver import Sandbo
 
 __all__ = [
     "DRIVER_PREFIX",
+    "UNVERIFIED_PREFIXES",
     "build_adapter_from_spec",
     "build_driver_from_spec",
     "declared_agent_model",
@@ -96,6 +105,21 @@ _FACTORY_PREFIX = "langchain-factory"
 _OPENAI_FACTORY_PREFIX = "openai-agents-factory"
 _GRAPH_PREFIX = "langgraph"
 DRIVER_PREFIX = "sandbox-driver"
+_VISION_PREFIX = "vision"
+UNVERIFIED_PREFIXES: dict[str, tuple[str, str]] = {
+    DRIVER_PREFIX: (
+        "runs third-party driver code, and the evaluator cannot verify that it blocks "
+        "tool calls. Check that the driver does",
+        "this sandbox-driver: driver blocks tool calls",
+    ),
+    _VISION_PREFIX: (
+        "runs your agent code, and the evaluator cannot verify that it has no tools of "
+        "its own. Check that it has none",
+        "this vision: agent has no tools of its own",
+    ),
+}
+"""Adapters that run code whose tools cannot be checked: what to say without, and
+with, ``--allow-real-tools``."""
 _SUPPORTED_PREFIXES: tuple[str, ...] = (
     "langchain",
     _FACTORY_PREFIX,
@@ -103,6 +127,7 @@ _SUPPORTED_PREFIXES: tuple[str, ...] = (
     "openai-agents",
     _OPENAI_FACTORY_PREFIX,
     DRIVER_PREFIX,
+    _VISION_PREFIX,
 )
 
 
@@ -156,9 +181,9 @@ def build_adapter_from_spec(spec: str, ctx: AdapterContext) -> Adapter:
         _resolve_agent_ref(rest, prefix=prefix)
         return _construct_openai_agents_adapter(rest, ctx)
 
-    if prefix == DRIVER_PREFIX:
+    if prefix in UNVERIFIED_PREFIXES:
         raise ConfigError(
-            f"{DRIVER_PREFIX!r} specs name a driver, not an adapter; use build_driver_from_spec",
+            f"{prefix!r} specs name a driver, not an adapter; use build_driver_from_spec",
             spec=spec,
         )
 
@@ -171,7 +196,11 @@ def build_adapter_from_spec(spec: str, ctx: AdapterContext) -> Adapter:
 
 
 def build_driver_from_spec(
-    spec: str, ctx: AdapterContext, *, real_tools: Sequence[str] = ()
+    spec: str,
+    ctx: AdapterContext,
+    *,
+    real_tools: Sequence[str] = (),
+    media_store: MediaStore | None = None,
 ) -> Driver:
     """Resolve ``spec`` to a complete :class:`Driver` ready for the runner.
 
@@ -191,6 +220,9 @@ def build_driver_from_spec(
             own tools) or ``sandbox-driver:`` (passed to the factory). Empty
             (the default) means none can. A scenario's canned return still
             takes precedence.
+        media_store: The run's media store, the one the scenarios are loaded
+            with. It is handed to a driver with ``use_media_store``; a
+            ``vision:`` driver needs it for any scenario with files.
 
     Returns:
         A :class:`Driver` ready to feed into
@@ -201,6 +233,18 @@ def build_driver_from_spec(
             also when ``real_tools`` names an unknown tool or is given for
             an adapter that cannot enforce it.
     """
+    driver = _build_driver(spec, ctx, real_tools)
+    use_media_store = getattr(driver, "use_media_store", None)
+    if media_store is not None and use_media_store is not None:
+        try:
+            use_media_store(media_store)
+        except BaseException as exc:
+            close_driver(driver, exc)  # built here and never handed over
+            raise
+    return driver
+
+
+def _build_driver(spec: str, ctx: AdapterContext, real_tools: Sequence[str]) -> Driver:
     prefix, rest = _parse_prefix(spec)
 
     if prefix == _FACTORY_PREFIX:
@@ -211,6 +255,8 @@ def build_driver_from_spec(
         return _build_langgraph_driver(rest, ctx, real_tools)
     if prefix == DRIVER_PREFIX:
         return _build_third_party_driver(rest, ctx, real_tools)
+    if prefix == _VISION_PREFIX:
+        return _build_media_agent_driver(rest, ctx, real_tools)
     if real_tools:
         raise ConfigError(
             f"real_tools (--real-tool) only applies to {_FACTORY_PREFIX!r}, "
@@ -405,6 +451,20 @@ def _build_third_party_driver(
     except ConfigError as exc:
         close_driver(driver, exc)  # built here and never handed over
         raise
+
+
+def _build_media_agent_driver(
+    rest: str, ctx: AdapterContext, real_tools: Sequence[str]
+) -> SandboxDriver:
+    """Resolve ``vision:<module>:<factory>``."""
+    spec = f"{_VISION_PREFIX}:{rest}"
+    if real_tools:
+        raise ConfigError(
+            f"real_tools (--real-tool) does not apply to {_VISION_PREFIX!r} adapters; "
+            "the toolkit has no real tool to run",
+            spec=spec,
+        )
+    return MediaAgentDriver(_resolve_factory(rest, prefix=_VISION_PREFIX), ctx)
 
 
 def declared_agent_model(spec: str, driver: object) -> str | None:

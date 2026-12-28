@@ -218,6 +218,21 @@ class MediaStore:
             raise StorageError("Cannot write a media file", path=name) from exc
         return item
 
+    def find(self, sha256: str, mime_type: str) -> MediaItem | None:
+        """Return the item of the file :meth:`put` kept for this hash and type.
+
+        ``None`` when the store has no such file, or it fails the checks of
+        :meth:`read`.
+        """
+        # The name comes from the hash, which the item checks, and a fixed table.
+        name = f"{sha256}.{_EXTENSIONS.get(mime_type, 'bin')}"
+        try:
+            item = MediaItem(mime_type=mime_type, sha256=sha256, path=name)
+            data = self.read(item)
+        except (ValidationError, StorageError):
+            return None
+        return item.model_copy(update={"size_bytes": len(data)})
+
     def read(self, item: MediaItem) -> bytes:
         """Return the bytes of ``item``, checked against its hash.
 

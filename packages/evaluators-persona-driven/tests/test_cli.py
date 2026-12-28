@@ -260,7 +260,7 @@ class TestEndToEndFakeAdapter:
     @pytest.fixture(autouse=True)
     def _fake_adapter(self, monkeypatch: pytest.MonkeyPatch) -> None:
 
-        def build_echo(spec: str, ctx: AdapterContext, real_tools: list[str]) -> _EchoDriver:
+        def build_echo(*_: object) -> _EchoDriver:
             return _EchoDriver()
 
         monkeypatch.setattr(persona_cli, "_build_driver", build_echo)

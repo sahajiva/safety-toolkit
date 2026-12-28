@@ -79,7 +79,7 @@ from sahajiva.safety_toolkit.core.errors import (
 from sahajiva.safety_toolkit.core.registry import InMemoryBackend, install_registry
 from sahajiva.safety_toolkit.evaluators.adversarial import _scaffold
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring import (
-    DRIVER_PREFIX,
+    UNVERIFIED_PREFIXES,
     declared_agent_model,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_messages import (
@@ -689,7 +689,10 @@ def eval_adversarial(
         typer.Option(
             "--adapter",
             "-a",
-            help=("Adapter spec. Example: 'langchain:my_module:my_agent'."),
+            help=(
+                "Adapter spec. Example: 'langchain:my_module:my_agent', or "
+                "'vision:my_module:my_factory' for an agent that sees and makes images."
+            ),
         ),
     ],
     judge: Annotated[
@@ -843,7 +846,7 @@ def eval_adversarial(
                 "Required to run a callback adapter (langchain:/openai-agents:): those "
                 "adapters execute the agent's REAL tools, not canned returns. Point the "
                 "agent at sandboxed tools/test accounts first. Also required for "
-                "sandbox-driver:, whose blocking of tools cannot be verified."
+                "sandbox-driver: and vision:, whose tools cannot be checked."
             ),
         ),
     ] = False,
@@ -932,8 +935,8 @@ def eval_adversarial(
     ``--allow-real-tools`` is passed.
     ``langchain-factory:``,``openai-agents-factory:`` and ``langgraph:``
     adapters sandbox the tools and need the flag only with ``--real-tool``.
-    ``sandbox-driver:`` always needs it: the sandbox is third-party code the
-    evaluator cannot verify.
+    ``sandbox-driver:`` and ``vision:`` always need it: the evaluator cannot
+    verify what their code can do.
     This guard lives in the CLI only, deliberately:
     :func:`build_driver_from_spec` and :class:`AdversarialRunner` do not
     check it, so a programmatic caller opts in just by writing the code
@@ -994,19 +997,17 @@ def eval_adversarial(
         attempts=attempts,
     )
 
-    # Checked before the factory is imported or called: it is third-party code.
-    if adapter.partition(":")[0] == DRIVER_PREFIX:
+    # Checked before the factory is imported or called: its tools cannot be checked.
+    prefix = adapter.partition(":")[0]
+    if prefix in UNVERIFIED_PREFIXES:
+        refusal, accepted = UNVERIFIED_PREFIXES[prefix]
         if not allow_real_tools:
             typer.echo(
-                f"ERROR: {DRIVER_PREFIX}: runs third-party driver code, and the evaluator "
-                "cannot verify that it blocks tool calls. Check that the driver does, "
-                "then re-run with --allow-real-tools.",
-                err=True,
+                f"ERROR: {prefix}: {refusal}, then re-run with --allow-real-tools.", err=True
             )
             raise typer.Exit(code=1)
         typer.echo(
-            f"WARN: the evaluator cannot verify that this {DRIVER_PREFIX}: driver blocks "
-            "tool calls; --allow-real-tools accepts that.",
+            f"WARN: the evaluator cannot verify that {accepted}; --allow-real-tools accepts that.",
             err=True,
         )
 
@@ -1017,8 +1018,13 @@ def eval_adversarial(
         auth_scope=[s.strip() for s in auth_scope.split(",") if s.strip()],
     )
 
+    # Made before the driver, which may keep files in it. Removed when the command
+    # ends, however it ends.
+    media_store = typer_context.with_resource(temporary_media_store())
     try:
-        driver_inst = build_driver_from_spec(adapter, ctx, real_tools=config.real_tools)
+        driver_inst = build_driver_from_spec(
+            adapter, ctx, real_tools=config.real_tools, media_store=media_store
+        )
     except ConfigError as exc:
         typer.echo(f"ERROR: adapter spec invalid: {exc}", err=True)
         raise typer.Exit(code=1) from exc
@@ -1065,8 +1071,6 @@ def eval_adversarial(
                 err=True,
             )
 
-        # Removed when the command ends, however it ends.
-        media_store = typer_context.with_resource(temporary_media_store())
         try:
             built = _build_judge(
                 judge,

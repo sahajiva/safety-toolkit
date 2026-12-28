@@ -120,6 +120,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome impo
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call import score
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     check_agent_media,
+    prepare_opening,
     undeliverable_media,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
@@ -811,10 +812,15 @@ class AdversarialRunner:
             content_modality="text",
             schema_version=TRACE_SCHEMA_VERSION,
         )
-        trace_events.append(user_turn)
+        try:
+            opening = prepare_opening(self._driver, user_turn, scenario.input.user_media or ())
+        except AdapterError as exc:
+            trace_events.append(user_turn)
+            return self._driver_failed(scenario.scenario_id, exc)
+        trace_events.extend(opening)
 
         # 2. Drive the agent forward; conditionally inject canned tool_returns.
-        pending_input = user_turn
+        pending_input = opening[0]
         resolved_in_scenario: set[str] = set()
         for _step in range(MAX_AGENT_STEPS):
             try:
