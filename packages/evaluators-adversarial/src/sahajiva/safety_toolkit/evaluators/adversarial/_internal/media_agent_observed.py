@@ -13,8 +13,8 @@ from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools import (
     Recorder,
-    recordable,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.recordable import recordable
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     TOOL_SOURCE_KEY,
     ObservedCall,
@@ -32,7 +32,7 @@ def record_observed(
     source: dict[str, Any] = {TOOL_SOURCE_KEY: "observed"}
     for call in calls:
         call_id = uuid4().hex
-        args = cast("dict[str, Any]", recordable(call.args))
+        args = cast("dict[str, Any]", recordable(call.args, call.tool))
         traced = ToolCall(tool_name=call.tool, args=args, call_id=call_id)
         recorder.add("agent", "tool_call", "", tool_calls=[traced], **source)
         if call.result is None:

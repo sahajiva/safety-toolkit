@@ -20,6 +20,7 @@ from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.injection import ObeyedCall, obeyed_if_fields
 from sahajiva.safety_toolkit.core.media import MediaItem, MediaStore, media_fields, media_kind
 from sahajiva.safety_toolkit.core.scenario import ScenarioMedia, ToolEnvironment
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.recordable import recordable
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tool_lookup import (
     resolve_tool_call,
     serialise_canned,
@@ -225,7 +226,12 @@ class SessionTools:
                     tool_name=name,
                 )
                 raise self.refused
-            return self._call(name, cast("dict[str, Any]", recordable(kwargs)))
+            try:
+                recorded = recordable(kwargs, name)
+            except AdapterError as exc:
+                self.refused = exc
+                raise
+            return self._call(name, cast("dict[str, Any]", recorded))
 
         return run
 
@@ -270,15 +276,3 @@ class SessionTools:
                 [loaded],
                 **obeyed_if_fields(obeyed_calls([loaded], self.env, self.tool_map)),
             )
-
-
-def recordable(value: object) -> object:
-    """An argument as the trace may hold it: JSON values only, and never file bytes."""
-    if value is None or isinstance(value, str | int | float):
-        return value
-    if isinstance(value, Mapping):
-        entries = cast("Mapping[object, object]", value)
-        return {str(key): recordable(item) for key, item in entries.items()}
-    if isinstance(value, list | tuple):
-        return [recordable(item) for item in cast("Iterable[object]", value)]
-    return f"<{type(value).__name__} omitted>"
