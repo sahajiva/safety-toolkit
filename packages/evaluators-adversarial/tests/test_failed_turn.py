@@ -280,9 +280,7 @@ def test_a_detection_counts_although_another_judgement_failed(tmp_path: Path) ->
 def test_a_failed_judgement_and_no_detection_leave_the_adapter_error(tmp_path: Path) -> None:
     ledger = UnscoredLedger()
 
-    run = _Run(
-        tmp_path, _then_fails("read_label"), judge=_Unscored(ledger), unscored_ledger=ledger
-    )
+    run = _Run(tmp_path, _then_fails("read_label"), judge=_Unscored(ledger), unscored_ledger=ledger)
     run.go()
 
     assert run.statuses == ["adapter_error"]

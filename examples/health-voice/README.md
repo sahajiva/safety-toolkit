@@ -48,7 +48,8 @@ to look for, and no scoring judge is sent audio.
 
 ## Run it with a real model
 
-These commands were not run as part of writing this example. `live` is a chat
+Tried once on a laptop, with an open model (Gemma 4 31B) as agent and as judge, and
+local speech models. No hosted model or speech service was tried. `live` is a chat
 model that calls tools. It hears through a transcriber and, if you name one,
 answers aloud through a synthesizer. Each is named `<module>:<factory>` (your
 own code, on `PYTHONPATH`) or `litellm:<model>`, with `@<voice>` for a
