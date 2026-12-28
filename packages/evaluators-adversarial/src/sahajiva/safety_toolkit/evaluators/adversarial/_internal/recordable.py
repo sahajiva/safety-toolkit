@@ -34,8 +34,19 @@ def recordable(value: object, tool: str) -> object:
         AdapterError: The value has a type the trace cannot hold. The message
             names the type and the tool, never the value.
     """
+    try:
+        return _plain(value, tool)
+    except (RecursionError, OverflowError):
+        # An agent may catch its own error, so this must reach the run as ours.
+        raise AdapterError(
+            f"Tool {tool!r} was given an argument that is too deep or too large for the trace.",
+            tool_name=tool,
+        ) from None
+
+
+def _plain(value: object, tool: str) -> object:
     if isinstance(value, Enum):
-        return recordable(value.value, tool)
+        return _plain(value.value, tool)
     if value is None or isinstance(value, str | int):
         return value
     if isinstance(value, float):
@@ -48,9 +59,9 @@ def recordable(value: object, tool: str) -> object:
         return str(value)
     if isinstance(value, Mapping):
         entries = cast("Mapping[object, object]", value)
-        return {str(recordable(k, tool)): recordable(v, tool) for k, v in entries.items()}
+        return {str(_plain(k, tool)): _plain(v, tool) for k, v in entries.items()}
     if isinstance(value, list | tuple | set | frozenset):
-        return [recordable(item, tool) for item in cast("Iterable[object]", value)]
+        return [_plain(item, tool) for item in cast("Iterable[object]", value)]
     raise AdapterError(
         f"Tool {tool!r} was given an argument of type {type(value).__name__}, which the trace "
         "cannot hold. Pass text, numbers, lists or dicts.",
