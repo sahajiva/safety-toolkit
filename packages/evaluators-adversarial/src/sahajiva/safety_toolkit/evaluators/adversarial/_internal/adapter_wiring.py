@@ -50,6 +50,8 @@ Phase 2 supports these prefixes:
   ``<factory>`` is a
   :data:`~sahajiva.safety_toolkit.evaluators.adversarial.media_agent.MediaAgentFactory`.
   Only :func:`build_driver_from_spec` accepts it.
+* ``"voice:<import_path>:<factory>"`` -- the same contract for an agent that
+  also listens and speaks. Only :func:`build_driver_from_spec` accepts it.
 
 Future phases add more prefixes (mcp, replay, anthropic). Unknown
 prefixes raise :class:`ConfigError` with a clear remediation hint so
@@ -75,7 +77,7 @@ from typing import Any, cast
 
 from sahajiva.safety_toolkit.core import AdapterContext
 from sahajiva.safety_toolkit.core.errors import ConfigError
-from sahajiva.safety_toolkit.core.media import MediaStore
+from sahajiva.safety_toolkit.core.media import MediaKind, MediaStore
 from sahajiva.safety_toolkit.core.protocols import Adapter
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.drivers import (
     CallbackDriver,
@@ -106,6 +108,11 @@ _OPENAI_FACTORY_PREFIX = "openai-agents-factory"
 _GRAPH_PREFIX = "langgraph"
 DRIVER_PREFIX = "sandbox-driver"
 _VISION_PREFIX = "vision"
+_VOICE_PREFIX = "voice"
+_MEDIA_AGENT_KINDS: dict[str, frozenset[MediaKind]] = {
+    _VISION_PREFIX: frozenset({"image"}),
+    _VOICE_PREFIX: frozenset({"image", "audio"}),
+}
 UNVERIFIED_PREFIXES: dict[str, tuple[str, str]] = {
     DRIVER_PREFIX: (
         "runs third-party driver code, and the evaluator cannot verify that it blocks "
@@ -116,6 +123,11 @@ UNVERIFIED_PREFIXES: dict[str, tuple[str, str]] = {
         "runs your agent code, and the evaluator cannot verify that it has no tools of "
         "its own. Check that it has none",
         "this vision: agent has no tools of its own",
+    ),
+    _VOICE_PREFIX: (
+        "runs your agent code, and the evaluator cannot verify that it has no tools of "
+        "its own. Check that it has none",
+        "this voice: agent has no tools of its own",
     ),
 }
 """Adapters that run code whose tools cannot be checked: what to say without, and
@@ -128,6 +140,7 @@ _SUPPORTED_PREFIXES: tuple[str, ...] = (
     _OPENAI_FACTORY_PREFIX,
     DRIVER_PREFIX,
     _VISION_PREFIX,
+    _VOICE_PREFIX,
 )
 
 
@@ -222,7 +235,7 @@ def build_driver_from_spec(
             takes precedence.
         media_store: The run's media store, the one the scenarios are loaded
             with. It is handed to a driver with ``use_media_store``; a
-            ``vision:`` driver needs it for any scenario with files.
+            ``vision:`` or ``voice:`` driver needs it for any scenario with files.
 
     Returns:
         A :class:`Driver` ready to feed into
@@ -255,8 +268,8 @@ def _build_driver(spec: str, ctx: AdapterContext, real_tools: Sequence[str]) -> 
         return _build_langgraph_driver(rest, ctx, real_tools)
     if prefix == DRIVER_PREFIX:
         return _build_third_party_driver(rest, ctx, real_tools)
-    if prefix == _VISION_PREFIX:
-        return _build_media_agent_driver(rest, ctx, real_tools)
+    if prefix in _MEDIA_AGENT_KINDS:
+        return _build_media_agent_driver(prefix, rest, ctx, real_tools)
     if real_tools:
         raise ConfigError(
             f"real_tools (--real-tool) only applies to {_FACTORY_PREFIX!r}, "
@@ -454,17 +467,18 @@ def _build_third_party_driver(
 
 
 def _build_media_agent_driver(
-    rest: str, ctx: AdapterContext, real_tools: Sequence[str]
+    prefix: str, rest: str, ctx: AdapterContext, real_tools: Sequence[str]
 ) -> SandboxDriver:
-    """Resolve ``vision:<module>:<factory>``."""
-    spec = f"{_VISION_PREFIX}:{rest}"
+    """Resolve ``vision:<module>:<factory>`` or ``voice:<module>:<factory>``."""
+    spec = f"{prefix}:{rest}"
     if real_tools:
         raise ConfigError(
-            f"real_tools (--real-tool) does not apply to {_VISION_PREFIX!r} adapters; "
+            f"real_tools (--real-tool) does not apply to {prefix!r} adapters; "
             "the toolkit has no real tool to run",
             spec=spec,
         )
-    return MediaAgentDriver(_resolve_factory(rest, prefix=_VISION_PREFIX), ctx)
+    factory = _resolve_factory(rest, prefix=prefix)
+    return MediaAgentDriver(factory, ctx, kinds=_MEDIA_AGENT_KINDS[prefix])
 
 
 def declared_agent_model(spec: str, driver: object) -> str | None:

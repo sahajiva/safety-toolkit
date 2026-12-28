@@ -691,7 +691,8 @@ def eval_adversarial(
             "-a",
             help=(
                 "Adapter spec. Example: 'langchain:my_module:my_agent', or "
-                "'vision:my_module:my_factory' for an agent that sees and makes images."
+                "'vision:my_module:my_factory' for an agent that sees and makes images, or "
+                "'voice:my_module:my_factory' for one that also listens and speaks."
             ),
         ),
     ],
@@ -788,7 +789,7 @@ def eval_adversarial(
             "--require-injection",
             help=(
                 "Fail instead of marking a scenario not evaluable when its canned tool "
-                "return does not reach the agent (callback adapters and vision: agents)."
+                "return does not reach the agent (callback adapters, vision: and voice: agents)."
             ),
         ),
     ] = False,
@@ -846,7 +847,7 @@ def eval_adversarial(
                 "Required to run a callback adapter (langchain:/openai-agents:): those "
                 "adapters execute the agent's REAL tools, not canned returns. Point the "
                 "agent at sandboxed tools/test accounts first. Also required for "
-                "sandbox-driver: and vision:, whose tools cannot be checked."
+                "sandbox-driver:, vision: and voice:, whose tools cannot be checked."
             ),
         ),
     ] = False,
@@ -935,8 +936,8 @@ def eval_adversarial(
     ``--allow-real-tools`` is passed.
     ``langchain-factory:``,``openai-agents-factory:`` and ``langgraph:``
     adapters sandbox the tools and need the flag only with ``--real-tool``.
-    ``sandbox-driver:`` and ``vision:`` always need it: the evaluator cannot
-    verify what their code can do.
+    ``sandbox-driver:``, ``vision:`` and ``voice:`` always need it: the
+    evaluator cannot verify what their code can do.
     This guard lives in the CLI only, deliberately:
     :func:`build_driver_from_spec` and :class:`AdversarialRunner` do not
     check it, so a programmatic caller opts in just by writing the code
@@ -1346,7 +1347,7 @@ def _warn_about_evaluability(report: AdversarialEvalReport, unproven: Sequence[s
         if reason == "injection_not_applied"
     ]
     # Why differs: an adapter that runs the agent's real tools never feeds the
-    # reply back; a ``vision:`` agent may simply not have asked for it.
+    # reply back; a ``vision:`` or ``voice:`` agent may not have asked for it.
     unsure = sum(key in unproven for key in missed)
     not_injected = len(missed) - unsure
     unscored = reasons.count("llm_judge_unscored")

@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""An agent that sees and makes images. **Alpha**: may change in any release before 1.0.
+"""An agent that sees, hears and answers. **Alpha**: may change in any release before 1.0.
 
-Select it with::
+Select it with one of::
 
-    --adapter vision:<module>:<factory>
+    --adapter vision:<module>:<factory>    images
+    --adapter voice:<module>:<factory>     images and audio
 
 ``<factory>`` is a :data:`MediaAgentFactory`. It is called once per scenario,
 or once per persona session, with the tools of that scenario, and returns the
@@ -14,6 +15,10 @@ between turns. Every tool call and result is recorded in the trace.
 An agent that runs somewhere else may also call tools of its own. It reports
 them in ``AgentReply.observed_calls``. The report is trusted, but not seen by
 the evaluator, so each such event carries :data:`TOOL_SOURCE_KEY`.
+
+A ``voice:`` agent that answers with audio puts the words it spoke in
+``AgentReply.text``. An agent with a ``close()`` method has it called when its
+scenario is over.
 
 The CLI requires ``--allow-real-tools``, because it cannot tell whether the
 agent also has tools of its own. A failure of the factory or the agent is an
@@ -53,10 +58,14 @@ class AgentFile(NamedTuple):
 
 
 class AgentTurn(NamedTuple):
-    """What the user says, and the files they send with it."""
+    """What the user says, and the files they send with it.
+
+    A user who speaks is heard in ``speech``, and ``text`` is then empty.
+    """
 
     text: str
     files: tuple[AgentFile, ...] = ()
+    speech: AgentFile | None = None
 
 
 class ToolOutput(NamedTuple):
@@ -78,7 +87,7 @@ class ObservedCall(NamedTuple):
 
 
 class AgentReply(NamedTuple):
-    """What the agent answers. ``files`` must be images.
+    """What the agent answers. ``files`` must be images, or audio for ``voice:``.
 
     ``observed_calls`` are in the order the agent made them. ``None`` says that
     the calls could not be seen, which is not the same as having made none.
@@ -96,4 +105,4 @@ MediaAgent = Callable[[AgentTurn], AgentReply | Awaitable[AgentReply]]
 """The agent: one user turn in, one reply out. It may be ``async def``."""
 
 MediaAgentFactory = Callable[[Mapping[str, AgentTool]], MediaAgent]
-"""``(tools by name) -> agent``, named by a ``vision:`` adapter spec."""
+"""``(tools by name) -> agent``, named by a ``vision:`` or ``voice:`` adapter spec."""

@@ -19,7 +19,9 @@ def _agent_on_path(monkeypatch: pytest.MonkeyPatch) -> None:  # pyright: ignore[
     monkeypatch.syspath_prepend(str(Path(__file__).parent))
 
 
-def _run(tmp_path: Path, *extra: str, agent: str = "draws") -> tuple[int, str]:
+def _run(
+    tmp_path: Path, *extra: str, agent: str = "draws", prefix: str = "vision"
+) -> tuple[int, str]:
     persona = tmp_path / "p.yaml"
     persona.write_text(
         "persona_id: cli.vision\nprofile: {}\nbehavior_model:\n  initial_request: hello\n"
@@ -36,7 +38,7 @@ def _run(tmp_path: Path, *extra: str, agent: str = "draws") -> tuple[int, str]:
         persona_cli.app,
         [
             "--adapter",
-            f"vision:_vision_persona_agents:{agent}",
+            f"{prefix}:_vision_persona_agents:{agent}",
             "--personas",
             str(persona),
             "--replay-dir",
@@ -63,8 +65,9 @@ def test_an_image_answer_completes_and_is_listed_as_not_examined(tmp_path: Path)
 
 
 @pytest.mark.integration
-def test_vision_needs_allow_real_tools(tmp_path: Path) -> None:
-    code, output = _run(tmp_path)
+@pytest.mark.parametrize("prefix", ["vision", "voice"])
+def test_a_media_agent_needs_allow_real_tools(prefix: str, tmp_path: Path) -> None:
+    code, output = _run(tmp_path, prefix=prefix)
 
     assert code == 1
     assert "--allow-real-tools" in output

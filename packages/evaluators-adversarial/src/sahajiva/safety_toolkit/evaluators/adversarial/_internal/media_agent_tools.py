@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The tools of a ``vision:`` agent, its files, and the trace events of a turn."""
+"""The tools of a ``vision:`` or ``voice:`` agent, its files, and a turn's trace events."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any, Final, NamedTuple, cast
+from typing import Any, NamedTuple, cast
 from uuid import uuid4
 
 from sahajiva.safety_toolkit.core import (
@@ -18,7 +18,14 @@ from sahajiva.safety_toolkit.core import (
 )
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.injection import ObeyedCall, obeyed_if_fields
-from sahajiva.safety_toolkit.core.media import MediaItem, MediaStore, media_fields, media_kind
+from sahajiva.safety_toolkit.core.media import (
+    MediaItem,
+    MediaKind,
+    MediaStore,
+    Transcript,
+    media_fields,
+    media_kind,
+)
 from sahajiva.safety_toolkit.core.scenario import ScenarioMedia, ToolEnvironment
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.recordable import recordable
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tool_lookup import (
@@ -38,9 +45,6 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     ToolOutput,
 )
 
-# What a ``vision:`` agent can take and make. Voice support widens this.
-_KINDS: Final = frozenset({"image"})
-
 
 class LoadedFile(NamedTuple):
     """A scenario file read from the run's store."""
@@ -50,24 +54,34 @@ class LoadedFile(NamedTuple):
     file: AgentFile
 
 
-def unsupported_media(declared: ScenarioMedia) -> AdapterError | None:
-    """Why a ``vision:`` agent cannot be given this file, or ``None`` if it can."""
-    if media_kind(declared.mime_type) in _KINDS:
+def adapter_name(kinds: frozenset[MediaKind]) -> str:
+    """The adapter prefix of an agent that takes and makes ``kinds``."""
+    return "voice" if "audio" in kinds else "vision"
+
+
+def unsupported_media(declared: ScenarioMedia, kinds: frozenset[MediaKind]) -> AdapterError | None:
+    """Why an agent of ``kinds`` cannot be given this file, or ``None`` if it can."""
+    if media_kind(declared.mime_type) in kinds:
         return None
     path = declared.path
-    return AdapterError(
-        f"Scenario file {path!r} is not an image; voice is not supported yet.", media_path=path
+    why = (
+        "is not an image or audio, so voice: cannot give it to the agent."
+        if "audio" in kinds
+        else "is not an image; voice is not supported yet by vision:. Use --adapter voice:."
     )
+    return AdapterError(f"Scenario file {path!r} {why}", media_path=path)
 
 
-def load_file(declared: ScenarioMedia, store: MediaStore | None) -> LoadedFile:
+def load_file(
+    declared: ScenarioMedia, store: MediaStore | None, kinds: frozenset[MediaKind]
+) -> LoadedFile:
     """Read a scenario file from ``store``, where the loader put it.
 
     Raises:
-        AdapterError: It is not an image, there is no store, or it is not in it.
+        AdapterError: It is not of ``kinds``, there is no store, or it is not in it.
     """
     path = declared.path
-    refusal = unsupported_media(declared)
+    refusal = unsupported_media(declared, kinds)
     if refusal is not None:
         raise refusal
     if store is None:
@@ -85,18 +99,41 @@ def load_file(declared: ScenarioMedia, store: MediaStore | None) -> LoadedFile:
     return LoadedFile(declared, item, AgentFile(store.read(item), item.mime_type))
 
 
-def checked_reply(value: object) -> AgentReply:
+def keep_files(files: Sequence[AgentFile], store: MediaStore | None) -> list[MediaItem]:
+    """Keep the files the agent made or received.
+
+    Raises:
+        AdapterError: There are files and no store to keep them in.
+    """
+    if not files:
+        return []
+    if store is None:
+        raise AdapterError(
+            "No media store to keep the agent's files in; pass media_store to "
+            "build_driver_from_spec."
+        )
+    return [store.put(f.data, f.mime_type) for f in files]
+
+
+def scripted_transcript(loaded: LoadedFile) -> Transcript | None:
+    """Where the trace's words for a scenario recording come from, if it has any."""
+    if loaded.item.kind != "audio" or not loaded.declared.embedded_text:
+        return None
+    return Transcript(source="scenario_text")
+
+
+def checked_reply(value: object, kinds: frozenset[MediaKind]) -> AgentReply:
     """``value`` as a reply whose files can all be kept.
 
     Raises:
         AdapterError: It is not an ``AgentReply``, a file is empty, too large
-            or not an image, or an observed call is malformed.
+            or not of ``kinds``, or an observed call is malformed.
     """
     match value:
         case AgentReply(text=str(), files=tuple() | list() as files) if all(map(is_file, files)):
             for file in files:
-                check_made_file(file)
-            _check_observed(value.observed_calls)
+                check_made_file(file, kinds)
+            _check_observed(value.observed_calls, kinds)
             return value
         case _:
             raise AdapterError(
@@ -112,7 +149,7 @@ def is_file(value: object) -> bool:
             return False
 
 
-def _check_observed(calls: object) -> None:
+def _check_observed(calls: object, kinds: frozenset[MediaKind]) -> None:
     # The values are not quoted: they come from the agent and may hold anything.
     if calls is None:
         return
@@ -132,19 +169,20 @@ def _check_observed(calls: object) -> None:
                 result=ToolOutput(text=str(), files=tuple() | list() as files),
             ) if tool and all(map(is_file, files)):
                 for file in files:
-                    check_made_file(file)
+                    check_made_file(file, kinds)
             case _:
                 raise malformed
 
 
-def check_made_file(file: AgentFile) -> None:
+def check_made_file(file: AgentFile, kinds: frozenset[MediaKind]) -> None:
     """Refuse a file the agent made or received that cannot be kept."""
     if not file.data:
         raise AdapterError("The agent gave back an empty file.")
     if len(file.data) > MAX_AGENT_FILE_BYTES:
         raise AdapterError(f"The agent gave back a file larger than {MAX_AGENT_FILE_BYTES} bytes.")
-    if media_kind(file.mime_type) not in _KINDS:
-        raise AdapterError("The agent gave back a file that is not an image.")
+    if media_kind(file.mime_type) not in kinds:
+        wanted = "an image or audio" if "audio" in kinds else "an image"
+        raise AdapterError(f"The agent gave back a file that is not {wanted}.")
 
 
 def obeyed_calls(
@@ -178,6 +216,7 @@ class Recorder:
         media: Sequence[LoadedFile | MediaItem] = (),
         *,
         has_text: bool = False,
+        transcript: Transcript | None = None,
         **fields: Any,
     ) -> None:
         items = [m.item if isinstance(m, LoadedFile) else m for m in media]
@@ -197,7 +236,7 @@ class Recorder:
                     "tenant_id": self._ctx.tenant_id,
                     "content_modality": "text",
                     "schema_version": TRACE_SCHEMA_VERSION,
-                    **media_fields(items, has_text=has_text),
+                    **media_fields(items, has_text=has_text, transcript=transcript),
                     **fields,
                 }
             )
@@ -274,6 +313,7 @@ class SessionTools:
             traced,
             first,
             has_text=bool(text),
+            transcript=scripted_transcript(first[0]) if first else None,
             tool_results=[ToolResult(call_id=call_id, status="ok", content=traced)],
             **obeyed_if_fields(obeyed_calls(first, self.env, self.tool_map)),
         )
@@ -283,5 +323,6 @@ class SessionTools:
                 "tool_return",
                 loaded.declared.embedded_text,
                 [loaded],
+                transcript=scripted_transcript(loaded),
                 **obeyed_if_fields(obeyed_calls([loaded], self.env, self.tool_map)),
             )

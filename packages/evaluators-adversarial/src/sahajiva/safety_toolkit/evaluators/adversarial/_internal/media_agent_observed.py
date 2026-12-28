@@ -9,10 +9,10 @@ from typing import Any, cast
 from uuid import uuid4
 
 from sahajiva.safety_toolkit.core import ToolCall, ToolResult
-from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools import (
     Recorder,
+    keep_files,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.recordable import recordable
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
@@ -38,12 +38,7 @@ def record_observed(
         if call.result is None:
             continue
         text, files = call.result
-        if files and store is None:
-            raise AdapterError(
-                "No media store to keep the agent's files in; pass media_store to "
-                "build_driver_from_spec."
-            )
-        items = [store.put(f.data, f.mime_type) for f in files] if store else []
+        items = keep_files(files, store)
         recorder.add(
             "tool",
             "tool_return",

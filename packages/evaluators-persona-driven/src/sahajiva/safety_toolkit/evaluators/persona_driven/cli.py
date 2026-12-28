@@ -172,7 +172,7 @@ def persona_driven(
             help=(
                 "Required to run a callback adapter (langchain:/openai-agents:): those "
                 "adapters execute the agent's REAL tools. Also required for --real-tool "
-                "and for sandbox-driver: and vision:, whose tools cannot be checked."
+                "and for sandbox-driver:, vision: and voice:, whose tools cannot be checked."
             ),
         ),
     ] = False,
@@ -381,9 +381,9 @@ def _build_driver(
 
 
 def _refuse_unverifiable_driver(spec: str, *, allow_real_tools: bool) -> None:
-    """Checked before a ``sandbox-driver:`` or ``vision:`` factory is imported."""
+    """Checked before a ``sandbox-driver:``, ``vision:`` or ``voice:`` factory is imported."""
     prefix = spec.partition(":")[0]
-    if prefix not in {"sandbox-driver", "vision"}:
+    if prefix not in {"sandbox-driver", "vision", "voice"}:
         return
     if not allow_real_tools:
         typer.echo(

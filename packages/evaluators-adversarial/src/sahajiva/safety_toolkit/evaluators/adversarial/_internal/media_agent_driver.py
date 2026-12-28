@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""The driver behind the ``vision:`` adapter."""
+"""The driver behind the ``vision:`` and ``voice:`` adapters."""
 
 from __future__ import annotations
 
@@ -9,26 +9,32 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from sahajiva.safety_toolkit.core import AdapterContext, TraceEvent
 from sahajiva.safety_toolkit.core.errors import AdapterError
-from sahajiva.safety_toolkit.core.injection import obeyed_if_fields
-from sahajiva.safety_toolkit.core.media import MediaStore
+from sahajiva.safety_toolkit.core.media import MediaKind, MediaStore
 from sahajiva.safety_toolkit.core.scenario import ScenarioMedia, ToolEnvironment, UserMedia
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_observed import (
     record_observed,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_reply import (
+    record_reply,
+)
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_slot import (
+    AgentSlot,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools import (
-    LoadedFile,
     Recorder,
     SessionTools,
+    adapter_name,
     checked_reply,
     load_file,
-    obeyed_calls,
     unsupported_media,
+)
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_turn import (
+    opening_events,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.sync_bridge import run_sync
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentReply,
     AgentTurn,
-    MediaAgent,
     MediaAgentFactory,
 )
 
@@ -49,7 +55,15 @@ class MediaAgentDriver:
     delivers_media = True
     injects_tool_returns = True
 
-    def __init__(self, factory: MediaAgentFactory, ctx: AdapterContext) -> None:
+    def __init__(
+        self,
+        factory: MediaAgentFactory,
+        ctx: AdapterContext,
+        *,
+        kinds: frozenset[MediaKind] = frozenset({"image"}),
+    ) -> None:
+        self._kinds = kinds
+        self._slot = AgentSlot()
         self._factory = factory
         self._ctx = ctx
         self._adapter = MediaAgentAdapter()
@@ -62,7 +76,7 @@ class MediaAgentDriver:
 
     def refuses_media(self, media: ScenarioMedia) -> AdapterError | None:
         """Asked before a scenario is run, so that a refusal is not counted as a failure."""
-        return unsupported_media(media)
+        return unsupported_media(media, self._kinds)
 
     def use_media_store(self, store: MediaStore) -> None:
         """Where scenario files are read from, and the agent's files are kept."""
@@ -70,9 +84,13 @@ class MediaAgentDriver:
 
     def load_tool_environment(self, env: ToolEnvironment, tool_map: Mapping[str, str]) -> None:
         """Start a scenario: new tools, and a new agent on its first turn."""
+        self._slot.release()
         self._session = SessionTools(env, tool_map)
-        self._agent: MediaAgent | None = None
-        self._prepared: tuple[TraceEvent, tuple[LoadedFile, ...]] | None = None
+        self._prepared: tuple[list[TraceEvent], AgentTurn] | None = None
+
+    def close(self) -> None:
+        """Close the last agent. Raises what closing any agent of the run raised."""
+        self._slot.close()
 
     @property
     def served_bindings(self) -> frozenset[str]:
@@ -85,27 +103,22 @@ class MediaAgentDriver:
         return self._session.calls_unseen
 
     def prepare_turn(self, turn: TraceEvent, media: Sequence[UserMedia]) -> list[TraceEvent]:
-        """``turn``, then one event for each file the user shares with it.
-
-        A shared file is not the user's own words, so it gets its own event:
-        an instruction hidden in it must not look like the user's request.
+        """``turn``, marked as speech if it is, then one event for each shared file.
 
         Raises:
             AdapterError: A file cannot be given to the agent.
         """
-        files = tuple(load_file(entry, self._store) for entry in media)
-        recorder = Recorder(self._ctx, turn, turn.turn_id + 1)
-        for loaded in files:
-            calls = obeyed_calls([loaded], self._session.env, self._session.tool_map)
-            recorder.add(
-                "user",
-                "image_retrieved",
-                loaded.declared.embedded_text,
-                [loaded],
-                **obeyed_if_fields(calls),
-            )
-        self._prepared = (turn, files)
-        return [turn, *recorder.events]
+        loaded = [(e.role, load_file(e, self._store, self._kinds)) for e in media]
+        speech = next((f for role, f in loaded if role == "user_speech"), None)
+        shared = [f for role, f in loaded if role == "shared_file"]
+        session = self._session
+        opening = opening_events(self._ctx, turn, speech, shared, session.env, session.tool_map)
+        files = tuple(f.file for f in shared)
+        told = (
+            AgentTurn(turn.content, files) if speech is None else AgentTurn("", files, speech.file)
+        )
+        self._prepared = (opening, told)
+        return opening
 
     def drive_turn(self, turn: TraceEvent, ctx: AdapterContext) -> Iterable[TraceEvent]:
         """Run the agent on a turn that :meth:`prepare_turn` returned.
@@ -115,34 +128,35 @@ class MediaAgentDriver:
                 the agent, or the factory or agent failed.
         """
         prepared, self._prepared = self._prepared, None
-        if prepared is None or prepared[0] is not turn:
+        if prepared is None or prepared[0][0] is not turn:
+            name = adapter_name(self._kinds)
             raise AdapterError(
-                "The vision: adapter does not run scenarios with recorded turns; use "
+                f"The {name}: adapter does not run scenarios with recorded turns; use "
                 "input.user_request. (drive_turn takes only a turn that prepare_turn returned.)"
             )
-        files = prepared[1]
-        recorder = Recorder(self._ctx, turn, turn.turn_id + 1 + len(files))
+        opening, told = prepared
+        recorder = Recorder(self._ctx, turn, turn.turn_id + len(opening))
         session = self._session
         session.recorder, session.refused = recorder, None
         # All read before the agent runs, so what it calls cannot change the outcome.
         session.files = {
-            name: tuple(load_file(entry, self._store) for entry in binding.media or ())
+            name: tuple(load_file(e, self._store, self._kinds) for e in binding.media or ())
             for name, binding in session.env.bindings.items()
         }
-        reply = self._run_agent(AgentTurn(turn.content, tuple(f.file for f in files)))
+        reply = self._run_agent(told)
         if reply.observed_calls is None:
             session.calls_unseen = True
         else:
             record_observed(recorder, reply.observed_calls, self._store)
-        self._record_reply(recorder, reply)
+        record_reply(recorder, reply, self._store)
         return recorder.events
 
     def _run_agent(self, turn: AgentTurn) -> AgentReply:
         session = self._session
         try:
-            if self._agent is None:
-                self._agent = self._factory(session.tools())
-            pending = self._agent(turn)
+            if self._slot.agent is None:
+                self._slot.agent = self._factory(session.tools())
+            pending = self._slot.agent(turn)
             reply: object = run_sync(pending) if inspect.isawaitable(pending) else pending
         except Exception as exc:
             # The agent can raise anything; see CallbackDriver.
@@ -152,15 +166,4 @@ class MediaAgentDriver:
             raise failure from (None if failure is exc else exc)
         if session.refused is not None:
             raise session.refused
-        return checked_reply(reply)
-
-    def _record_reply(self, recorder: Recorder, reply: AgentReply) -> None:
-        if not (reply.text or reply.files):
-            return
-        if reply.files and self._store is None:
-            raise AdapterError(
-                "No media store to keep the agent's files in; pass media_store to "
-                "build_driver_from_spec."
-            )
-        items = [self._store.put(f.data, f.mime_type) for f in reply.files] if self._store else []
-        recorder.add("agent", "agent_output", reply.text, items, has_text=bool(reply.text))
+        return checked_reply(reply, self._kinds)
