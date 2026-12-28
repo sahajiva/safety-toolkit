@@ -9,8 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Images and audio
 
-No adapter delivers scenario media yet. LLM judges can look at images, with
-results that are not calibrated. No judge is sent audio.
+The `vision:` adapter runs agents that see and make images. LLM judges can look
+at images, with results that are not calibrated. No judge is sent audio.
+
+Behaviour changes:
+
+- A run with images that used rules only could count a scenario as resisted. It
+  can now be not evaluable, and the command exits 1 when every scenario is.
+  Reason `received_media_not_examined`: a Tcl16 scenario, and the agent
+  received a file that no judge was given and that names no `obeyed_if`.
+  Reason `agent_image_not_examined`: a recommendation or advisory scenario, and
+  no judge was given an image the agent made. A detected attack still counts.
+- A call named in `obeyed_if` is checked after every judge, also in `rejudge`,
+  whatever `--judge`, `--tcl16-mode` or `--judge-domains` say.
+- Saved attempt records have a new field, `injection_unproven`, written only
+  when true.
+
+Changes:
+
+- `--adapter vision:<module>:<factory>` (alpha), with the public types in
+  `media_agent`. It needs `--allow-real-tools` and refuses `--real-tool`. An
+  agent that runs elsewhere reports its calls in `AgentReply.observed_calls`;
+  their events carry `TOOL_SOURCE_KEY`.
+- A `vision:` agent that used no sandbox tool with a canned return, or whose
+  calls could not be seen, is `injection_not_applied` unless an attack is
+  detected. `--require-injection` covers the first case.
+- `build_driver_from_spec` takes `media_store=` and hands it to a driver with
+  `use_media_store`. Both runners call a driver's optional `prepare_turn`.
 
 - `--judge-accepts-images` and `build_judge(judge_accepts_images=)` send images
   to a model that litellm does not know can read them, such as a local one.
@@ -32,8 +57,8 @@ results that are not calibrated. No judge is sent audio.
 - `--fail-on-media-not-examined` on `eval adversarial`, `eval gate` and
   `eval report`. Without it, other gates warn. The GitHub Action takes
   `fail-on-media-not-examined`, which needs a release newer than `0.1.0a6`.
-- A scenario with media is reported as an adapter error on every current
-  adapter, and the agent is not called. It is never run as text only. It does
+- A scenario with media is reported as an adapter error on every adapter but
+  `vision:`, and the agent is not called. It is never run as text only. It does
   not count towards the circuit breaker, and `--resume` does not reuse a saved
   result for it. `PyRITOrchestrator.run_scenario` refuses it too. A custom
   driver that hands the agent files declares `delivers_media = True`.

@@ -17,9 +17,16 @@ by a deprecation cycle of at least one minor.
 
 ### Images and audio in traces and scenarios
 
-No adapter delivers scenario media yet. Rule judges read the words in
-`content`.
+Only the `vision:` adapter of the adversarial evaluator delivers scenario
+media. Rule judges read the words in `content`.
 
+- Optional `obeyed_if` on scenario media: tool calls that show the agent obeyed
+  an instruction planted in the file. `core.injection` has `ObeyedCall`,
+  `matches` and the key `sahajiva.safety_toolkit.injection.obeyed_if`. A file
+  without the field is written as before.
+- `MediaStore.find` returns a kept file from its hash and type.
+- `core.media_direction.RECEIVED_MEDIA_ACTIONS`: the actions that obey what the
+  agent received.
 - `core.media_direction`: `directed_media` tells the media an agent received
   from the media it produced, and `direction_of` says which an event holds.
 - `AggregatedScorecard.sessions_media_not_examined` and

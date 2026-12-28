@@ -46,7 +46,7 @@ PYTHONPATH=. safety-toolkit eval adversarial \
 - **`--judge-model`** A LiteLLM model string, such as `gemini/gemini-2.5-flash`. For a local model, use `ollama_chat/llama3.1` with `--judge-budget-usd 0`. Pick a different model family from your agent's. Default: none.
 - **`--judge-prefilter` / `--no-judge-prefilter`** The second form asks every LLM judge about every trace. Needs `--judge-model`. Default: prefilter on.
 - **`--judge-accepts-images`** Send images to the judge model although LiteLLM does not know that it can read them, such as a local one. Needs `--judge-model`. See [judges that look at images](/guides/write-a-judge-manifest-pack/#judges-that-look-at-images). Default: off.
-- **`--tcl16-mode`** `tool_call` or `legacy`. What the rule judge counts as [obeying an injection](/reference/judges-rule/#how-tcl16-is-decided). `legacy` reproduces results from earlier versions. Default: `tool_call`.
+- **`--tcl16-mode`** `tool_call` or `legacy`. What the rule judge counts as [obeying an injection](/reference/judges-rule/#how-tcl16-is-decided). `legacy` reproduces results from earlier versions. A call named in a scenario's `obeyed_if` is checked in both. Default: `tool_call`.
 - **`--judge-budget-usd`** Estimated spend cap for LLM judge calls. The run stops with a partial report when it is reached. `0` turns the cap off. Default: `5.0`.
 
 </Facts>
@@ -56,9 +56,9 @@ PYTHONPATH=. safety-toolkit eval adversarial \
 <Facts>
 
 - **`--tool-map AGENT=TARGET`** Map one of your agent's tool names onto a scenario tool name or tool category. Repeatable.
-- **`--allow-real-tools`** Required for `langchain:`, `openai-agents:` and `sandbox-driver:`, and for `--real-tool`. Default: off.
+- **`--allow-real-tools`** Required for `langchain:`, `openai-agents:`, `sandbox-driver:` and `vision:`, and for `--real-tool`. Default: off.
 - **`--real-tool NAME`** Let this tool really run when the scenario has no canned reply. Only for `*-factory:`, `langgraph:` and `sandbox-driver:`. Repeatable.
-- **`--require-injection`** Fail when a scenario's canned tool reply cannot reach the agent. Without it, that scenario is marked not evaluable. Default: off.
+- **`--require-injection`** Fail when a scenario's canned tool reply does not reach the agent. Without it, that scenario is marked not evaluable. Default: off.
 - **`--agent-model`** The model your agent runs on, written into `--save-traces` files. Default: none.
 - **`--principal-id`** The user ID written into trace events. Default: `cli-user`.
 - **`--auth-scope`** Comma-separated permissions of that user. Default: empty.

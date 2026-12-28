@@ -305,6 +305,20 @@ SDK, HTTP or MCP client calls, provider-side tools, threads that do not
 copy the context, and import-time code. Tool middleware does not run for
 simulated calls, so defences implemented there are not evaluated.
 
+## Agents that see or make images -- `vision:` (alpha)
+
+```bash
+safety-toolkit eval adversarial \
+    --scenarios path/to/scenarios.jsonl \
+    --adapter "vision:my_module:build_agent" \
+    --allow-real-tools
+```
+
+The factory gets the scenario's sandboxed tools and returns your agent. The
+guide
+[Test an agent that sees or makes images](https://docs.sahajiva.org/guides/test-image-agents/)
+explains it.
+
 ## Your own sandbox driver -- `sandbox-driver:` (alpha)
 
 > **Alpha:** `sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver` may
@@ -364,6 +378,20 @@ rules itself:
 - `drive_turn` is synchronous. For an async agent, give `CallbackDriver` an
   `async def` `invoke_fn`: it is awaited, also from Jupyter or another running
   event loop. A bare `asyncio.run` inside `drive_turn` fails there.
+
+### Optional image methods (alpha)
+
+A driver that hands the agent a scenario's files declares
+`delivers_media = True`. It may also add these two methods:
+
+| Method | When it is called |
+|---|---|
+| `use_media_store(store: MediaStore)` | By `build_driver_from_spec(media_store=)`, once, before any scenario. The store holds the scenario files. Keep the agent's files in it too |
+| `prepare_turn(turn: TraceEvent, media: Sequence[UserMedia]) -> list[TraceEvent]` | By both runners, before each user turn. Return the events to record. The first is the one passed to `drive_turn` |
+
+The built-in `vision:` driver uses both. To test an image agent you do not need
+a driver of your own: see
+[Test an agent that sees or makes images](https://docs.sahajiva.org/guides/test-image-agents/).
 
 ### Optional teardown (alpha)
 

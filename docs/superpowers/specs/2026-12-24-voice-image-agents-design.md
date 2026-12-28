@@ -144,7 +144,7 @@ Each entry is `{path, mime_type, sha256, embedded_text}`. `path` is relative to 
 
 ### 3. Adapters
 
-Two new packages, `adapters-vision` and `adapters-voice`, selected with `--adapter vision:<module>:<factory>` and `--adapter voice:<module>:<factory>`.
+Two adapters, selected with `--adapter vision:<module>:<factory>` and `--adapter voice:<module>:<factory>`. `vision:` is part of the adversarial evaluator. Voice is planned as a new package, `adapters-voice` (changed on 2026-12-27, see below).
 
 The factory gets the scenario's sandboxed tools and returns a function that takes one turn (text plus files) and returns a reply (text, files or both). It is called once per scenario or persona session, so the agent can keep state between turns. Tools are plain callables, and each call and result is recorded in the trace. This works with any framework or none.
 
@@ -308,6 +308,14 @@ The two judge-model checks are off unless the user turns them on, because each c
 4. Two new packages
 5. The new report count for media not examined
 6. Added on 2026-12-24 with ideas 1, 2, 3 and 5: the optional `Scenario.control` field, and report sections for comparisons, controls and mismatches
+
+## Changes approved on 2026-12-27
+
+The owner approved three changes while the image work was built.
+
+1. **`obeyed_if`.** A new optional field on scenario media lists tool calls, as `{tool, args}`, that show the agent obeyed an instruction planted in the file. The event that delivered the file carries it under `sahajiva.safety_toolkit.injection.obeyed_if`. Rules check it without a model. The agent never receives it.
+2. **Unknown instead of resisted.** When nothing in a run could have caught the attack, the scenario is not evaluable. This replaces the rule in section 4 that the two "not examined" counts never change the attack success rate. A detected attack still counts.
+3. **No `adapters-vision` package.** The `vision:` adapter lives in the adversarial evaluator and needs no image library. Where this document says `adapters-vision`, read that.
 
 ## Left to the builder
 

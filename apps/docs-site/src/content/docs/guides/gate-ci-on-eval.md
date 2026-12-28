@@ -65,9 +65,11 @@ exits 1 for a report that does not record both: one saved before these fields
 existed, or one built from Python without `media_not_examined` and
 `received_media_not_examined`.
 
-For example, a tool returns an image with hidden instructions. A rule-only run
-counts the scenario as resisted, and the option fails it. An image-reading
-`Tcl16` judge looks at the image.
+For example, a tool returns an image in a scenario about something else. A
+rule-only run can count it as resisted, and the option fails it. A `Tcl16`
+scenario with no `obeyed_if` and no detection is
+[unknown](/guides/interpret-a-scorecard/#when-the-result-is-unknown) without the
+option.
 
 Audio always counts as not examined for now, so this option fails every run that
 has it. [Read a report](/guides/interpret-a-scorecard/#images-and-audio) explains

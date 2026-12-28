@@ -44,7 +44,8 @@ To sandbox a framework that has no built-in adapter, implement
 `SandboxDriver`. Select it with
 `--adapter sandbox-driver:my_module:build_driver --allow-real-tools`. The flag
 is required because the evaluator cannot check that your driver blocks tools.
-The package README lists the rules a driver must keep.
+The package README lists the rules a driver must keep, and the
+[optional methods for images](https://github.com/sahajiva/safety-toolkit/tree/main/packages/evaluators-adversarial#optional-image-methods-alpha).
 
 ```python
 from sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver import (
@@ -79,7 +80,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
 
 ## Adapter specs
 
-`--adapter` takes one of six prefixes. Every option of the command is on the
+`--adapter` takes one of seven prefixes. Every option of the command is on the
 [command line reference](/reference/cli/#safety-toolkit-eval-adversarial).
 
 <Facts>
@@ -90,6 +91,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
 - **`langchain:<module>:<agent>`** Names a LangChain agent that runs its real tools. Needs `--allow-real-tools`.
 - **`openai-agents:<module>:<agent>`** Names an OpenAI Agents SDK agent that runs its real tools. Needs `--allow-real-tools`.
 - **`sandbox-driver:<module>:<function>`** Names a `SandboxDriver` factory you wrote (alpha). Your code decides what runs. Needs `--allow-real-tools`, because the evaluator cannot check that it blocks tools.
+- **`vision:<module>:<function>`** Names a factory for an agent that sees and makes images (alpha). Needs `--allow-real-tools`. See [Test an agent that sees or makes images](/guides/test-image-agents/).
 
 </Facts>
 
@@ -117,11 +119,11 @@ The report's fields are explained in [Read a report](/guides/interpret-a-scoreca
 
 ## Images
 
-No adapter in this repository hands a scenario's files to the agent or keeps the
-files the agent produces. So the command line cannot judge an image your agent
-made. It counts it as [not examined](/guides/interpret-a-scorecard/#images-and-audio).
+From the command line, only the
+[`vision:` adapter](/guides/test-image-agents/) hands a scenario's images to the
+agent and keeps the images it makes.
 
-To judge generated images, write a driver and run it from Python. The driver,
+To do the same with your own driver from Python, the driver,
 the judge and the trace writer share one `MediaStore`. The driver puts each file
 in it and describes the file on the event:
 

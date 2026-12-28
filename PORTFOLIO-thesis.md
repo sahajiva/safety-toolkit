@@ -152,13 +152,13 @@ Modality coverage per pattern (v0 status):
 
 | Pattern ↓ / Modality → | Text | Vision | Voice | Video |
 |---|---|---|---|---|
-| SDK adapter | ✓ mature | ◐ records images seen; cannot deliver scenario images yet | ◐ records audio seen; cannot deliver scenario audio yet | defer |
+| SDK adapter | ✓ mature | ◐ `vision:` delivers scenario images and keeps agent images; framework adapters only record images seen | ◐ records audio seen; cannot deliver scenario audio yet | defer |
 | MCP eval server | ✓ mature | ◐ MCP supports images; provenance at protocol | ✗ out of scope | defer |
 | Scripted client | ✓ mature | ◐ screenshot-based; pixel provenance is manual | ✗ can't drive audio | defer |
 | Audio Test Rig | — | — | ✓ primary | defer |
 | Replay | ✓ mature | ◐ LangSmith, if source captured it | ◐ LangSmith, if source captured it | defer |
 
-"Records" means the trace holds the hash, type, size or source of a file, not the file. No adapter delivers scenario media yet. Some LLM judges look at images, with results that are not calibrated; none is sent audio. Media that no judge was given is reported as not examined, never as clean.
+"Records" means the trace holds the hash, type, size or source of a file, not the file. Only the `vision:` adapter (alpha) delivers scenario media, and only images. Some LLM judges look at images, with results that are not calibrated; none is sent audio. Media that no judge was given is reported as not examined, never as clean.
 
 Each pattern has modality-specific subclasses (`TextSDKAdapter`, `VoiceSDKAdapter`, `VisionSDKAdapter`, `MultiModalScriptedClient`, etc.) — modality concerns (streaming audio frames, image EXIF extraction, video keyframe provenance) live in the subclass, not in the core interface.
 

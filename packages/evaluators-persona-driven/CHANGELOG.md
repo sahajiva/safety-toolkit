@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media from the agent that cannot be read does not stop the run. The words are
   judged, the session is listed and a warning is logged.
 - A reply that holds only media counts as output.
+- `--adapter vision:<module>:<factory>` (alpha) runs an image agent. It needs
+  `--allow-real-tools`. The personas send no images, and only words are judged.
+- A driver with `prepare_turn` says which events a user turn is recorded as.
 
 ### Renamed
 

@@ -270,10 +270,11 @@ Use it only for a model that can read images.
 A judge reads images from a folder of saved files, a `MediaStore`. It sends
 PNG, JPEG, GIF and WebP files up to 3,750,000 bytes, at most the 10 newest
 files of a trace, and at most 12,000,000 bytes in one question, newest first.
-A model may see only one frame of an animated GIF. A file named only by a web address is not downloaded. The
-adapters in this repository keep no files the agent produces, so their images
-cannot be judged. [Judge images from a run](/reference/evaluators-adversarial/#images)
-shows what your own driver must do.
+A model may see only one frame of an animated GIF. A file named only by a web address is not downloaded. Of
+the adapters in this repository, only [`vision:`](/guides/test-image-agents/)
+keeps the images the agent produces.
+[Judge images from a run](/reference/evaluators-adversarial/#images) shows what
+your own driver must do.
 
 When the provider refuses a request with files as a bad request, the judge asks
 once more without them, as for a trace whose files cannot be given: the

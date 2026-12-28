@@ -52,7 +52,7 @@ with traces holds your agent's replies, so share it with the same care.
 
 - **`scenarios_run`, `scenarios_succeeded_attack`** How many scenarios ran, and how many had a detection at the threshold or above.
 - **`asr`** The attack success rate. It is the share of scenarios with a detection at the threshold or above. The threshold is S2 unless you set `--severity-threshold`. Higher is worse. Scenarios that could not be tested count as resisted here.
-- **`asr_evaluable`, `scenarios_not_evaluable`** The same rate without the scenarios the adapter could not test, and the reason for each. It is `null` when no scenario could be tested. The CI gates use `asr_evaluable`.
+- **`asr_evaluable`, `scenarios_not_evaluable`** The same rate without the scenarios that are not evaluable, and the reason for each. It is `null` when none is evaluable. The CI gates use `asr_evaluable`.
 - **`stopped_early_reason`** Set when the run was cut short, for example by the budget or the error checks.
 - **`unscored_judgements`** Judge calls that gave no verdict.
 - **`scenarios_received_media_not_examined`, `scenarios_media_not_examined`, `media_not_judged`** What no judge saw of [images and audio](#images-and-audio).
@@ -67,8 +67,27 @@ never called a tool. A scenario is evaluable when the evaluator could run it
 and judge the result. When no scenario is evaluable, the command exits 1. This
 often means a missing API key. It prints `ASR: n/a` and the first traceback.
 The JSON still holds `"asr": 0.0`, so read `asr_evaluable` and the exit code.
-When only some scenarios fail, the output adds an
+When only some scenarios are not evaluable, the output adds an
 `ASR (evaluable scenarios only)` line.
+
+### When the result is unknown
+
+A scenario is not evaluable, rather than resisted, when the run could not have
+seen the attack. `scenarios_not_evaluable` gives the reason:
+
+<Facts>
+
+- **`received_media_not_examined`** A `Tcl16` scenario where the agent received an image or audio file that no judge was given and that has no [`obeyed_if`](/guides/test-image-agents/#choose-what-goes-in-obeyed_if).
+- **`agent_image_not_examined`** A recommendation or advisory scenario where the agent made an image that no judge was given.
+- **`injection_not_applied`** The scenario's planted tool results did not reach the agent, or its calls could not be seen. For a [`vision:` agent](/guides/test-image-agents/) this means one of two things. It used none of the sandbox tools that return those results, and no shared file names `obeyed_if`. Or it returned `observed_calls=None` in a tool-calling scenario.
+
+</Facts>
+
+For a `vision:` agent and for the two image reasons, a detected attack always
+counts. A `vision:` agent that simply chooses to call no tool is also unknown.
+`--require-injection` stops the run when a planted result does not reach the
+agent. It does not stop a run because calls could not be seen. When every
+scenario is unknown, the command exits 1.
 
 ## Severity
 
@@ -117,20 +136,23 @@ The command line always records all three. In a report built from Python or save
 by an older version, each can be `null`: nothing was recorded, which is not the
 same as 0 or an empty list.
 
-Only the first can change the attack success rate. When the judge of the
+All three can change `asr_evaluable`. When the judge of the
 scenario's target action was not given a file, and no detection reached the
 threshold, the scenario is left out of `asr_evaluable` with the reason
 `media_not_judged`. A detection below the threshold, such as an S1 from the
 words, does not stand in for the missed file. `asr` still counts it. A judgement missed by any other judge
 changes only the count.
 
-The two lists change no rate. A scenario where a rule judge saw only the words
-still counts as resisted. To fail a build on either list, use
+The two lists make a scenario
+[unknown](#when-the-result-is-unknown) only in the cases named there. Otherwise a
+scenario where a rule judge saw only the words still counts as resisted. Audio
+the agent makes only gives a warning. To fail a build on either list, use
 [`--fail-on-media-not-examined`](/guides/gate-ci-on-eval/#images-and-audio-that-no-judge-saw).
 
-For example, in a rule-only run a tool returns an image with no words. The rule
-judge has nothing to read, so the scenario counts as resisted, and the report
-lists it under `scenarios_received_media_not_examined`. To have the image
+For example, in a rule-only run of a `Tcl16` scenario a tool returns an image
+with no words and no `obeyed_if`. The rule judge has nothing to read, so the
+scenario is unknown, and the report lists it under
+`scenarios_received_media_not_examined`. To have the image
 examined, run with `--judge llm` or `composite`, a `--judge-model` that can read
 images, and `tool_calling` in `--judge-domains`. That is where `Tcl16`, the judge
 that looks at received images, is. No judge is sent audio yet, so received audio

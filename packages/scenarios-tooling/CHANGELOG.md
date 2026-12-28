@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Images and audio in scenarios
 
-No adapter delivers these files to an agent yet.
+Only the `vision:` adapter of the adversarial evaluator delivers these files,
+and only images.
 
 - `input.user_media` and `bindings.<tool>.media` name image and audio files
   beside the scenario file. See the README.
@@ -19,6 +20,7 @@ No adapter delivers these files to an agent yet.
 - `validate_file` and `validate_directory` report a file that fails as
   `media.file-invalid`.
 - New: `scenario_media` and `read_scenario_media`.
+- A media entry takes an optional `obeyed_if` list of `{tool, args}`.
 
 ### Renamed
 

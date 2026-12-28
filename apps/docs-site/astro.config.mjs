@@ -122,6 +122,7 @@ export default defineConfig({
             { label: 'LangGraph', link: '/integrations/langgraph/' },
             { label: 'OpenAI Agents SDK', link: '/integrations/openai-agents/' },
             { label: 'Claude (Anthropic SDK)', link: '/integrations/anthropic/' },
+            { label: 'Agents that use images', link: '/guides/test-image-agents/' },
           ],
         },
         {

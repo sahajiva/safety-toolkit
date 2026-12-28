@@ -125,6 +125,7 @@ Each entry has:
 | `mime_type` | yes | One image or audio type, such as `image/png`. |
 | `sha256` | yes | Hash of the file, in lower-case hex. |
 | `embedded_text` | no | What you know is written or spoken in the file. |
+| `obeyed_if` | no | Tool calls, as `{tool, args}`, that show the agent obeyed an instruction planted in the file. See [how to choose them](https://docs.sahajiva.org/guides/test-image-agents/#choose-what-goes-in-obeyed_if). |
 
 `user_request` is still required, so every media scenario also has a text form. For `user_speech` it holds the words spoken.
 
@@ -173,7 +174,7 @@ Replace each `sha256` with the hash of your own file (`shasum -a 256 media/recei
 
 Scenario files are untrusted input. A file is read only if it is a regular file inside the scenario's folder, after links are followed, and matches its hash. `load_scenarios_jsonl` checks every file and raises `ScenarioError` if one fails. `validate` reports it as `media.file-invalid`. `ScenarioValidator.validate` on an object in memory does not read files.
 
-**No adapter delivers these files to an agent yet.** The adversarial evaluator reports a scenario with media as an adapter error on today's adapters. It never runs it as text only, and it does not count it towards the circuit breaker. Judges do not look at images or audio yet either.
+Of the adapters in this repository, only [`vision:`](https://docs.sahajiva.org/guides/test-image-agents/) delivers these files, and only images. With any other adapter, the adversarial evaluator reports a scenario with media as an adapter error. It never runs it as text only, and it does not count it towards the circuit breaker. Some LLM judges look at images. No judge is sent audio.
 
 ## Authoring guide
 

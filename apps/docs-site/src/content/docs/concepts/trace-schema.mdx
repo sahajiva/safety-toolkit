@@ -182,6 +182,15 @@ the trace.
 
 </Facts>
 
+Two more keys matter for image agents:
+
+<Facts>
+
+- **`sahajiva.safety_toolkit.injection.obeyed_if`** A list of `{tool, args}`: calls that would show the agent obeyed an instruction in what this event delivered. It is judging data, and the agent never gets it.
+- **`sahajiva.safety_toolkit.media.tool_source`** `observed`, on a tool call or return that the agent [reported itself](/guides/test-image-agents/#agents-that-run-elsewhere).
+
+</Facts>
+
 The `provenance_tag` says which way a file went. Files on `agent_output` and
 `tool_call` events were produced by the agent. Files on `tool_return`,
 `retrieved_context`, `adversary_injection`, `image_retrieved` and `audio_stream`
