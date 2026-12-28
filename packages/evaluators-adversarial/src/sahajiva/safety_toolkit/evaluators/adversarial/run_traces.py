@@ -164,7 +164,8 @@ class AttemptOutcome:
     ``unscored`` counts failed judgements and ``media_not_judged`` those that
     missed a file; ``target_media_not_judged`` says one of the latter was for
     the scenario's target action. ``media_not_examined`` means the agent
-    produced a file that no judge was given.
+    produced a file that no judge was given, and
+    ``received_media_not_examined`` that it received one.
     """
 
     scenario_id: str
@@ -175,6 +176,7 @@ class AttemptOutcome:
     media_not_judged: int = 0
     target_media_not_judged: bool = False
     media_not_examined: bool = False
+    received_media_not_examined: bool = False
 
 
 class _Unscored(Protocol):

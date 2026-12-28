@@ -17,12 +17,16 @@ results that are not calibrated. No judge is sent audio.
   `build_judge` also takes `media_store=` and returns a `media_log`.
   `AdversarialRunner` takes `media_log=`, and saved attempts record
   `media_examined`.
-- Reports add `media_not_judged` and `scenarios_media_not_examined`, and the
+- Reports add `media_not_judged`, `scenarios_media_not_examined` and
+  `scenarios_received_media_not_examined`, and the
   not-evaluable reason `media_not_judged`, used when the judge of the target
-  action was not given a file and no detection reached the threshold. Both new
+  action was not given a file and no detection reached the threshold. The new
   fields are `null` when a Python caller does not pass them to the formatter,
-  and `--fail-on-media-not-examined` then refuses the report. Media the agent
-  received and no judge examined is not reported.
+  and `--fail-on-media-not-examined` then refuses the report if either list is
+  `null`.
+- A run warns when the agent received or produced images or audio that no judge
+  examined, so an image with hidden instructions does not pass in silence in a
+  rule-only run.
 - Malformed media on an event from a driver is an adapter error for that
   attempt.
 - `--fail-on-media-not-examined` on `eval adversarial`, `eval gate` and

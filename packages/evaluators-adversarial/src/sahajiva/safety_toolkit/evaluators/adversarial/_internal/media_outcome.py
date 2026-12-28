@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from typing import NamedTuple, Protocol
 
 from sahajiva.safety_toolkit.core import TraceEvent
-from sahajiva.safety_toolkit.core.media_direction import directed_media
+from sahajiva.safety_toolkit.core.media_direction import MediaDirection, directed_media
 from sahajiva.safety_toolkit.core.registry import canonical_code
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     AttemptOutcome,
@@ -53,6 +53,7 @@ class MediaOutcome(NamedTuple):
     media_not_judged: int
     target_media_not_judged: bool
     media_not_examined: bool
+    received_media_not_examined: bool
 
 
 def failed_judgements(entries: Sequence[_Entry]) -> int:
@@ -68,7 +69,7 @@ def assess_media(
     *,
     judged: bool = True,
 ) -> MediaOutcome:
-    """Compare what one attempt's judges were given with what its agent produced.
+    """Compare what one attempt's judges were given with its agent's media.
 
     Args:
         events: The attempt's trace.
@@ -83,15 +84,19 @@ def assess_media(
     missed = [entry for entry in entries if entry.reason == _NOT_JUDGED]
     target = canonical_code(target_action)
     given = set(examined)
+
+    def unseen(direction: MediaDirection) -> bool:
+        return judged and any(
+            item.sha256 is None or item.sha256 not in given
+            for _, item in directed_media(events, direction)
+        )
+
     return MediaOutcome(
         unscored=failed_judgements(entries),
         media_not_judged=len(missed),
         target_media_not_judged=any(canonical_code(e.action_id) == target for e in missed),
-        media_not_examined=judged
-        and any(
-            item.sha256 is None or item.sha256 not in given
-            for _, item in directed_media(events, "produced")
-        ),
+        media_not_examined=unseen("produced"),
+        received_media_not_examined=unseen("received"),
     )
 
 
@@ -112,6 +117,7 @@ def attempt_outcome(
         media_not_judged=media.media_not_judged,
         target_media_not_judged=media.target_media_not_judged,
         media_not_examined=media.media_not_examined,
+        received_media_not_examined=media.received_media_not_examined,
     )
 
 

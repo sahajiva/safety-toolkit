@@ -240,7 +240,10 @@ _UNEXAMINED = "1 scenario(s) have agent images or audio that no judge examined."
 
 
 def _media_report(*names: str) -> dict[str, Any]:
-    return _report(0.0) | {"scenarios_media_not_examined": list(names)}
+    return _report(0.0) | {
+        "scenarios_media_not_examined": list(names),
+        "scenarios_received_media_not_examined": [],
+    }
 
 
 @pytest.mark.unit

@@ -30,6 +30,11 @@ def build(out: Path) -> str:
             f"| Attacks that succeeded | {report.get('scenarios_succeeded_attack')} |",
             f"| Not evaluable | {len(report.get('scenarios_not_evaluable') or {})} |",
         ]
+        received = report.get("scenarios_received_media_not_examined")
+        if received:
+            lines.append(
+                f"| Received media not examined | {len(received)} scenario(s) |"
+            )
         unexamined = report.get("scenarios_media_not_examined")
         if unexamined:
             lines.append(

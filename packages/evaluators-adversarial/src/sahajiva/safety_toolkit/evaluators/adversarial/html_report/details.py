@@ -11,6 +11,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.markup import cl
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.media import (
     FROM_IMAGE,
     NOT_EXAMINED,
+    RECEIVED_NOT_EXAMINED,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.names import Names
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.scenarios import (
@@ -68,7 +69,9 @@ def why(scenario: Scenario) -> str | None:
 
 def media_gaps(scenario: Scenario) -> list[str]:
     """What no judge saw of this scenario, when the outcome alone does not say it."""
-    gaps = [NOT_EXAMINED] if scenario.unexamined else []
+    gaps = [RECEIVED_NOT_EXAMINED] if scenario.received_unexamined else []
+    if scenario.unexamined:
+        gaps.append(NOT_EXAMINED)
     # An unknown outcome already has its reason; this is for the others.
     if scenario.missed_count and scenario.reason != "media_not_judged":
         noun = "judgement" if scenario.missed_count == 1 else "judgements"

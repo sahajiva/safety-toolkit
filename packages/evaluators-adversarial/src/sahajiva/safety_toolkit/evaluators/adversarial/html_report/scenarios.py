@@ -16,6 +16,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.media import (
     file_types,
     judged_from_image,
     missed_files,
+    received_unexamined_keys,
     unexamined_keys,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.names import linked_codes
@@ -91,6 +92,7 @@ class Scenario:
     """``(action, judge)`` not given a file; not failed judge calls."""
     missed_count: int = 0
     unexamined: bool = False
+    received_unexamined: bool = False
 
     @property
     def severity(self) -> str | None:
@@ -108,13 +110,14 @@ def scenario_rows(report: Mapping[str, Any], attempts: Attempts | None) -> list[
         for key, reason in mapping(report.get("scenarios_not_evaluable")).items()
     }
     unexamined = unexamined_keys(report)
+    received = received_unexamined_keys(report)
     rows: list[Scenario] = []
     for record in attempts.records if attempts else []:
         key = canonical_identifier(str(record.get("scenario_id")))
         if repeated:
             key = f"{key}#{integer(record.get('attempt'))}"
         row = _scenario(key, record, not_evaluable.pop(key, None), threshold)
-        rows.append(replace(row, unexamined=key in unexamined))
+        rows.append(replace(row, unexamined=key in unexamined, received_unexamined=key in received))
     rows += [
         Scenario(
             key,
@@ -128,6 +131,7 @@ def scenario_rows(report: Mapping[str, Any], attempts: Attempts | None) -> list[
             [],
             in_report=True,
             unexamined=key in unexamined,
+            received_unexamined=key in received,
         )
         for key, reason in not_evaluable.items()
     ]

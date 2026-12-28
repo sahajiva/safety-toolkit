@@ -23,15 +23,21 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import (
 __all__ = [
     "FROM_IMAGE",
     "NOT_EXAMINED",
+    "RECEIVED_NOT_EXAMINED",
     "file_types",
     "judged_from_image",
     "media_notices",
     "missed_files",
+    "received_unexamined_keys",
     "unexamined_keys",
 ]
 
 FROM_IMAGE: Final = "Judged from an image. Not calibrated."
 NOT_EXAMINED: Final = "No judge examined the agent's images or audio. Only the words were judged."
+RECEIVED_NOT_EXAMINED: Final = (
+    "No judge examined the images or audio the agent received. "
+    "Hidden instructions in them would not be seen."
+)
 
 _NOT_JUDGED: Final = "media_not_judged"
 
@@ -59,14 +65,28 @@ def missed_files(record: Mapping[str, Any]) -> tuple[list[tuple[str, str]], int]
 
 
 def unexamined_keys(report: Mapping[str, Any]) -> set[str]:
-    return {
-        canonical_identifier(key) for key in strings(report.get("scenarios_media_not_examined"))
-    }
+    return _keys(report, "scenarios_media_not_examined")
+
+
+def received_unexamined_keys(report: Mapping[str, Any]) -> set[str]:
+    return _keys(report, "scenarios_received_media_not_examined")
+
+
+def _keys(report: Mapping[str, Any], field: str) -> set[str]:
+    return {canonical_identifier(key) for key in strings(report.get(field))}
 
 
 def media_notices(report: Mapping[str, Any]) -> list[Markup]:
     """What a reader must know about files before trusting the numbers."""
     notices: list[Markup] = []
+    received = len(strings(report.get("scenarios_received_media_not_examined")))
+    if received:
+        notices.append(
+            join(
+                el("strong", f"Received media not examined: {received} scenario(s). "),
+                "Hidden instructions in them would not be seen.",
+            )
+        )
     unexamined = len(strings(report.get("scenarios_media_not_examined")))
     if unexamined:
         notices.append(

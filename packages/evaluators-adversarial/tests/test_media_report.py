@@ -267,6 +267,7 @@ def test_a_caller_that_says_nothing_about_media_records_nothing() -> None:
     report = _format([_card("a")])
 
     assert report.scenarios_media_not_examined is None
+    assert report.scenarios_received_media_not_examined is None
     assert report.media_not_judged is None
     result = _gate(json.loads(report.model_dump_json()))
     assert result.exit_code == 1
@@ -274,7 +275,9 @@ def test_a_caller_that_says_nothing_about_media_records_nothing() -> None:
 
 
 def test_a_caller_that_says_no_media_was_missed_records_that() -> None:
-    report = _format([_card("a")], media_not_examined=[], media_not_judged=0)
+    report = _format(
+        [_card("a")], media_not_examined=[], received_media_not_examined=[], media_not_judged=0
+    )
 
     assert (report.scenarios_media_not_examined, report.media_not_judged) == ([], 0)
     assert _gate(json.loads(report.model_dump_json())).exit_code == 0
@@ -283,6 +286,7 @@ def test_a_caller_that_says_no_media_was_missed_records_that() -> None:
 def test_loading_an_old_report_does_not_add_the_claim() -> None:
     saved = json.loads(_format([_card("a")]).model_dump_json())
     del saved["scenarios_media_not_examined"], saved["media_not_judged"]
+    del saved["scenarios_received_media_not_examined"]
 
     again = json.loads(AdversarialEvalReport.model_validate(saved).model_dump_json())
 

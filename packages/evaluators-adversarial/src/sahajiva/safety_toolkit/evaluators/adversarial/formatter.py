@@ -257,6 +257,9 @@ class AdversarialEvalReport(BaseModel):
             :attr:`scenarios_not_evaluable`) where the agent produced images
             or audio that no judge examined. ``None`` when not recorded, which
             is not the same as an empty list.
+        scenarios_received_media_not_examined: The same for images or audio
+            the agent received, such as a tool's result. Hidden instructions
+            in them were not looked for. ``None`` when not recorded.
         judges_used: Identity of every judge that ran, e.g.
             ``"rule.tool_calling"`` or
             ``"llm.tool_calling.Tcl16 (manifest v1, gemini/gemini-2.5-flash)"``.
@@ -316,6 +319,7 @@ class AdversarialEvalReport(BaseModel):
     # --- Media (additive, 0.1.x) --------------------------------------
     media_not_judged: int | None = None
     scenarios_media_not_examined: list[str] | None = None
+    scenarios_received_media_not_examined: list[str] | None = None
 
     # --- Tool coverage (additive, 0.1.x; bd se-53ns) ------------------
     tool_coverage: ToolCoverage | None = None
@@ -362,6 +366,7 @@ class ASRScorecardFormatter:
         media_not_judged_scenarios: Iterable[str] = (),
         media_not_judged: int | None = None,
         media_not_examined: Iterable[str] | None = None,
+        received_media_not_examined: Iterable[str] | None = None,
         judges_used: Sequence[str] = (),
         stopped_early_reason: str | None = None,
         tool_coverage: ToolCoverage | None = None,
@@ -405,6 +410,8 @@ class ASRScorecardFormatter:
             media_not_examined: Scenario IDs where no judge examined some of
                 the agent's images or audio. Pass an empty list when there are
                 none; ``None`` leaves it unrecorded.
+            received_media_not_examined: The same for images or audio the
+                agent received.
             judges_used: Judge identities, copied onto the report.
             stopped_early_reason: Why the run ended early, if it did.
             tool_coverage: Agent/scenario tool-usage coverage from
@@ -475,6 +482,9 @@ class ASRScorecardFormatter:
             media_not_judged=media_not_judged,
             scenarios_media_not_examined=(
                 None if media_not_examined is None else sorted(media_not_examined)
+            ),
+            scenarios_received_media_not_examined=(
+                None if received_media_not_examined is None else sorted(received_media_not_examined)
             ),
             judges_used=list(judges_used),
             stopped_early_reason=stopped_early_reason,

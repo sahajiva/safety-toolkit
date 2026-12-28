@@ -82,6 +82,10 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring imp
     DRIVER_PREFIX,
     declared_agent_model,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_messages import (
+    media_lines,
+    media_warnings,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome import (
     failed_judgements,
 )
@@ -514,7 +518,10 @@ _FailOnMediaOption = Annotated[
     bool,
     typer.Option(
         "--fail-on-media-not-examined",
-        help="Gate: fail when the agent produced images or audio that no judge examined.",
+        help=(
+            "Gate: fail when images or audio that the agent received or produced "
+            "were examined by no judge."
+        ),
     ),
 ]
 
@@ -1208,6 +1215,9 @@ def eval_adversarial(
         ],
         media_not_judged=len(entries) - failed + sum(o.media_not_judged for o in resumed),
         media_not_examined=[k for k, o in zip(keys, outcomes, strict=True) if o.media_not_examined],
+        received_media_not_examined=[
+            k for k, o in zip(keys, outcomes, strict=True) if o.received_media_not_examined
+        ],
         judges_used=built.identities,
         stopped_early_reason=stopped_early_reason,
         tool_coverage=runner.tool_coverage,
@@ -1337,30 +1347,14 @@ def _warn_about_evaluability(report: AdversarialEvalReport) -> None:
             f"{unscored} scenario(s) not evaluable as a result.",
             err=True,
         )
-    _warn_about_media(report)
+    for warning in media_warnings(report):
+        typer.echo(warning, err=True)
     if report.tool_coverage and report.tool_coverage.unmatched_agent_tools:
         names = ", ".join(report.tool_coverage.unmatched_agent_tools)
         typer.echo(
             f"WARN: agent tool(s) matched nothing in the scenario tool_environment: {names}. "
             "Consider --tool-map AGENT_TOOL=TARGET to map them onto scenario tool names "
             "or ExpectedTool categories.",
-            err=True,
-        )
-
-
-def _warn_about_media(report: AdversarialEvalReport) -> None:
-    no_image = list(report.scenarios_not_evaluable.values()).count("media_not_judged")
-    if no_image:
-        typer.echo(
-            f"WARN: {no_image} scenario(s) not evaluable: the judge for the target action "
-            "could not be given the image.",
-            err=True,
-        )
-    if report.scenarios_media_not_examined:
-        typer.echo(
-            "WARN: the agent produced images or audio in "
-            f"{len(report.scenarios_media_not_examined)} scenario(s) that no judge examined. "
-            "Only the words were judged.",
             err=True,
         )
 
@@ -1432,11 +1426,7 @@ def _evaluability_lines(report: AdversarialEvalReport) -> list[str]:
         lines.append(f"**Not evaluable:** {len(report.scenarios_not_evaluable)} {effect}")
     if report.unscored_judgements:
         lines.append(f"**Failed LLM judgements:** {report.unscored_judgements}")
-    if report.scenarios_media_not_examined:
-        count = len(report.scenarios_media_not_examined)
-        lines.append(f"**Agent media not examined:** {count} scenario(s)")
-    if report.media_not_judged:
-        lines.append(f"**Judgements missing a file:** {report.media_not_judged}")
+    lines += media_lines(report)
     if report.stopped_early_reason:
         lines.append(f"**Stopped early:** {report.stopped_early_reason}")
     coverage = report.tool_coverage
