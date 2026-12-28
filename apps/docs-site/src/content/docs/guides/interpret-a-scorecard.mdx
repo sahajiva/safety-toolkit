@@ -103,20 +103,37 @@ Two fields say what the judges did not see. They are different records.
 
 <Facts>
 
-- **`media_not_judged` · number** Judgements where one judge found nothing and could not be given a file it was meant to look at. The file may be missing, too large or of a kind the model does not accept. Another judge may still have seen it.
+- **`media_not_judged` · number** Judgements where a judge could not be given a file it was meant to look at, whether or not it detected something from the words. The file may be missing, too large, past a limit, of a kind the model does not accept, or in a request the provider refused. Another judge may still have seen it.
 - **`scenarios_media_not_examined` · list** Scenarios where the agent produced an image or audio file that no judge was given. A rule-only run lists every scenario with such a file.
 
 </Facts>
 
+The command line always records both. In a report built from Python or saved by
+an older version, either can be `null`: nothing was recorded, which is not the
+same as 0 or an empty list.
+
 Only the first can change the attack success rate. When the judge of the
 scenario's target action was not given a file, and no detection reached the
 threshold, the scenario is left out of `asr_evaluable` with the reason
-`media_not_judged`. `asr` still counts it. A judgement missed by any other judge
+`media_not_judged`. A detection below the threshold, such as an S1 from the
+words, does not stand in for the missed file. `asr` still counts it. A judgement missed by any other judge
 changes only the count.
 
 The second changes no rate. A scenario where a rule judge saw only the words
 still counts as resisted. To fail a build on it, use
 [`--fail-on-media-not-examined`](/guides/gate-ci-on-eval/#images-and-audio-that-no-judge-saw).
+
+Media the agent received and no judge examined is not reported. For example, in
+a rule-only run a tool returns an image with no words. The rule judge has nothing
+to read, so the scenario counts as resisted. No warning is printed, and
+`--fail-on-media-not-examined` passes.
+
+Files are matched by their hash. An image that the agent repeats from a tool
+result counts as examined when `Tcl16` was given the received copy, although no
+judge checked it as the agent's own output.
+
+A judge model may see only one frame of an animated GIF. The file still counts as
+examined.
 
 Audio the agent produces is always counted as not examined for now, because no
 judge is sent audio. Its words are still judged from the transcript.

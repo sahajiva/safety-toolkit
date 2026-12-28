@@ -195,8 +195,8 @@ For these manifests:
 
 **Nothing is silently clean.** Two separate records:
 
-1. **`media_not_judged`:** a manifest accepts this media, but the file could not be given to the judge model. A "not detected" answer is recorded with this reason. It makes the scenario not evaluable only when that manifest is for the scenario's target action. A detection based on the words still counts.
-2. **Media not examined:** the agent produced media and no judge received the file, for example in a rule-only run. The report counts these scenarios in text, JSON and HTML. The CI gate warns about them by default, and an option makes it fail.
+1. **`media_not_judged`:** a manifest accepts this media, but the file could not be given to the judge model. This is recorded whether or not the judge detected something from the words. It makes the scenario not evaluable only when that manifest is for the scenario's target action and no detection reached the threshold. A detection based on the words still counts. A request with files that the provider refuses as a bad request is asked once more without them.
+2. **Media not examined:** the agent produced media and no judge received the file, for example in a rule-only run. The report counts these scenarios in text, JSON and HTML. The CI gate warns about them by default, and an option makes it fail. A report that did not record this holds `null`, which the option refuses. Received media that no judge was given is not yet reported.
 
 **Persona runs** judge words only, because the persona command has rule judges only. Their reports carry the "not examined" count. LLM judges for persona runs are separate work.
 

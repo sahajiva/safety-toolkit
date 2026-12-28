@@ -117,7 +117,7 @@ The "by attack vector" rollup is unique to the adversarial evaluator: it groups 
 
 ### Images and audio (#32)
 
-`AdversarialEvalReport` also has `media_not_judged` (judgements where a judge found nothing and was not given a file) and `scenarios_media_not_examined` (agent media no judge was given). Only the first can leave a scenario out of `asr_evaluable`, when it is the target action's judge. The gate warns about the second, and `--fail-on-media-not-examined` fails on it. `build_judge` takes `media_store=` and `judge_accepts_images=`; `AdversarialRunner` takes `media_log=`.
+`AdversarialEvalReport` also has `media_not_judged` (judgements where a judge was not given a file, whether or not it detected something) and `scenarios_media_not_examined` (agent media no judge was given). Both are `null` when not recorded. Received media that no judge was given is not reported. Only the first can leave a scenario out of `asr_evaluable`, when it is the target action's judge. The gate warns about the second, and `--fail-on-media-not-examined` fails on it. `build_judge` takes `media_store=` and `judge_accepts_images=`; `AdversarialRunner` takes `media_log=`.
 
 ## 8. Tasks (decomposed)
 

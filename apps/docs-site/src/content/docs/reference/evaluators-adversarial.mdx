@@ -134,6 +134,13 @@ reply = TraceEvent(
 )
 ```
 
+An image from an image-generation tool arrives in a `tool_return` event, so it
+counts as received and only `Tcl16` looks at it. To have it judged as the agent's
+own, your driver must also put it on the agent's output event.
+
+When the media of an event from your driver is malformed, the attempt is an
+adapter error.
+
 `media_fields` and `MediaStore` are in
 `sahajiva.safety_toolkit.core.media`. Then pass the judge's ledger and media log
 to the runner:
@@ -159,7 +166,9 @@ runner = AdversarialRunner.with_driver(
 A scenario that names media files also needs `delivers_media = True` on the
 driver. Without it the scenario is an adapter error. When you build a report
 with `ASRScorecardFormatter` yourself, pass it the media results from
-`runner.attempt_outcomes`. Otherwise the report shows none.
+`runner.attempt_outcomes`, as `media_not_examined`, `media_not_judged` and
+`media_not_judged_scenarios`. Without them the report records nothing about
+media, and `--fail-on-media-not-examined` refuses it.
 
 The saved trace keeps the files in `traces.jsonl.media`. To judge them again
 without the agent:

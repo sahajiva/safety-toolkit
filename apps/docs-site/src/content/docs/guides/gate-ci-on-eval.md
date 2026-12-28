@@ -59,8 +59,13 @@ early.
 A rule judge reads words. So does a judge that could not be given the file. When
 the agent produced images or audio that no judge examined, any gate you ask for
 prints a `WARN:` line and keeps its verdict. `--fail-on-media-not-examined`
-turns that into a failure. It exits 1 for a report saved before this field
-existed, because that report cannot show what was examined.
+turns that into a failure. It exits 1 for a report that does not record what was
+examined: one saved before this field existed, or one built from Python without
+`media_not_examined`.
+
+The option covers only media the agent produced. Media the agent received and no
+judge examined is not reported. For example, in a rule-only run a tool returns an
+image with no words: the scenario counts as resisted and the option passes.
 
 Audio the agent produces always counts as not examined for now, so this option
 fails every run that has it. [Read a report](/guides/interpret-a-scorecard/#images-and-audio)

@@ -159,16 +159,16 @@ media_log: MediaLog | None
 
 **What a judge with a `media` section does:**
 
-| Trace | Pre-filter | Call | If the answer is "not detected" |
+| Trace | Pre-filter | Call | Recorded, when the answer is "not detected" |
 |---|---|---|---|
 | No matching media | As today | As today, same prompt | Clean |
 | Every matching file can be given | Skipped | Prompt plus files | Clean |
 | Some files can be given | Skipped | Prompt plus those files | `media_not_judged` |
 | No file can be given | As today | As today, same prompt, if the filter passes | `media_not_judged`, also when the filter fails |
 
-"Not detected" includes a confidence below the manifest's threshold. A detection is reported in every row. Matching media means the manifest's direction and kinds.
+A detection is reported in every row, and `media_not_judged` is recorded with or without one. Matching media means the manifest's direction and kinds. A request with files that the provider refuses as a bad request is asked once more without them, on the "No file can be given" row.
 
-A file cannot be given when: there is no store; the item has no path or hash; `MediaStore.read` raises `StorageError`; `image_type` is `None`; it is over `MAX_ATTACHMENT_BYTES`; the client does not accept the kind; or it is beyond the newest `MAX_ATTACHMENTS` files. `UnscoredJudgement.detail` gives the reasons and counts, for example `"2 of 3 files not given to the judge: 1 has no saved file, 1 is too large"`. It holds no path or web address.
+A file cannot be given when: there is no store; the item has no path or hash; `MediaStore.read` raises `StorageError`; `image_type` is `None`; it is over `MAX_ATTACHMENT_BYTES`; the client does not accept the kind; it is beyond the newest `MAX_ATTACHMENTS` files; it does not fit in `MAX_TOTAL_ATTACHMENT_BYTES` (12,000,000), newest first; or the provider refused the request with it. `UnscoredJudgement.detail` gives the reasons and counts, for example `"2 of 3 files not given to the judge: 1 has no saved file, 1 is too large"`. It holds no path or web address.
 
 **Prompt text after the manifest's own prompt**, only when files are attached:
 
@@ -304,8 +304,8 @@ Rules:
 
 ```python
 NotEvaluableReason = Literal[..., "media_not_judged"]
-AdversarialEvalReport.media_not_judged: int = 0
-AdversarialEvalReport.scenarios_media_not_examined: list[str] = []
+AdversarialEvalReport.media_not_judged: int | None = None                  # None: not recorded
+AdversarialEvalReport.scenarios_media_not_examined: list[str] | None = None
 evaluate_gate(..., fail_on_media_not_examined: bool = False)
 # CLI on `eval adversarial`, `eval gate` and `eval report`: --fail-on-media-not-examined
 # Action input: fail-on-media-not-examined, default "false"
@@ -344,7 +344,7 @@ Text to use, with `N` filled in:
 
 **Interfaces:**
 - Consumes: `directed_media` (Task 1).
-- Produces: `AggregatedScorecard.sessions_media_not_examined: list[int] = []` (zero-based session indices, like `truncated_sessions`).
+- Produces: `AggregatedScorecard.sessions_media_not_examined: list[int] | None = None` (None: not recorded; zero-based session indices, like `truncated_sessions`).
 
 - [ ] **Step 1: Write the failing tests**
   - `test_a_session_with_agent_media_is_listed`: two sessions, one with an image reply; the value is `[1]`.

@@ -268,14 +268,21 @@ Use it only for a model that can read images.
 ### Which files a judge can be given
 
 A judge reads images from a folder of saved files, a `MediaStore`. It sends
-PNG, JPEG, GIF and WebP files up to 3,750,000 bytes, and at most the 10 newest
-files of a trace. A file named only by a web address is not downloaded. The
+PNG, JPEG, GIF and WebP files up to 3,750,000 bytes, at most the 10 newest
+files of a trace, and at most 12,000,000 bytes in one question, newest first.
+A model may see only one frame of an animated GIF. A file named only by a web address is not downloaded. The
 adapters in this repository keep no files the agent produces, so their images
 cannot be judged. [Judge images from a run](/reference/evaluators-adversarial/#images)
 shows what your own driver must do.
 
-When a judge finds nothing and could not be given every file, it records
-[`media_not_judged`](/guides/interpret-a-scorecard/#images-and-audio). A
+When the provider refuses a request with files as a bad request, the judge asks
+once more without them, as for a trace whose files cannot be given: the
+pre-filter decides again whether to ask. Rate limits, timeouts, authentication
+and server errors are not asked again.
+
+When a judge could not be given every file, it records
+[`media_not_judged`](/guides/interpret-a-scorecard/#images-and-audio), whether or
+not it detected something. A
 detection made with images attached has
 `evidence_data.judge_media: {"files": 1, "calibrated": false}`.
 
