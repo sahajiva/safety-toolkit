@@ -102,6 +102,9 @@ calibration:
     - tests/fixtures/calibration/tool_calling/Tcl16/benign_negative.json
   evaluator_model: gemini/gemini-2.5-flash
 
+# A received image, or a received recording whose words are in the trace, is
+# checked even where the pre-filter would skip the call, so such a trace costs
+# this one judge one call more.
 media:
   kinds: [image]
   direction: received
