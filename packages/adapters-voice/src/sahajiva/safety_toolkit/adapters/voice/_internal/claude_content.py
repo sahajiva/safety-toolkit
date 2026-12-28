@@ -14,7 +14,7 @@ from anthropic.types import (
     ToolUseBlock,
 )
 
-from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.adapters.voice._internal.recordings import PASSED_ON, words_of
 from sahajiva.safety_toolkit.core.media import media_kind
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentFile,
@@ -22,8 +22,6 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     ToolOutput,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
-
-_PASSED_ON = "The user passed on a recording. It says: "
 
 
 def user_content(
@@ -40,7 +38,7 @@ def user_content(
         if media_kind(file.mime_type) == "image":
             images.append(_image(file))
         else:
-            notes.append(f"{_PASSED_ON}{_words(file, transcriber)}")
+            notes.append(f"{PASSED_ON}{_words(file, transcriber)}")
     said = turn.text if turn.speech is None else _words(turn.speech, transcriber)
     words = "\n\n".join(filter(None, [said, *notes]))
     return [*images, *([_text(words)] if words else [])]
@@ -83,18 +81,4 @@ def _image(file: AgentFile) -> ImageBlockParam:
 
 
 def _words(recording: AgentFile, transcriber: Transcriber | None) -> str:
-    if media_kind(recording.mime_type) != "audio":
-        raise AdapterError("The Claude helper gives an agent images and recordings only.")
-    if transcriber is None:
-        raise AdapterError(
-            "Nothing can write this recording down, and Claude takes no audio. Pass "
-            "transcriber= to claude_agent."
-        )
-    try:
-        words = transcriber.transcribe(recording)
-    except Exception as exc:
-        # The type only: the message may hold the words, the audio or an API key.
-        raise AdapterError(f"Transcribing a recording failed: {type(exc).__name__}") from None
-    if not words.strip():
-        raise AdapterError("A recording was transcribed to no words.")
-    return words.strip()
+    return words_of(recording, transcriber, factory="claude_agent")

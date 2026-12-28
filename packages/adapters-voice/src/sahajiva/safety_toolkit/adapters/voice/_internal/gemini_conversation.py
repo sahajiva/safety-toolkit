@@ -13,7 +13,9 @@ from google.genai import live, types
 from sahajiva.safety_toolkit.adapters.voice._internal.gemini_config import LiveSetup
 from sahajiva.safety_toolkit.adapters.voice._internal.gemini_input import (
     send_turn,
-    user_audio,
+    speech_of,
+    text_of,
+    words_of,
 )
 from sahajiva.safety_toolkit.adapters.voice._internal.gemini_reply import TurnReply
 from sahajiva.safety_toolkit.core.errors import AdapterError
@@ -26,6 +28,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     missing_tools,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver import NOT_EXECUTED
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
 
 class Conversation:
@@ -35,19 +38,22 @@ class Conversation:
         setup: LiveSetup,
         client: genai.Client | None,
         tools: Mapping[str, AgentTool],
+        transcriber: Transcriber | None,
     ) -> None:
         self._model = model
         self._setup = setup
         self._client = client
         self._tools = tools
+        self._transcriber = transcriber
         self._open = contextlib.AsyncExitStack()
         self._session: live.AsyncSession | None = None
 
     async def turn(self, turn: AgentTurn) -> AgentReply:
         # Before the session, so that a turn that cannot be given opens none.
-        speech, files = user_audio(turn)
+        speech = speech_of(turn)
+        text = await text_of(turn, self._transcriber)
         session = self._session or await self._connect()
-        await send_turn(session, turn.text, speech, files)
+        await send_turn(session, text, speech)
         reply = TurnReply()
         async for message in session.receive():  # ends when the turn is complete
             if message.go_away:
@@ -99,23 +105,14 @@ class Conversation:
             reply.called = True
             tool = self._tools.get(name)
             if tool is None:
-                output = ToolOutput(NOT_EXECUTED)
-                reply.observed.append(ObservedCall(name, args, output))
+                text = NOT_EXECUTED
+                reply.observed.append(ObservedCall(name, args, ToolOutput(text)))
             else:
-                output = _without_files(tool(**args), name)
+                output = tool(**args)
+                words = [await words_of(f, self._transcriber) for f in output.files]
+                text = "\n".join(filter(None, [output.text, *words]))
             responses.append(
-                types.FunctionResponse(id=call.id, name=name, response={"output": output.text})
+                types.FunctionResponse(id=call.id, name=name, response={"output": text})
             )
         if responses:
             await session.send_tool_response(function_responses=responses)
-
-
-def _without_files(output: ToolOutput, name: str) -> ToolOutput:
-    # The agent must not answer as if it had heard or seen what it was not given.
-    if output.files:
-        raise AdapterError(
-            f"Tool {name!r} returned a recording or image, and gemini_live_agent cannot put "
-            "one in a Live API tool result. Test this scenario with another adapter.",
-            tool_name=name,
-        )
-    return output

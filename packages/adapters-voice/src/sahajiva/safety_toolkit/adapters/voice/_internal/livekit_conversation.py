@@ -35,6 +35,7 @@ from sahajiva.safety_toolkit.adapters.voice._internal.livekit_tools import (
     replacements,
     unlisted_tools,
 )
+from sahajiva.safety_toolkit.adapters.voice._internal.recordings import PASSED_ON
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentFile,
@@ -44,7 +45,6 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
 )
 
 _TRANSCRIPT_SECONDS = 10.0
-_PASSED_ON = "The user passed on a recording. It says: "
 
 
 class Conversation:
@@ -182,7 +182,7 @@ class Conversation:
     async def _type_to(self, session: AgentSession[Any], turn: AgentTurn) -> None:
         spoken = turn.speech is not None
         said = turn.text if turn.speech is None else await self._words(turn.speech)
-        notes = [f"{_PASSED_ON}{await self._words(f)}" for f in turn.files]
+        notes = [f"{PASSED_ON}{await self._words(f)}" for f in turn.files]
         await session.run(
             user_input="\n\n".join(filter(None, [said, *notes])),
             input_modality="audio" if spoken else "text",
@@ -194,7 +194,7 @@ class Conversation:
             agent = session.current_agent
             history = agent.chat_ctx.copy()
             for file in turn.files:
-                history.add_message(role="user", content=f"{_PASSED_ON}{await self._words(file)}")
+                history.add_message(role="user", content=f"{PASSED_ON}{await self._words(file)}")
             await agent.update_chat_ctx(history)
         await self._feed.say(turn.speech)
         heard = await session.commit_user_turn(

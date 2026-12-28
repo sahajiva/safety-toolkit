@@ -10,9 +10,14 @@ from typing import Any
 from livekit import rtc
 from livekit.agents import stt
 
+from sahajiva.safety_toolkit.adapters.voice._internal import recordings
 from sahajiva.safety_toolkit.adapters.voice._internal.livekit_audio import RATE, pcm_of
+from sahajiva.safety_toolkit.adapters.voice._internal.recordings import (
+    check_audio,
+    checked,
+    failed,
+)
 from sahajiva.safety_toolkit.core.errors import AdapterError
-from sahajiva.safety_toolkit.core.media import media_kind
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import AgentFile
 from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
@@ -26,28 +31,24 @@ async def words_of(
         AdapterError: It is not audio, nothing can read it, reading it failed,
             or no words came of it.
     """
-    if media_kind(recording.mime_type) != "audio":
-        raise AdapterError("The LiveKit helper gives an agent recordings, not images.")
-    if transcriber is None and (ears is None or not ears.capabilities.offline_recognize):
+    check_audio(recording, factory="livekit_agent")
+    if transcriber is not None:
+        return await asyncio.to_thread(
+            recordings.words_of, recording, transcriber, factory="livekit_agent"
+        )
+    if ears is None or not ears.capabilities.offline_recognize:
         raise AdapterError(
             "Nothing can write this recording down. Pass transcriber= to livekit_agent, or "
             "stt= (or set stt on the agent): a streaming one hears spoken turns, and one that "
             "recognizes whole files also reads recordings."
         )
     try:
-        if transcriber is not None:
-            words = await asyncio.to_thread(transcriber.transcribe, recording)
-        else:
-            assert ears is not None
-            words = await _recognized(ears, recording)
+        words = await _recognized(ears, recording)
     except AdapterError:
         raise
     except Exception as exc:
-        # The type only: the message may hold the words, the audio or an API key.
-        raise AdapterError(f"Transcribing a recording failed: {type(exc).__name__}") from None
-    if not words.strip():
-        raise AdapterError("A recording was transcribed to no words.")
-    return words.strip()
+        raise failed(exc) from None
+    return checked(words)
 
 
 async def _recognized(ears: stt.STT[Any], recording: AgentFile) -> str:

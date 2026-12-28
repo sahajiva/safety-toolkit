@@ -17,6 +17,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentTool,
     AgentTurn,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
 
 class GeminiLiveAgent:
@@ -29,8 +30,9 @@ class GeminiLiveAgent:
         client: genai.Client | None,
         tools: Mapping[str, AgentTool],
         turn_timeout_seconds: float,
+        transcriber: Transcriber | None,
     ) -> None:
-        self._conversation = Conversation(model, setup, client, tools)
+        self._conversation = Conversation(model, setup, client, tools, transcriber)
         self._timeout = turn_timeout_seconds
         self._thread = SessionThread()
         self._failure: AdapterError | None = None

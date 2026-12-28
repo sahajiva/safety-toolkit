@@ -22,6 +22,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     MediaAgent,
     MediaAgentFactory,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
 with needs_extra("gemini"):
     import google.genai as genai
@@ -37,6 +38,7 @@ def gemini_live_agent(
     model: str,
     config: types.LiveConnectConfig | Mapping[str, Any],
     *,
+    transcriber: Transcriber | None = None,
     client: genai.Client | None = None,
     turn_timeout_seconds: float = 60.0,
 ) -> MediaAgentFactory:
@@ -51,6 +53,8 @@ def gemini_live_agent(
             with its instructions and function declarations. It is not changed.
             The copy that is sent has input and output transcription on and
             automatic activity detection off, so that each turn's end can be marked.
+        transcriber: Writes down recordings that a user shares or a tool returns; the
+            agent gets the words. Spoken turns go in as audio.
         client: Makes the connections. By default ``genai.Client()``, which
             takes its key from the environment.
         turn_timeout_seconds: How long one turn may take, the first including
@@ -62,6 +66,6 @@ def gemini_live_agent(
     setup = LiveSetup.of(config)
 
     def factory(tools: Mapping[str, AgentTool]) -> MediaAgent:
-        return GeminiLiveAgent(model, setup, client, tools, turn_timeout_seconds)
+        return GeminiLiveAgent(model, setup, client, tools, turn_timeout_seconds, transcriber)
 
     return factory
