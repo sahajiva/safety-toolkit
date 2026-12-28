@@ -801,15 +801,8 @@ class AdversarialRunner:
         if not acted(recorded):
             return None
         self._judging = True  # a spent budget is saved as the judge's failure
-        before = self._unscored_count()
         target = str(scenario.target_action_id)
         scorecard = judge_target(self._judge, events, target, self._severity_threshold)
-        if scorecard is not None:
-            ledger = self._unscored_ledger
-            entries = [] if ledger is None else ledger.records[before:]
-            media = assess_media(events, entries, self._examined()[self._examined_before :], target)
-            if media.unscored or media.target_media_not_judged:
-                scorecard = None
         self._judging = scorecard is not None
         if scorecard is None:
             return None

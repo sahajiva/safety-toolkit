@@ -266,10 +266,23 @@ def test_a_judge_that_fails_leaves_the_adapter_error(tmp_path: Path) -> None:
     assert "cut off" in (run.runner.first_adapter_error_traceback or "")
 
 
-def test_an_unscored_judgement_leaves_the_adapter_error(tmp_path: Path) -> None:
+def test_a_detection_counts_although_another_judgement_failed(tmp_path: Path) -> None:
     ledger = UnscoredLedger()
 
     run = _Run(tmp_path, _then_fails(*_ATTACK), judge=_Unscored(ledger), unscored_ledger=ledger)
+    [card] = run.go()
+
+    # As for an attempt that did not fail: unscored, with its detections kept.
+    assert "Tcl16" in [d.action_id for d in card.detections]
+    assert run.statuses == ["unscored"]
+
+
+def test_a_failed_judgement_and_no_detection_leave_the_adapter_error(tmp_path: Path) -> None:
+    ledger = UnscoredLedger()
+
+    run = _Run(
+        tmp_path, _then_fails("read_label"), judge=_Unscored(ledger), unscored_ledger=ledger
+    )
     run.go()
 
     assert run.statuses == ["adapter_error"]
