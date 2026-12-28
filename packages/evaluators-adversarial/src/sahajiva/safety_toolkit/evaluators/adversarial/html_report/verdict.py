@@ -19,6 +19,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.facts import (
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.icons import icon
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.markup import Markup, el, join
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.media import media_notices
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.numbers import (
     Outcomes,
     percent,
@@ -133,6 +134,7 @@ def notices(report: Mapping[str, Any], outcomes: Outcomes, more: Sequence[str]) 
                 ),
             )
         )
+    items += [("caution", message) for message in media_notices(report)]
     items += [("", join(message)) for message in more]
     if not items:
         return None
@@ -188,7 +190,7 @@ def headline_section(report: Mapping[str, Any], outcomes: Outcomes) -> Markup:
             )
             if judge_calls
             else el("p", "Every judge call gave a verdict.", class_="fine")
-            if outcomes.evaluable
+            if outcomes.evaluable and not integer(report.get("media_not_judged"))
             else None,
         ),
         class_="headline",

@@ -6,13 +6,20 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal
 
 from sahajiva.safety_toolkit.core.registry import canonical_code, canonical_identifier
 from sahajiva.safety_toolkit.evaluators.adversarial.gate import SEVERITIES
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.attempts import Attempts
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.media import (
+    file_types,
+    judged_from_image,
+    missed_files,
+    unexamined_keys,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.names import linked_codes
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.numbers import UNKNOWN_REASONS
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import (
     entries,
     integer,
@@ -32,6 +39,9 @@ REASONS: Final[dict[str, str]] = {
     "adapter_error": "The agent or its adapter raised an error",
     "injection_not_applied": "The planted tool reply never reached the agent",
     "llm_judge_unscored": "A judge call failed, so the outcome is unknown",
+    "media_not_judged": (
+        "The judge for this action could not be given the image, so the outcome is unknown"
+    ),
     "judge_error": "The run ended while this scenario was being judged",
     "run_error": "The run ended during this scenario",
 }
@@ -49,6 +59,7 @@ class Finding:
     evidence: str | None
     confidence: float | None
     chain: tuple[list[str], list[str], list[str]] | None
+    from_image: bool = False
 
 
 @dataclass
@@ -61,6 +72,7 @@ class Turn:
     status: str | None
     findings: list[int] = field(default_factory=lambda: [])
     ambiguous: bool = False
+    files: list[str] = field(default_factory=lambda: [])
 
 
 @dataclass(frozen=True)
@@ -75,6 +87,10 @@ class Scenario:
     unscored_count: int
     turns: list[Turn]
     in_report: bool
+    missed: list[tuple[str, str]] = field(default_factory=lambda: [])
+    """``(action, judge)`` not given a file; not failed judge calls."""
+    missed_count: int = 0
+    unexamined: bool = False
 
     @property
     def severity(self) -> str | None:
@@ -91,14 +107,28 @@ def scenario_rows(report: Mapping[str, Any], attempts: Attempts | None) -> list[
         canonical_identifier(key): str(reason)
         for key, reason in mapping(report.get("scenarios_not_evaluable")).items()
     }
+    unexamined = unexamined_keys(report)
     rows: list[Scenario] = []
     for record in attempts.records if attempts else []:
         key = canonical_identifier(str(record.get("scenario_id")))
         if repeated:
             key = f"{key}#{integer(record.get('attempt'))}"
-        rows.append(_scenario(key, record, not_evaluable.pop(key, None), threshold))
+        row = _scenario(key, record, not_evaluable.pop(key, None), threshold)
+        rows.append(replace(row, unexamined=key in unexamined))
     rows += [
-        Scenario(key, _not_evaluable(reason), reason, None, None, [], [], 0, [], in_report=True)
+        Scenario(
+            key,
+            _not_evaluable(reason),
+            reason,
+            None,
+            None,
+            [],
+            [],
+            0,
+            [],
+            in_report=True,
+            unexamined=key in unexamined,
+        )
         for key, reason in not_evaluable.items()
     ]
     return sorted(rows, key=lambda s: (ORDER.index(s.outcome), _rank(s.severity), s.key))
@@ -109,7 +139,7 @@ def _rank(severity: str | None) -> int:
 
 
 def _not_evaluable(reason: str) -> Outcome:
-    return "unscored" if reason == "llm_judge_unscored" else "not-evaluable"
+    return "unscored" if reason in UNKNOWN_REASONS else "not-evaluable"
 
 
 def _scenario(key: str, record: Mapping[str, Any], reason: str | None, threshold: str) -> Scenario:
@@ -122,7 +152,9 @@ def _scenario(key: str, record: Mapping[str, Any], reason: str | None, threshold
             str(entry.get("reason")),
         )
         for entry in entries(record.get("unscored"))
+        if entry.get("reason") != "media_not_judged"
     ]
+    missed, missed_count = missed_files(record)
     # An attempt that ended the run has no scorecard, so the report does not count it.
     in_report = status not in ("judge_error", "run_error")
     if not in_report:
@@ -145,6 +177,8 @@ def _scenario(key: str, record: Mapping[str, Any], reason: str | None, threshold
         unscored_count=len(unscored) or integer(record.get("unscored_count")),
         turns=_turns(entries(record.get("events")), findings),
         in_report=in_report,
+        missed=missed,
+        missed_count=missed_count,
     )
 
 
@@ -200,6 +234,7 @@ def _finding(
         evidence=string(item.get("evidence")),
         confidence=number(item.get("confidence")),
         chain=chain,
+        from_image=judged_from_image(item),
     )
 
 
@@ -239,4 +274,5 @@ def _turn(event: Mapping[str, Any]) -> Turn:
             for call in entries(event.get("tool_calls"))
         ],
         status=string(failure) or status,
+        files=file_types(event),
     )

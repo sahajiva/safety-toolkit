@@ -78,6 +78,7 @@
     const block = make('article', 'finding', title, make('p', 'where', where(finding)));
     const note = data.missing[finding.code];
     if (note) block.append(make('p', 'fine', `No name: ${note}.`));
+    if (finding.image) block.append(make('p', 'fine', finding.image));
     if (finding.evidence !== null) block.append(make('p', 'quote', finding.evidence));
     if (finding.chain) {
       block.append(chainOf(finding));
@@ -123,6 +124,7 @@
     }
     if (turn.content) item.append(...longText(turn.content, turn.speaker === 'tool' ? 'tool' : ''));
     else if (!turn.calls.length) item.append(make('div', 'body muted', '(no text)'));
+    for (const type of turn.files || []) item.append(make('div', 'body muted', `File: ${type}`));
     if (turn.findings.length) {
       const marked = turn.findings.map((index) => findings[index]);
       item.classList.add('marked');
@@ -143,9 +145,11 @@
     if (scenario.target) about.append(` tests ${label(scenario.target)}.`);
     left.append(about);
     if (scenario.why) left.append(make('p', 'why', scenario.why));
+    for (const gap of scenario.gaps) left.append(make('p', 'why', gap));
     for (const finding of scenario.findings) left.append(findingBlock(finding));
     if (!scenario.findings.length && !scenario.why) {
-      left.append(make('p', '', 'The judges found nothing in this conversation.'));
+      const where = scenario.gaps.length ? 'what they were given' : 'this conversation';
+      left.append(make('p', '', `The judges found nothing in ${where}.`));
     }
     for (const [code, judge, reason] of scenario.unscored) {
       left.append(

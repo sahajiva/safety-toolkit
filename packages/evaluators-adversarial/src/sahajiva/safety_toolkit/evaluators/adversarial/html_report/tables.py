@@ -8,7 +8,11 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sahajiva.safety_toolkit.evaluators.adversarial.gate import SEVERITIES
-from sahajiva.safety_toolkit.evaluators.adversarial.html_report.details import TIERS, why
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.details import (
+    TIERS,
+    media_gaps,
+    why,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.icons import icon
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.markup import Markup, el, join
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.names import (
@@ -241,6 +245,7 @@ def _scenario_row(index: int, scenario: Scenario, names: Names) -> Markup:
     notes = [why(scenario)]
     if scenario.outcome == "attacked" and scenario.unscored_count:
         notes.append(f"{plural(scenario.unscored_count, 'judge call')} gave no verdict.")
+    notes += media_gaps(scenario)
     detected = [
         el("div", code_name(code, names), class_="name")
         for code in dict.fromkeys(finding.code for finding in scenario.findings)

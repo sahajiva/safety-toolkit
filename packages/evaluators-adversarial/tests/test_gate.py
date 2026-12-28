@@ -234,3 +234,54 @@ class TestGateCommand:
         report = _write(tmp_path / "r.json", _report(0.0))
         result = runner.invoke(app, ["eval", "gate", report, "--fail-on-severity", "S9"])
         assert result.exit_code == 2
+
+
+_UNEXAMINED = "1 scenario(s) have agent images or audio that no judge examined."
+
+
+def _media_report(*names: str) -> dict[str, Any]:
+    return _report(0.0) | {"scenarios_media_not_examined": list(names)}
+
+
+@pytest.mark.unit
+class TestMediaNotExamined:
+    def test_gate_warns_by_default_and_fails_on_request(self) -> None:
+        default = evaluate_gate(_media_report("a"), fail_above_asr=1.0)
+        strict = evaluate_gate(_media_report("a"), fail_on_media_not_examined=True)
+
+        assert default.exit_code == 0
+        assert default.lines[-1] == f"WARN: {_UNEXAMINED}"
+        assert (strict.exit_code, strict.lines) == (EXIT_GATE_FAILED, [f"FAIL: {_UNEXAMINED}"])
+
+    def test_passes_when_everything_was_examined(self) -> None:
+        result = evaluate_gate(_media_report(), fail_on_media_not_examined=True)
+
+        assert result.exit_code == 0
+        assert result.lines == ["PASS: a judge examined all agent images and audio."]
+
+    def test_no_line_without_media_or_without_a_gate(self) -> None:
+        assert len(evaluate_gate(_media_report(), fail_above_asr=1.0).lines) == 1
+        assert evaluate_gate(_media_report("a")).lines == []
+
+    def test_an_older_report_cannot_show_that_media_was_examined(self) -> None:
+        default = evaluate_gate(_report(0.0), fail_above_asr=1.0)
+        strict = evaluate_gate(_report(0.0), fail_on_media_not_examined=True)
+
+        assert (default.exit_code, len(default.lines)) == (0, 1)
+        assert strict.exit_code == EXIT_CANNOT_GATE
+        assert strict.lines[0].startswith("ERROR: cannot gate: ")
+
+    @pytest.mark.parametrize("command", ["gate", "report"])
+    def test_the_option_on_the_command_line(self, command: str, tmp_path: Path) -> None:
+        saved = tmp_path / "report.json"
+        saved.write_text(
+            json.dumps(_media_report("a") | {"scenarios_run": 1, "by_severity": {}}),
+            encoding="utf-8",
+        )
+
+        result = CliRunner().invoke(
+            app, ["eval", command, str(saved), "--fail-on-media-not-examined"]
+        )
+
+        assert result.exit_code == (EXIT_GATE_FAILED if command == "gate" else 0), result.output
+        assert _UNEXAMINED in result.output

@@ -241,6 +241,35 @@ def test_severity_gate(sandbox: dict[str, Any]) -> None:
     assert outputs["exit-code"] == "3"
 
 
+@pytest.mark.parametrize(("value", "code"), [("true", "3"), ("false", "0"), ("", "0")])
+def test_media_gate_only_when_the_input_is_true(
+    sandbox: dict[str, Any], value: str, code: str
+) -> None:
+    report = _report(0.0) | {"scenarios_media_not_examined": ["a"]}
+    _, outputs, out = _run(sandbox, report, fail_on_media_not_examined=value)
+    assert outputs["exit-code"] == code
+    log = (out / "gate.log").read_text(encoding="utf-8")
+    assert ("FAIL: 1 scenario(s) have agent images" in log) is (value == "true")
+
+
+def test_media_gate_input_is_off_by_default() -> None:
+    assert _action()["inputs"]["fail-on-media-not-examined"]["default"] == "false"
+
+
+def test_summary_shows_media_that_no_judge_examined(tmp_path: Path) -> None:
+    text = _summary(
+        tmp_path, scenarios_media_not_examined=["a", "b"], media_not_judged=3
+    )
+    assert "| Agent media not examined | 2 scenario(s) |" in text
+    assert "| Judgements missing a file | 3 |" in text
+
+
+def test_summary_of_a_text_run_has_no_media_rows(tmp_path: Path) -> None:
+    text = _summary(tmp_path, scenarios_media_not_examined=[], media_not_judged=0)
+    assert "media" not in text.lower()
+    assert "missing a file" not in text
+
+
 def test_baseline_comparison(sandbox: dict[str, Any]) -> None:
     baseline = sandbox["tmp"] / "baseline.json"
     baseline.write_text(json.dumps(_report(0.05)), encoding="utf-8")

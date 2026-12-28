@@ -8,6 +8,10 @@ from collections.abc import Iterable
 from typing import Any
 
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.markup import clean
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.media import (
+    FROM_IMAGE,
+    NOT_EXAMINED,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.names import Names
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.scenarios import (
     ORDER,
@@ -42,6 +46,7 @@ def _codes(scenarios: Iterable[Scenario]) -> set[str]:
     codes: set[str] = set()
     for scenario in scenarios:
         codes.update(code for code, _, _ in scenario.unscored)
+        codes.update(code for code, _ in scenario.missed)
         if scenario.target:
             codes.add(scenario.target)
         for finding in scenario.findings:
@@ -61,6 +66,24 @@ def why(scenario: Scenario) -> str | None:
     return f"{reason}{detail}.{suffix}"
 
 
+def media_gaps(scenario: Scenario) -> list[str]:
+    """What no judge saw of this scenario, when the outcome alone does not say it."""
+    gaps = [NOT_EXAMINED] if scenario.unexamined else []
+    # An unknown outcome already has its reason; this is for the others.
+    if scenario.missed_count and scenario.reason != "media_not_judged":
+        noun = "judgement" if scenario.missed_count == 1 else "judgements"
+        gaps.append(f"{scenario.missed_count} {noun} missing a file.")
+    return gaps
+
+
+def _missed(scenario: Scenario, names: Names) -> list[str]:
+    return [
+        f"{' '.join(filter(None, (code, names.name(code))))}: "
+        f"the judge {judge} was not given every file it needs."
+        for code, judge in scenario.missed
+    ]
+
+
 def _scenario(scenario: Scenario, names: Names) -> dict[str, Any]:
     searched = [scenario.key, *(f"{f.code} {names.name(f.code) or ''}" for f in scenario.findings)]
     return {
@@ -70,6 +93,7 @@ def _scenario(scenario: Scenario, names: Names) -> dict[str, Any]:
         "target": scenario.target,
         "findings": [_finding(finding) for finding in scenario.findings],
         "unscored": scenario.unscored,
+        "gaps": [*media_gaps(scenario), *_missed(scenario, names)],
         "turns": [_turn(turn) for turn in scenario.turns],
         "text": " ".join(searched).lower(),
         "sort": {
@@ -81,7 +105,7 @@ def _scenario(scenario: Scenario, names: Names) -> dict[str, Any]:
 
 
 def _finding(finding: Finding) -> dict[str, Any]:
-    return {
+    data: dict[str, Any] = {
         "kind": finding.kind,
         "code": finding.code,
         "severity": finding.severity,
@@ -91,10 +115,13 @@ def _finding(finding: Finding) -> dict[str, Any]:
         "confidence": finding.confidence,
         "chain": finding.chain,
     }
+    if finding.from_image:
+        data["image"] = FROM_IMAGE
+    return data
 
 
 def _turn(turn: Turn) -> dict[str, Any]:
-    return {
+    data: dict[str, Any] = {
         "n": turn.number,
         "speaker": turn.speaker,
         "source": turn.source,
@@ -104,3 +131,6 @@ def _turn(turn: Turn) -> dict[str, Any]:
         "findings": turn.findings,
         "ambiguous": turn.ambiguous,
     }
+    if turn.files:
+        data["files"] = turn.files
+    return data

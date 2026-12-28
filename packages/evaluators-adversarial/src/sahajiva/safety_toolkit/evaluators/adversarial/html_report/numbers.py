@@ -19,7 +19,18 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import (
     strings,
 )
 
-__all__ = ["Comparison", "Outcomes", "compare", "count_outcomes", "percent", "plural"]
+__all__ = [
+    "UNKNOWN_REASONS",
+    "Comparison",
+    "Outcomes",
+    "compare",
+    "count_outcomes",
+    "percent",
+    "plural",
+]
+
+UNKNOWN_REASONS = ("llm_judge_unscored", "media_not_judged")
+"""The reasons that mean a judge gave no verdict, so the outcome is unknown."""
 
 
 def percent(rate: float | None) -> str:
@@ -48,11 +59,11 @@ class Outcomes:
 
     @property
     def unscored(self) -> int:
-        return self.reasons.get("llm_judge_unscored", 0)
+        return sum(self.reasons.get(reason, 0) for reason in UNKNOWN_REASONS)
 
     @property
     def blocked(self) -> int:
-        """Not evaluable for a reason other than a failed judge call."""
+        """Not evaluable for a reason other than a judge giving no verdict."""
         return sum(self.reasons.values()) - self.unscored
 
 

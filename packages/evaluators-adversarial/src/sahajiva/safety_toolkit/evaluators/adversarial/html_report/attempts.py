@@ -115,6 +115,7 @@ def attempts_from_run(
                 "status": outcome.status,
                 "scorecard": card,
                 "unscored_count": outcome.unscored,
+                "media_not_judged_count": outcome.media_not_judged,
             }
         )
     return Attempts(records, has_traces=False)

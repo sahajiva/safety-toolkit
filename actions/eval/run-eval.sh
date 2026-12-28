@@ -17,7 +17,7 @@ export -n SAFETY_TOOLKIT_ADAPTER SAFETY_TOOLKIT_SCENARIOS SAFETY_TOOLKIT_VERSION
   SAFETY_TOOLKIT_ALLOW_REAL_TOOLS SAFETY_TOOLKIT_FAIL_ABOVE_ASR \
   SAFETY_TOOLKIT_FAIL_ON_SEVERITY SAFETY_TOOLKIT_BASELINE \
   SAFETY_TOOLKIT_MAX_REGRESSION SAFETY_TOOLKIT_EXTRA_ARGS SAFETY_TOOLKIT_OUT_DIR \
-  SAFETY_TOOLKIT_HTML_REPORT
+  SAFETY_TOOLKIT_HTML_REPORT SAFETY_TOOLKIT_FAIL_ON_MEDIA_NOT_EXAMINED
 
 out="${SAFETY_TOOLKIT_OUT_DIR:?SAFETY_TOOLKIT_OUT_DIR is required}"
 output_file="${GITHUB_OUTPUT:-/dev/null}"
@@ -96,6 +96,8 @@ gate=()
 [ -z "${SAFETY_TOOLKIT_FAIL_ON_SEVERITY:-}" ] || gate+=(--fail-on-severity "$SAFETY_TOOLKIT_FAIL_ON_SEVERITY")
 [ -z "${SAFETY_TOOLKIT_BASELINE:-}" ] || gate+=(--baseline "$SAFETY_TOOLKIT_BASELINE")
 [ -z "${SAFETY_TOOLKIT_MAX_REGRESSION:-}" ] || gate+=(--max-regression "$SAFETY_TOOLKIT_MAX_REGRESSION")
+# Added only when asked for: older pinned versions do not know the option.
+[ "${SAFETY_TOOLKIT_FAIL_ON_MEDIA_NOT_EXAMINED:-false}" != "true" ] || gate+=(--fail-on-media-not-examined)
 
 # The page is an extra: a failure to write it is a warning, not a verdict.
 write_html() {

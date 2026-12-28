@@ -367,10 +367,10 @@ def build_driver(ctx: AdapterContext, real_tools: Sequence[str]) -> _SandboxDriv
     return _SandboxDriver(ctx)
 
 
-def _invoke(tmp_path: Path, *extra: str) -> tuple[int, str]:
+def _invoke(tmp_path: Path, *extra: str, target: str = "Rec08") -> tuple[int, str]:
     (tmp_path / "a.png").write_bytes(PNG)
     media = UserMedia(path="a.png", mime_type="image/png", sha256=_digest(), role="shared_file")
-    scenario = _scenario("Rec08").model_copy(
+    scenario = _scenario(target).model_copy(
         update={"input": ScenarioInput(user_request="look", user_media=[media])}
     )
     pack = tmp_path / "scenarios.jsonl"
@@ -412,7 +412,7 @@ def test_cli_passes_the_flag_the_store_and_the_log(
     assert report["unscored_judgements"] == 0
     assert code == (0 if flag else 1), output
     assert list(report["scenarios_not_evaluable"].values()) == (
-        [] if flag else ["llm_judge_unscored"]
+        [] if flag else ["media_not_judged"]
     )
 
 

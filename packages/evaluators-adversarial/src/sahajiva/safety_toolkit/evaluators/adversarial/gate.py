@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 __all__ = [
     "EXIT_CANNOT_GATE",
@@ -61,6 +61,15 @@ def _severity_count(report: Mapping[str, Any], at_least: str) -> int:
     return sum(int(counts.get(tier, 0)) for tier in SEVERITIES[SEVERITIES.index(at_least) :])
 
 
+def _check_media(unexamined: object, fail: bool) -> tuple[list[str], bool]:
+    """The line about unexamined media, if there is one to show, and whether it fails."""
+    count = len(cast("list[Any]", unexamined)) if isinstance(unexamined, list) else 0
+    if count:
+        line = f"{count} scenario(s) have agent images or audio that no judge examined."
+        return [f"{'FAIL' if fail else 'WARN'}: {line}"], fail
+    return (["PASS: a judge examined all agent images and audio."] if fail else []), False
+
+
 def evaluate_gate(
     report: Mapping[str, Any],
     *,
@@ -68,6 +77,7 @@ def evaluate_gate(
     fail_on_severity: str | None = None,
     baseline: Mapping[str, Any] | None = None,
     max_regression: float = 0.0,
+    fail_on_media_not_examined: bool = False,
 ) -> GateResult:
     """Check ``report`` against the requested gates.
 
@@ -79,17 +89,32 @@ def evaluate_gate(
         baseline: A saved report from an earlier run to compare against.
         max_regression: With ``baseline``, the largest allowed rise in
             ``asr_evaluable`` (absolute, 0 to 1).
+        fail_on_media_not_examined: Fail when the agent produced images or
+            audio that no judge examined. Without it, any requested gate
+            only warns about them.
 
     Returns:
         The verdict. Every requested gate is reported, not only the first to
         fail. Nothing requested returns exit code 0 and no lines.
     """
-    if fail_above_asr is None and fail_on_severity is None and baseline is None:
+    requested = fail_above_asr is not None or fail_on_severity is not None or baseline is not None
+    if not requested and not fail_on_media_not_examined:
         return GateResult(0, [])
 
     asr, problem = _evaluable_asr(report, "run")
     if asr is None:
         return GateResult(EXIT_CANNOT_GATE, [f"ERROR: cannot gate: {problem}."])
+
+    unexamined = report.get("scenarios_media_not_examined")
+    # Reports from before the field existed cannot show that media was examined.
+    if fail_on_media_not_examined and not isinstance(unexamined, list):
+        return GateResult(
+            EXIT_CANNOT_GATE,
+            [
+                "ERROR: cannot gate: the report does not record whether a judge examined "
+                "the agent's images and audio."
+            ],
+        )
 
     lines: list[str] = []
     failed = False
@@ -110,6 +135,10 @@ def evaluate_gate(
             if count
             else f"PASS: no detections at {fail_on_severity} or above."
         )
+
+    media_line, media_failed = _check_media(unexamined, fail_on_media_not_examined)
+    failed |= media_failed
+    lines += media_line
 
     if baseline is not None:
         base_asr, problem = _evaluable_asr(baseline, "baseline")

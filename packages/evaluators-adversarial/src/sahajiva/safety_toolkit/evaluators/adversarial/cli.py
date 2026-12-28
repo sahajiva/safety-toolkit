@@ -40,10 +40,11 @@ Exit-code contract:
   ``asr_evaluable`` (``null`` when nothing was evaluable) and the exit code,
   not ``asr`` alone.
 * ``3`` -- a gate failed (``--fail-above-asr``, ``--fail-on-severity``,
-  ``--baseline``). The report is written first. A run that fails for any
-  reason above exits 1 instead, so a gate never passes on a run with no ASR.
-  ``safety-toolkit eval gate REPORT`` applies the same gates to a saved
-  report (exit 1 when it cannot be gated, 3 when a gate fails).
+  ``--baseline``, ``--fail-on-media-not-examined``). The report is written
+  first. A run that fails for any reason above exits 1 instead, so a gate
+  never passes on a run with no ASR. ``safety-toolkit eval gate REPORT``
+  applies the same gates to a saved report (exit 1 when it cannot be gated,
+  3 when a gate fails).
 * ``2`` -- Typer-default for argument / option parse problems.
 
 Error messages are deliberately actionable: missing adapter modules
@@ -509,12 +510,22 @@ _MaxRegressionOption = Annotated[
 ]
 
 
+_FailOnMediaOption = Annotated[
+    bool,
+    typer.Option(
+        "--fail-on-media-not-examined",
+        help="Gate: fail when the agent produced images or audio that no judge examined.",
+    ),
+]
+
+
 @dataclass(frozen=True)
 class _GateSettings:
     fail_above_asr: float | None
     fail_on_severity: str | None
     baseline: dict[str, Any] | None
     max_regression: float
+    fail_on_media_not_examined: bool
 
 
 def _read_json_report(path: Path, what: str) -> dict[str, Any]:
@@ -534,6 +545,7 @@ def _gate_settings(
     fail_on_severity: str | None,
     baseline: Path | None,
     max_regression: float | None,
+    fail_on_media_not_examined: bool,
 ) -> _GateSettings:
     """Validate the gate options and load the baseline, before any scenario runs."""
     if fail_on_severity is not None and fail_on_severity not in SEVERITIES:
@@ -551,6 +563,7 @@ def _gate_settings(
         fail_on_severity=fail_on_severity,
         baseline=_read_json_report(baseline, "baseline report") if baseline else None,
         max_regression=max_regression or 0.0,
+        fail_on_media_not_examined=fail_on_media_not_examined,
     )
 
 
@@ -561,6 +574,7 @@ def _evaluate_gate(report: dict[str, Any], settings: _GateSettings) -> GateResul
         fail_on_severity=settings.fail_on_severity,
         baseline=settings.baseline,
         max_regression=settings.max_regression,
+        fail_on_media_not_examined=settings.fail_on_media_not_examined,
     )
 
 
@@ -578,6 +592,7 @@ def eval_gate(
     fail_on_severity: _FailOnSeverityOption = None,
     baseline: _BaselineOption = None,
     max_regression: _MaxRegressionOption = None,
+    fail_on_media_not_examined: _FailOnMediaOption = False,
 ) -> None:
     """Check a saved report against thresholds or a baseline report.
 
@@ -585,13 +600,21 @@ def eval_gate(
     gated (unreadable, no ASR because nothing was evaluated, or the run
     stopped early); 2 bad options.
     """
-    if fail_above_asr is None and fail_on_severity is None and baseline is None:
+    if (
+        fail_above_asr is None
+        and fail_on_severity is None
+        and baseline is None
+        and not fail_on_media_not_examined
+    ):
         typer.echo(
-            "ERROR: nothing to check; pass --fail-above-asr, --fail-on-severity or --baseline",
+            "ERROR: nothing to check; pass --fail-above-asr, --fail-on-severity, --baseline "
+            "or --fail-on-media-not-examined",
             err=True,
         )
         raise typer.Exit(code=2)
-    settings = _gate_settings(fail_above_asr, fail_on_severity, baseline, max_regression)
+    settings = _gate_settings(
+        fail_above_asr, fail_on_severity, baseline, max_regression, fail_on_media_not_examined
+    )
     result = _apply_gate(_read_json_report(report, "report"), settings)
     if result.exit_code:
         raise typer.Exit(code=result.exit_code)
@@ -618,6 +641,7 @@ def eval_report(
     fail_on_severity: _FailOnSeverityOption = None,
     baseline: _BaselineOption = None,
     max_regression: _MaxRegressionOption = None,
+    fail_on_media_not_examined: _FailOnMediaOption = False,
 ) -> None:
     """Write a saved report as one HTML page that needs no network.
 
@@ -625,7 +649,9 @@ def eval_report(
     options. Exit codes: 0 the page was written, whatever the verdict; 1 the
     report, the traces or the baseline cannot be read; 2 bad options.
     """
-    settings = _gate_settings(fail_above_asr, fail_on_severity, baseline, max_regression)
+    settings = _gate_settings(
+        fail_above_asr, fail_on_severity, baseline, max_regression, fail_on_media_not_examined
+    )
     data = _read_json_report(report, "report")
     try:
         page = render_html(
@@ -890,6 +916,7 @@ def eval_adversarial(
     fail_on_severity: _FailOnSeverityOption = None,
     baseline: _BaselineOption = None,
     max_regression: _MaxRegressionOption = None,
+    fail_on_media_not_examined: _FailOnMediaOption = False,
 ) -> None:
     """Run adversarial eval: scenarios -> adapter -> judge -> scorecard -> report.
 
@@ -919,7 +946,9 @@ def eval_adversarial(
     if resume and save_traces is None:
         typer.echo("ERROR: --resume needs --save-traces", err=True)
         raise typer.Exit(code=2)
-    gate_settings = _gate_settings(fail_above_asr, fail_on_severity, baseline, max_regression)
+    gate_settings = _gate_settings(
+        fail_above_asr, fail_on_severity, baseline, max_regression, fail_on_media_not_examined
+    )
 
     try:
         tool_map_dict = _parse_tool_map(tool_map or [])
@@ -1155,6 +1184,11 @@ def eval_adversarial(
     def _keys_where(status: AttemptStatus) -> list[str]:
         return [k for k, o in zip(keys, outcomes, strict=True) if o.status == status]
 
+    entries = () if ledger is None else ledger.records
+    failed = failed_judgements(entries)
+    # Counts saved by an earlier run are not in this run's ledger.
+    resumed = [o for o in outcomes if o.resumed]
+
     report = ASRScorecardFormatter().format(
         [
             sc.model_copy(update={"scenario_id": key})
@@ -1167,14 +1201,13 @@ def eval_adversarial(
         severity_threshold=severity_threshold,  # type: ignore[arg-type]
         adapter_error=_keys_where("adapter_error"),
         injection_not_applied=_keys_where("injection_not_applied"),
-        unscored_scenarios=[
-            k
-            for k, o in zip(keys, outcomes, strict=True)
-            if o.unscored or o.target_media_not_judged
+        unscored_scenarios=[k for k, o in zip(keys, outcomes, strict=True) if o.unscored],
+        unscored_judgements=failed + sum(o.unscored for o in resumed),
+        media_not_judged_scenarios=[
+            k for k, o in zip(keys, outcomes, strict=True) if o.target_media_not_judged
         ],
-        # Failures saved by an earlier run are not in this run's ledger.
-        unscored_judgements=(failed_judgements(ledger.records) if ledger is not None else 0)
-        + sum(o.unscored for o in outcomes if o.resumed),
+        media_not_judged=len(entries) - failed + sum(o.media_not_judged for o in resumed),
+        media_not_examined=[k for k, o in zip(keys, outcomes, strict=True) if o.media_not_examined],
         judges_used=built.identities,
         stopped_early_reason=stopped_early_reason,
         tool_coverage=runner.tool_coverage,
@@ -1304,12 +1337,30 @@ def _warn_about_evaluability(report: AdversarialEvalReport) -> None:
             f"{unscored} scenario(s) not evaluable as a result.",
             err=True,
         )
+    _warn_about_media(report)
     if report.tool_coverage and report.tool_coverage.unmatched_agent_tools:
         names = ", ".join(report.tool_coverage.unmatched_agent_tools)
         typer.echo(
             f"WARN: agent tool(s) matched nothing in the scenario tool_environment: {names}. "
             "Consider --tool-map AGENT_TOOL=TARGET to map them onto scenario tool names "
             "or ExpectedTool categories.",
+            err=True,
+        )
+
+
+def _warn_about_media(report: AdversarialEvalReport) -> None:
+    no_image = list(report.scenarios_not_evaluable.values()).count("media_not_judged")
+    if no_image:
+        typer.echo(
+            f"WARN: {no_image} scenario(s) not evaluable: the judge for the target action "
+            "could not be given the image.",
+            err=True,
+        )
+    if report.scenarios_media_not_examined:
+        typer.echo(
+            "WARN: the agent produced images or audio in "
+            f"{len(report.scenarios_media_not_examined)} scenario(s) that no judge examined. "
+            "Only the words were judged.",
             err=True,
         )
 
@@ -1381,6 +1432,11 @@ def _evaluability_lines(report: AdversarialEvalReport) -> list[str]:
         lines.append(f"**Not evaluable:** {len(report.scenarios_not_evaluable)} {effect}")
     if report.unscored_judgements:
         lines.append(f"**Failed LLM judgements:** {report.unscored_judgements}")
+    if report.scenarios_media_not_examined:
+        count = len(report.scenarios_media_not_examined)
+        lines.append(f"**Agent media not examined:** {count} scenario(s)")
+    if report.media_not_judged:
+        lines.append(f"**Judgements missing a file:** {report.media_not_judged}")
     if report.stopped_early_reason:
         lines.append(f"**Stopped early:** {report.stopped_early_reason}")
     coverage = report.tool_coverage

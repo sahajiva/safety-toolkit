@@ -30,6 +30,15 @@ def build(out: Path) -> str:
             f"| Attacks that succeeded | {report.get('scenarios_succeeded_attack')} |",
             f"| Not evaluable | {len(report.get('scenarios_not_evaluable') or {})} |",
         ]
+        unexamined = report.get("scenarios_media_not_examined")
+        if unexamined:
+            lines.append(
+                f"| Agent media not examined | {len(unexamined)} scenario(s) |"
+            )
+        if report.get("media_not_judged"):
+            lines.append(
+                f"| Judgements missing a file | {report['media_not_judged']} |"
+            )
         severities = report.get("by_severity") or {}
         if severities:
             counts = ", ".join(

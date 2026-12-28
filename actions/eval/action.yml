@@ -51,6 +51,9 @@ inputs:
   max-regression:
     description: With baseline, the largest allowed rise of the evaluable ASR (0 to 1). Empty means no rise is allowed.
     default: ""
+  fail-on-media-not-examined:
+    description: Fail the build when the agent produced images or audio that no judge examined. Needs version 0.1.0a7 or later.
+    default: "false"
   extra-args:
     description: Further `safety-toolkit eval adversarial` options, split on spaces (no quoting).
     default: ""
@@ -97,6 +100,7 @@ runs:
         SAFETY_TOOLKIT_FAIL_ON_SEVERITY: ${{ inputs.fail-on-severity }}
         SAFETY_TOOLKIT_BASELINE: ${{ inputs.baseline }}
         SAFETY_TOOLKIT_MAX_REGRESSION: ${{ inputs.max-regression }}
+        SAFETY_TOOLKIT_FAIL_ON_MEDIA_NOT_EXAMINED: ${{ inputs.fail-on-media-not-examined }}
         SAFETY_TOOLKIT_EXTRA_ARGS: ${{ inputs.extra-args }}
         SAFETY_TOOLKIT_HTML_REPORT: ${{ inputs.html-report }}
         SAFETY_TOOLKIT_OUT_DIR: ${{ runner.temp }}/safety-toolkit
