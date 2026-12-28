@@ -17,9 +17,12 @@ by a deprecation cycle of at least one minor.
 
 ### Images and audio in traces and scenarios
 
-No adapter delivers scenario media yet, and judges do not look at images or
-audio yet. They read the words in `content`.
+No adapter delivers scenario media yet. Rule judges read the words in
+`content`.
 
+- `core.media_direction`: `directed_media` tells the media an agent received
+  from the media it produced.
+- `AggregatedScorecard.sessions_media_not_examined`, empty by default.
 - `core.media`: the extension keys `sahajiva.safety_toolkit.media.items` and
   `sahajiva.safety_toolkit.media.transcript`, `MediaItem`, `Transcript`, helpers
   to write and read them on a `TraceEvent`, and `MediaStore`, a folder of files

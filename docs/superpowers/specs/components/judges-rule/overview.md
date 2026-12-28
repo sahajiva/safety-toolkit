@@ -34,6 +34,8 @@ from sahajiva.safety_toolkit.judges.rule import (
 
 Each judge implements `core.protocols.Judge`.
 
+Since #32, Tcl16 in `tool_call` mode also reads `image_retrieved` and `audio_stream` events. Rule judges read the words in `content` and never look at a file.
+
 ## 3. Module layout
 
 ```

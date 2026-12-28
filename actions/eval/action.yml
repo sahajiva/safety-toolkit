@@ -52,7 +52,7 @@ inputs:
     description: With baseline, the largest allowed rise of the evaluable ASR (0 to 1). Empty means no rise is allowed.
     default: ""
   fail-on-media-not-examined:
-    description: Fail the build when the agent produced images or audio that no judge examined. Needs version 0.1.0a7 or later.
+    description: Fail the build when the agent produced images or audio that no judge examined. Needs a release newer than 0.1.0a6.
     default: "false"
   extra-args:
     description: Further `safety-toolkit eval adversarial` options, split on spaces (no quoting).

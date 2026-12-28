@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Reports list `sessions_media_not_examined`: sessions where the agent produced
+  images or audio. The persona judges read words only. Markdown and table output
+  show the count when it is not zero.
+- A reply that holds only media counts as output.
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the

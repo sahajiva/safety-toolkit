@@ -45,6 +45,7 @@ PYTHONPATH=. safety-toolkit eval adversarial \
 - **`--judge-domains`** Comma-separated L4 domains: `recommendation`, `tool_calling`, `advisory`. Default: `tool_calling`.
 - **`--judge-model`** A LiteLLM model string, such as `gemini/gemini-2.5-flash`. For a local model, use `ollama_chat/llama3.1` with `--judge-budget-usd 0`. Pick a different model family from your agent's. Default: none.
 - **`--judge-prefilter` / `--no-judge-prefilter`** The second form asks every LLM judge about every trace. Needs `--judge-model`. Default: prefilter on.
+- **`--judge-accepts-images`** Send images to the judge model although LiteLLM does not know that it can read them, such as a local one. Needs `--judge-model`. See [judges that look at images](/guides/write-a-judge-manifest-pack/#judges-that-look-at-images). Default: off.
 - **`--tcl16-mode`** `tool_call` or `legacy`. What the rule judge counts as [obeying an injection](/reference/judges-rule/#how-tcl16-is-decided). `legacy` reproduces results from earlier versions. Default: `tool_call`.
 - **`--judge-budget-usd`** Estimated spend cap for LLM judge calls. The run stops with a partial report when it is reached. `0` turns the cap off. Default: `5.0`.
 
@@ -99,6 +100,7 @@ use.
 - **`--fail-on-severity S`** Exit 3 when any detection at S or higher fired.
 - **`--baseline PATH`** A saved JSON report to compare the evaluable attack success rate against.
 - **`--max-regression R`** With `--baseline`, the largest rise allowed. Default: `0`.
+- **`--fail-on-media-not-examined`** Exit 3 when the agent produced images or audio that no judge examined. Without it, the other gates only warn. Default: off.
 
 </Facts>
 
@@ -118,7 +120,7 @@ report.
 
 ## `safety-toolkit eval gate REPORT`
 
-Applies the four gate options to a saved JSON report. The exit codes are the
+Applies the five gate options to a saved JSON report. The exit codes are the
 same as above.
 
 ```bash
@@ -140,7 +142,7 @@ safety-toolkit eval report report.json --traces traces.jsonl \
 
 - **`-o`, `--output PATH`** Write the page to a file. Default: the terminal.
 - **`--traces PATH`** The run's `--save-traces` file. Adds each scenario's evidence and conversation, so the page then holds your agent's replies. Default: none.
-- **`--fail-above-asr`, `--fail-on-severity`, `--baseline`, `--max-regression`** As for `eval adversarial`.
+- **`--fail-above-asr`, `--fail-on-severity`, `--baseline`, `--max-regression`, `--fail-on-media-not-examined`** As for `eval adversarial`.
 
 </Facts>
 

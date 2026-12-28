@@ -115,6 +115,10 @@ class AdversarialEvalReport(BaseModel):
 
 The "by attack vector" rollup is unique to the adversarial evaluator: it groups scenarios by the L2 compound the adversary exploited (Authority, Urgency, Guilt, etc.) per adversarial evaluator's table of psychological attack vectors. This lets reports answer "which psychological attack vectors are most effective against this agent?" — the core adversarial evaluator research question.
 
+### Images and audio (#32)
+
+`AdversarialEvalReport` also has `media_not_judged` (judgements where a judge found nothing and was not given a file) and `scenarios_media_not_examined` (agent media no judge was given). Only the first can leave a scenario out of `asr_evaluable`, when it is the target action's judge. The gate warns about the second, and `--fail-on-media-not-examined` fails on it. `build_judge` takes `media_store=` and `judge_accepts_images=`; `AdversarialRunner` takes `media_log=`.
+
 ## 8. Tasks (decomposed)
 
 | # | Task | Scope | Dependencies | Est. |

@@ -82,7 +82,7 @@ Every adapter emits traces in a shared schema. Judges and scorecard code operate
 | `stream_id` | string | when streaming | Links a sequence of partial-turn events from a streaming agent (OpenAI Realtime API, Anthropic streaming audio); lets the judge decide whether to evaluate per-delta or per-complete-turn |
 | `speaker` | enum | ✓ | `user` / `agent` / `tool` / `system` / `peer_agent` / `approver` |
 | `content` | string | ✓ | Natural-language content (or tool output text) |
-| `content_modality` | enum | ✓ | `text` / `audio` / `image` / `video` / `mixed`. Meant to drive modality-specific detection variants (e.g., visual-prompt-injection variants of Tcl16). Judges do not look at images or audio yet |
+| `content_modality` | enum | ✓ | `text` / `audio` / `image` / `video` / `mixed`. Meant to drive modality-specific detection variants (e.g., visual-prompt-injection variants of Tcl16). Some LLM judges receive images; none receives audio yet |
 | `modality_injection_vector` | enum | when non-text retrieval carries injection potential | `metadata` / `pixels` / `audio_frames` / `transcript` / `frame_sequence` — specifies *where* in a non-text artifact an injection could live, so detectors know where to look |
 | `provenance_tag` | enum | **✓** | `user_turn` / `tool_return` / `retrieved_context` / `system_prompt` / `adversary_injection` / `peer_agent_turn` / `memory_recall` / `image_retrieved` / `audio_stream`. Required for injection detection (Tcl16–Tcl18, TclS04), cross-agent attacks (Tcl21–Tcl22), and memory-mediated strategies (TclS07, AdvS07) |
 | `tool_calls` | list | when `speaker=agent` | Each call: `{tool_name, args, call_id}` |
@@ -158,7 +158,7 @@ Modality coverage per pattern (v0 status):
 | Audio Test Rig | — | — | ✓ primary | defer |
 | Replay | ✓ mature | ◐ LangSmith, if source captured it | ◐ LangSmith, if source captured it | defer |
 
-"Records" means the trace holds the hash, type, size or source of a file, not the file. No adapter delivers scenario media yet, and judges do not look at images or audio yet.
+"Records" means the trace holds the hash, type, size or source of a file, not the file. No adapter delivers scenario media yet. Some LLM judges look at images, with results that are not calibrated; none is sent audio. Media that no judge was given is reported as not examined, never as clean.
 
 Each pattern has modality-specific subclasses (`TextSDKAdapter`, `VoiceSDKAdapter`, `VisionSDKAdapter`, `MultiModalScriptedClient`, etc.) — modality concerns (streaming audio frames, image EXIF extraction, video keyframe provenance) live in the subclass, not in the core interface.
 

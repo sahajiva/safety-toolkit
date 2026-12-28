@@ -134,6 +134,7 @@ These names are imported from their own modules, not from `sahajiva.safety_toolk
 |---|---|---|
 | `core.media` | `MEDIA_ITEMS_KEY`, `MEDIA_TRANSCRIPT_KEY`, `MediaItem`, `Transcript`, `MediaKind`, `TranscriptSource`, `media_kind`, `media_fields`, `media_items`, `media_transcript`, `MediaStore` | Describe media on a `TraceEvent` and keep files by hash |
 | `core.media_direction` | `directed_media`, `DirectedMedia`, `MediaDirection` | Tell the media an agent received from the media it produced |
+| `core.scorecard` (persona runs) | `AggregatedScorecard.sessions_media_not_examined` | Count the sessions with media that no judge examined |
 | `core.media_blocks` | `split_content`, `ContentParts` | Split the message content of a framework into text and media |
 | `core.media_output` | `read_tool_output`, `read_content`, `clean_value`, `clean_args`, `split_spoken`, `RecordedContent` | What a recorder reads from tool output, message content and tool arguments |
 | `core.scenario` | `ScenarioMedia`, `UserMedia`, `UserMediaList` | Name the files of a scenario |

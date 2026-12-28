@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- In `tool_call` mode, Tcl16 also reads `image_retrieved` and `audio_stream`
+  events, the words of a shared image or recording. `legacy` mode is unchanged.
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the

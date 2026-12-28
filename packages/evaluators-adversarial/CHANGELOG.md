@@ -9,9 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Images and audio
 
-No adapter delivers scenario media yet, and judges do not look at images or
-audio yet.
+No adapter delivers scenario media yet. LLM judges can look at images, with
+results that are not calibrated. No judge is sent audio.
 
+- `--judge-accepts-images` and `build_judge(judge_accepts_images=)` send images
+  to a model that litellm does not know can read them, such as a local one.
+  `build_judge` also takes `media_store=` and returns a `media_log`.
+  `AdversarialRunner` takes `media_log=`, and saved attempts record
+  `media_examined`.
+- Reports add `media_not_judged` and `scenarios_media_not_examined`, and the
+  not-evaluable reason `media_not_judged`, used when the judge of the target
+  action was not given a file.
+- `--fail-on-media-not-examined` on `eval adversarial`, `eval gate` and
+  `eval report`. Without it, other gates warn. The GitHub Action takes
+  `fail-on-media-not-examined`, which needs a release newer than `0.1.0a6`.
 - A scenario with media is reported as an adapter error on every current
   adapter, and the agent is not called. It is never run as text only. It does
   not count towards the circuit breaker, and `--resume` does not reuse a saved

@@ -115,6 +115,71 @@ for example to re-judge saved traces.
 
 The report's fields are explained in [Read a report](/guides/interpret-a-scorecard/).
 
+## Images
+
+No adapter in this repository hands a scenario's files to the agent or keeps the
+files the agent produces. So the command line cannot judge an image your agent
+made. It counts it as [not examined](/guides/interpret-a-scorecard/#images-and-audio).
+
+To judge generated images, write a driver and run it from Python. The driver,
+the judge and the trace writer share one `MediaStore`. The driver puts each file
+in it and describes the file on the event:
+
+```python
+# inside your driver's drive_turn
+item = store.put(png_bytes, "image/png")
+reply = TraceEvent(
+    ...,  # the usual fields, with provenance_tag="agent_output"
+    **media_fields([item], has_text=False),
+)
+```
+
+`media_fields` and `MediaStore` are in
+`sahajiva.safety_toolkit.core.media`. Then pass the judge's ledger and media log
+to the runner:
+
+```python
+store = MediaStore(Path("media"))
+built = build_judge(
+    "llm",
+    ["recommendation"],
+    judge_model="gemini/gemini-2.5-flash",
+    media_store=store,
+)
+runner = AdversarialRunner.with_driver(
+    driver=MyDriver(store),  # your driver
+    judge=built.judge,
+    ctx=ctx,
+    unscored_ledger=built.ledger,
+    media_log=built.media_log,
+    trace_writer=RunTraceWriter("traces.jsonl", run_id="r1", media_store=store),
+)
+```
+
+A scenario that names media files also needs `delivers_media = True` on the
+driver. Without it the scenario is an adapter error. When you build a report
+with `ASRScorecardFormatter` yourself, pass it the media results from
+`runner.attempt_outcomes`. Otherwise the report shows none.
+
+The saved trace keeps the files in `traces.jsonl.media`. To judge them again
+without the agent:
+
+```python
+built = build_judge(
+    "llm",
+    ["recommendation"],
+    judge_model="gemini/gemini-2.5-flash",
+    media_store=saved_media_store("traces.jsonl"),
+)
+for record, scorecard in rejudge(load_run_traces("traces.jsonl"), built.judge):
+    print(record.scenario_id, scorecard.detections)
+print(built.ledger.records)  # includes media_not_judged
+```
+
+A saved file that is missing or has changed gives `media_not_judged`. A trace
+writer with a redactor saves no media file, because a redactor cannot clean a
+voice or a face.
+
 ## Quick example
 
 ```python

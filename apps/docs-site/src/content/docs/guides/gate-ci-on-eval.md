@@ -26,6 +26,8 @@ Each gate exits 3 when it fails:
 - **`--baseline report.json`** fails when the evaluable rate rose by more than
   `--max-regression` compared with the saved report. The rise is absolute, and
   the default is `0`.
+- **`--fail-on-media-not-examined`** fails when the agent produced images or
+  audio that no judge examined.
 
 ```bash
 safety-toolkit eval adversarial \
@@ -51,6 +53,18 @@ The gate reads `asr_evaluable`. That rate leaves out the scenarios that could
 not be [evaluated](/reference/glossary/#evaluable), so they do not count as
 resisted. The gate never passes when that rate is null or the run stopped
 early.
+
+### Images and audio that no judge saw
+
+A rule judge reads words. So does a judge that could not be given the file. When
+the agent produced images or audio that no judge examined, any gate you ask for
+prints a `WARN:` line and keeps its verdict. `--fail-on-media-not-examined`
+turns that into a failure. It exits 1 for a report saved before this field
+existed, because that report cannot show what was examined.
+
+Audio the agent produces always counts as not examined for now, so this option
+fails every run that has it. [Read a report](/guides/interpret-a-scorecard/#images-and-audio)
+explains the count.
 
 ### Choosing a baseline
 
@@ -103,6 +117,9 @@ The full example is `examples/ci/safety-eval.yml`. Main inputs:
 - **`fail-above-asr`, `fail-on-severity`, `baseline`, `max-regression`**
   (default empty): the gate. With none set, the build fails only if the eval
   itself fails (exit 1).
+- **`fail-on-media-not-examined`** (default `false`): the gate option of the
+  same name. It needs a release newer than `0.1.0a6`, which is not out yet. With
+  `0.1.0a6` the gate step fails on an unknown option.
 - **`html-report`** (default `false`): also write and upload `report.html`. It
   holds your agent's replies, so check who can download the artifacts of your
   repository. It needs a `version` newer than `0.1.0a6`. With an older version

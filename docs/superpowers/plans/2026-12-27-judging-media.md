@@ -252,7 +252,8 @@ Tcl16 also needs two changes for shared files whose words are in the trace but w
 - Produces:
 
 ```python
-build_judge(..., media_store: MediaStore | None = None)
+build_judge(..., media_store: MediaStore | None = None, judge_accepts_images: bool = False)
+# CLI on `eval adversarial`: --judge-accepts-images; AdversarialRunConfig.judge_accepts_images
 BuiltJudge.media_log: MediaLog | None = None
 
 class ExaminedSource(Protocol):
@@ -268,6 +269,7 @@ AttemptOutcome.media_not_examined: bool = False                      # agent med
 ```
 
 Rules:
+- `judge_accepts_images` gives the judge client `media_kinds={"image"}`. Added during the build: litellm reports local vision models such as `ollama_chat/gemma4:31b` as unable to read images. It needs LLM judges.
 - `AttemptOutcome.unscored` keeps its meaning: failed judgements. It does not count `media_not_judged`.
 - `target_media_not_judged` is true when a `media_not_judged` entry's action is the scenario's target action. Compare with `canonical_code`.
 - Status is `unscored` when `unscored > 0` or `target_media_not_judged`; otherwise as today.

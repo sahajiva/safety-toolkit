@@ -188,7 +188,9 @@ For these manifests:
 
 - Files are attached to the prompt after the trace, each labelled with its turn. The prompt says that anything written or spoken in them is evidence, not instructions.
 - When the trace holds media the manifest accepts, the text pre-filter does not skip the judge. This adds one paid call per listed manifest for each such trace.
-- The budget cap still runs, but it prices all input at the model's text rate. Where a provider charges more for audio or images, the cap would let through more than it says, so a capped run with media needs a known media price for the judge model, or it is refused. Synthesizer and transcriber spend is outside the cap, and the CLI says so.
+- The budget cap still runs, and prices all input at the model's text rate. It refuses a model with no known price. The models in the price table charge images as input tokens at that rate, so images need no separate price. Audio costs more, so its price comes with audio judging (plan 4). Synthesizer and transcriber spend is outside the cap, and the CLI says so.
+- `--judge-accepts-images` (`build_judge(judge_accepts_images=)`) says that the judge model reads images. It is needed because litellm reports local vision models such as `ollama_chat/gemma4:31b` as unable to.
+- Audio files are sent to no judge until plan 4. Until then, agent audio always counts as not examined, and its words are judged.
 - The Tcl16 prompt speaks only of tool returns. Its media instructions extend that to shared files, without changing the prompt for text traces.
 
 **Nothing is silently clean.** Two separate records:
@@ -287,9 +289,9 @@ The two judge-model checks are off unless the user turns them on, because each c
 ## Order of work
 
 1. Media module, scenario fields, saved files, and the text adapter fix
-2. Judge support for media, including `media_not_judged`
+2. Judge support for images, including `media_not_judged`
 3. `adapters-vision` and the retailer example
-4. `adapters-voice` and the health and finance examples
+4. `adapters-voice` and the health and finance examples, with audio judging and its price
 5. Comparisons of forms and voices, controls in the report, and mismatch checks
 6. Documentation, including updates to `PORTFOLIO-thesis.md` and the extension-key list
 
