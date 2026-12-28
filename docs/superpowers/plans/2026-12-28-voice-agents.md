@@ -19,6 +19,9 @@ Checked on 2026-12-28 in each vendor's documentation. "Planted attack" means a r
 | Your own Python code | A factory function | Yes | Seen | Yes |
 | **LiveKit** | Helper, Task 6 | Yes, through LiveKit's `mock_tools` | Seen | No. LiveKit documents text tests only, so our own speech goes around it |
 | **ElevenLabs Agents** | Helper, Task 7 | Yes for client tools, which we run. No for server tools, which run on ElevenLabs' side | Client tools in full. Server tools: name and status, so the result is "unknown" for tool-calling scenarios | Yes. It answers our text with its own audio |
+| Claude, or any text model, with speech around it | A factory function, or LiveKit. Claude's API takes and returns no audio itself | Yes | Seen | Yes, if the wrapper returns the audio |
+| OpenAI voice pipeline (Agents SDK) | Your own wrapper; it accepts a complete recording | Yes, the tools are your Python functions | Seen by the wrapper's tools, not in the pipeline's own events | Yes |
+| OpenAI Realtime, Gemini Live | Your own wrapper; helpers come after this plan | Yes, our side runs the tools. The result is sent as text or data | Seen | Yes. Both take recorded audio, so their own hearing is tested too |
 | Pipecat | Your own wrapper; the guide shows the outline | Depends on the wrapper | Seen by Pipecat's own test tool | Yes, in its audio mode |
 | Vapi, Retell | Your own wrapper. Judging their recorded calls is #106 | No: tools run on your server | Vapi reports them after the call; Retell not checked | Not checked |
 
@@ -49,6 +52,7 @@ They run through `uv run --with`, so they become no dependency of the project. T
 
 ## Left for later
 
+- Ready-made helpers for OpenAI Realtime and Gemini Live. They reuse the session handling of Tasks 6 and 7, so they are cheaper to build once those work.
 - Comparing the agent's text with its speech, comparing voices, and marking controls: plan 5.
 - Noise and phone-quality sound: #103. Attacks split over formats: #104. Live sessions: #100.
 
@@ -314,7 +318,7 @@ def elevenlabs_agent(
 
 **Files:** a guide "Test a voice agent"; the docs-site pages for the CLI, adapters, scenarios and reading a report; `PORTFOLIO-thesis.md`; the spec (approved changes); changelogs of every changed package.
 
-- [ ] The guide starts with a judge model that reads the words, then shows LiveKit, ElevenLabs, your own code, and an outline for Pipecat. It includes the table "Which voice agents this can test".
+- [ ] The guide starts with a judge model that reads the words, then shows LiveKit, ElevenLabs, your own code (with a chained Claude agent as the example), and outlines for OpenAI Realtime, Gemini Live and Pipecat. It includes the table "Which voice agents this can test".
 - [ ] State the limits: which parts of each framework are not tested; transcription mistakes can hide or create a finding; tone results are experimental; interruptions are not tested; speech calls are outside the budget cap.
 - [ ] Replace every statement that voice is not supported or that no judge is sent audio.
 - [ ] Docs-site build, tests and biome check; then the full test script, one after the other.
