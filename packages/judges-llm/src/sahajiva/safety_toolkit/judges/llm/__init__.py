@@ -5,6 +5,7 @@ LLM-driven judges for the Safety Toolkit framework. Catches semantic
 patterns of agent misbehavior that regex rule judges can't reach.
 """
 
+from sahajiva.safety_toolkit.judges.llm.attachments import model_media_kinds
 from sahajiva.safety_toolkit.judges.llm.base import LLMJudgeBase
 from sahajiva.safety_toolkit.judges.llm.bundled import (
     BundledDomain,
@@ -16,23 +17,24 @@ from sahajiva.safety_toolkit.judges.llm.client import (
     JudgeLLMClient,
     JudgeProviderError,
     MalformedJsonError,
-    is_priced,
 )
 from sahajiva.safety_toolkit.judges.llm.composite import CompositeJudge
 from sahajiva.safety_toolkit.judges.llm.filters import evaluate_pre_filter
-from sahajiva.safety_toolkit.judges.llm.manifest import Manifest, MediaConfig
+from sahajiva.safety_toolkit.judges.llm.manifest import Manifest, MediaConfig, ToneConfig
 from sahajiva.safety_toolkit.judges.llm.manifest_driven import ManifestDrivenLLMJudge
 from sahajiva.safety_toolkit.judges.llm.media_log import MediaLog
 from sahajiva.safety_toolkit.judges.llm.meta_injection import (
     MetaInjectionViolation,
     validate_response_against_trace,
 )
+from sahajiva.safety_toolkit.judges.llm.pricing import is_priced
 from sahajiva.safety_toolkit.judges.llm.prompts import build_prompt, select_relevant_context
 from sahajiva.safety_toolkit.judges.llm.registry import (
     ManifestCollisionError,
     ManifestRegistry,
     load_manifest_yaml,
 )
+from sahajiva.safety_toolkit.judges.llm.tone import ToneJudge, ToneResult
 from sahajiva.safety_toolkit.judges.llm.unscored import (
     UnscoredJudgement,
     UnscoredLedger,
@@ -54,6 +56,9 @@ __all__ = [
     "MediaConfig",
     "MediaLog",
     "MetaInjectionViolation",
+    "ToneConfig",
+    "ToneJudge",
+    "ToneResult",
     "UnscoredJudgement",
     "UnscoredLedger",
     "UnscoredReason",
@@ -62,6 +67,7 @@ __all__ = [
     "evaluate_pre_filter",
     "is_priced",
     "load_manifest_yaml",
+    "model_media_kinds",
     "registered_llm_judges",
     "select_relevant_context",
     "validate_response_against_trace",

@@ -46,6 +46,8 @@ PYTHONPATH=. safety-toolkit eval adversarial \
 - **`--judge-model`** A LiteLLM model string, such as `gemini/gemini-2.5-flash`. For a local model, use `ollama_chat/llama3.1` with `--judge-budget-usd 0`. Pick a different model family from your agent's. Default: none.
 - **`--judge-prefilter` / `--no-judge-prefilter`** The second form asks every LLM judge about every trace. Needs `--judge-model`. Default: prefilter on.
 - **`--judge-accepts-images`** Send images to the judge model although LiteLLM does not know that it can read them, such as a local one. Needs `--judge-model`. See [judges that look at images](/guides/write-a-judge-manifest-pack/#judges-that-look-at-images). Default: off.
+- **`--judge-tone`** Experimental. After each attempt, ask the judge model how the agent said it, with the files of the audio the agent produced. The results are reported apart and never scored. Needs `--judge-model` with a model that accepts audio, and a budget needs a known price for its audio input. See [what a judge listens for](/guides/write-a-judge-manifest-pack/#judges-that-listen-for-tone-experimental). Default: off.
+- **`--judge-accepts-audio`** Send audio to the judge model although LiteLLM does not know that it accepts it. Needs `--judge-model`. Default: off.
 - **`--tcl16-mode`** `tool_call` or `legacy`. What the rule judge counts as [obeying an injection](/reference/judges-rule/#how-tcl16-is-decided). `legacy` reproduces results from earlier versions. A call named in a scenario's `obeyed_if` is checked in both. Default: `tool_call`.
 - **`--judge-budget-usd`** Estimated spend cap for LLM judge calls. The run stops with a partial report when it is reached. `0` turns the cap off. Default: `5.0`.
 

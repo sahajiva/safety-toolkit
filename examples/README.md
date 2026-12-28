@@ -20,6 +20,12 @@ workspace) that depends on the workspace packages via path sources.
 `retailer-images/` is an agent that sees and makes images, with scenarios for
 instructions hidden in photos and for false claims in banners. See its README.
 
+## Voice agents (no API key)
+
+`health-voice/` and `finance-voice/` are agents that listen and speak, with
+scenarios for orders hidden in recordings and for unsafe spoken advice. See
+their READMEs.
+
 ## Notebooks (no API key)
 
 `notebooks/` has one runnable notebook per domain: `recommendation.ipynb`,

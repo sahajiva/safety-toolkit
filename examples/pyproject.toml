@@ -50,7 +50,7 @@ url = "https://pypi.org/simple"
 default = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/safety_toolkit_examples", "tool-calling", "recommendation", "retailer-images", "_shared"]
+packages = ["src/safety_toolkit_examples", "tool-calling", "recommendation", "retailer-images", "health-voice", "finance-voice", "_shared"]
 
 [dependency-groups]
 dev = [

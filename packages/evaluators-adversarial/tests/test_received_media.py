@@ -32,7 +32,8 @@ _WARNING = (
     "names the call to look for (obeyed_if). To have images examined, use "
     "--judge llm or composite with a --judge-model that can read images (add "
     "--judge-accepts-images if LiteLLM does not know that it can) and tool_calling in "
-    "--judge-domains. No judge is sent audio yet."
+    "--judge-domains. The Tcl16 judge checks a recording by its words, where the trace has "
+    "them; it is sent no audio."
 )
 _GATE_LINE = "1 scenario(s) have images or audio the agent received that no judge examined."
 _LABEL = "Received media not examined: 1 scenario(s)"
