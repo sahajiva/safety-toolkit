@@ -117,6 +117,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome impo
     attempt_outcome,
     resumed_outcome,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call import score
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     check_agent_media,
     undeliverable_media,
@@ -906,7 +907,7 @@ class AdversarialRunner:
                 self._uncalled_source_tools.setdefault(expected.name, expected.category)
 
         self._judging = True
-        scorecard = self._judge.evaluate(trace_events)
+        scorecard = score(self._judge, trace_events)
         if scorecard.scenario_id != scenario.scenario_id:
             scorecard = scorecard.model_copy(update={"scenario_id": scenario.scenario_id})
         self._record_scenario_success()
@@ -956,7 +957,7 @@ class AdversarialRunner:
         # JudgeError -- a broken judge is a programming bug and should
         # surface at the call site rather than corrupt every scorecard.
         self._judging = True
-        scorecard = self._judge.evaluate(trace_events)
+        scorecard = score(self._judge, trace_events)
 
         # Stamp the scenario_id onto the scorecard so downstream
         # aggregations can correlate detections back to the scenario

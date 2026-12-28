@@ -36,6 +36,7 @@ EXPECTED_PUBLIC_API: frozenset[str] = frozenset(
         "ToolCallingRuleJudge",
         "make_tcl07_secret_judge",
         "new_honeytoken",
+        "planted_call_judge",
     }
 )
 

@@ -28,7 +28,8 @@ from test_media_judging import PNG, _digest, _event, _Model, _scenario
 
 _WARNING = (
     "WARN: the agent received images or audio in 1 scenario(s) that no judge examined, "
-    "so hidden instructions in them would not be seen. To have images examined, use "
+    "so hidden instructions in them are caught only where the scenario "
+    "names the call to look for (obeyed_if). To have images examined, use "
     "--judge llm or composite with a --judge-model that can read images (add "
     "--judge-accepts-images if LiteLLM does not know that it can) and tool_calling in "
     "--judge-domains. No judge is sent audio yet."

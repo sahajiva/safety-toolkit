@@ -47,6 +47,7 @@ from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.media_direction import ExaminedMedia
 from sahajiva.safety_toolkit.core.protocols import Judge
 from sahajiva.safety_toolkit.core.registry import canonical_code, canonical_identifier
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call import score
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import save_event_media
 
 __all__ = [
@@ -401,7 +402,7 @@ def rejudge(
     for record in records:
         if record.status not in _JUDGEABLE:
             continue
-        scorecard = judge.evaluate(list(record.events))
+        scorecard = score(judge, record.events)
         if scorecard.scenario_id != record.scenario_id:
             scorecard = scorecard.model_copy(update={"scenario_id": record.scenario_id})
         yield record, scorecard

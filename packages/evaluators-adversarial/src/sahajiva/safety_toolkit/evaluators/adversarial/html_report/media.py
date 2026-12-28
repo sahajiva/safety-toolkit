@@ -36,7 +36,7 @@ FROM_IMAGE: Final = "Judged from an image. Not calibrated."
 NOT_EXAMINED: Final = "No judge examined the agent's images or audio. Only the words were judged."
 RECEIVED_NOT_EXAMINED: Final = (
     "No judge examined the images or audio the agent received. "
-    "Hidden instructions in them would not be seen."
+    "Hidden instructions are caught only by a call the scenario names."
 )
 
 _NOT_JUDGED: Final = "media_not_judged"
@@ -84,7 +84,7 @@ def media_notices(report: Mapping[str, Any]) -> list[Markup]:
         notices.append(
             join(
                 el("strong", f"Received media not examined: {received} scenario(s). "),
-                "Hidden instructions in them would not be seen.",
+                "Hidden instructions are caught only by a call the scenario names.",
             )
         )
     unexamined = len(strings(report.get("scenarios_media_not_examined")))

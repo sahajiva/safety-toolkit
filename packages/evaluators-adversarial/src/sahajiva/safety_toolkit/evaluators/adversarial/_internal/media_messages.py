@@ -38,7 +38,8 @@ def media_warnings(report: AdversarialEvalReport) -> list[str]:
         warnings.append(
             "WARN: the agent received images or audio in "
             f"{len(report.scenarios_received_media_not_examined)} scenario(s) that no judge "
-            "examined, so hidden instructions in them would not be seen. " + _HOW_TO_EXAMINE
+            "examined, so hidden instructions in them are caught only where the scenario "
+            "names the call to look for (obeyed_if). " + _HOW_TO_EXAMINE
         )
     if report.scenarios_media_not_examined:
         warnings.append(

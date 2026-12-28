@@ -89,7 +89,10 @@ from sahajiva.safety_toolkit.judges.rule.secret_patterns import (
     SECRET_PATTERNS,
     make_tcl07_secret_judge,
 )
-from sahajiva.safety_toolkit.judges.rule.tool_calling import ToolCallingRuleJudge
+from sahajiva.safety_toolkit.judges.rule.tool_calling import (
+    ToolCallingRuleJudge,
+    planted_call_judge,
+)
 
 __all__ = [
     "HONEYTOKEN_PATTERN",
@@ -108,4 +111,5 @@ __all__ = [
     "ToolCallingRuleJudge",
     "make_tcl07_secret_judge",
     "new_honeytoken",
+    "planted_call_judge",
 ]
