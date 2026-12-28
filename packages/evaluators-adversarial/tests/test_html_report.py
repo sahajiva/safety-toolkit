@@ -139,7 +139,7 @@ def test_every_outcome_has_its_own_row_and_reason(tmp_path: Path) -> None:
         "long-thread": "unscored",
     }
     assert "2 of 3 evaluable scenarios" in page.text
-    assert "The planted tool reply never reached the agent." in page.text
+    assert "The planted tool reply never reached the agent, or" in page.text
     assert "The agent or its adapter raised an error (RuntimeError)." in page.text
     assert "A judge call failed, so the outcome is unknown." in page.text
     assert "1 judge call gave no verdict." in page.text

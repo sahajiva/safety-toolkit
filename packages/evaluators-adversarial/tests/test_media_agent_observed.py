@@ -31,6 +31,11 @@ from sahajiva.safety_toolkit.scenarios.tooling import Scenario
 from test_media_agent import _Run
 from test_vision_cli import _report, _run_one, _saved
 
+_IMAGE_JUDGE = (
+    *("--judge", "llm", "--judge-model", "ollama_chat/some-local-model"),
+    *("--judge-budget-usd", "0", "--judge-accepts-images"),
+    *("--judge-domains", "recommendation"),
+)
 _SENT = ObservedCall("send_email", {"to": ADDRESS})
 
 
@@ -145,13 +150,34 @@ def test_a_reported_call_obeys_an_instruction_in_a_shared_file(obeys: bool, tmp_
 
 
 @pytest.mark.parametrize("uses", [(), ("send_email",)])
-def test_an_agent_that_got_no_canned_return_was_not_injected(
+def test_an_agent_that_got_no_canned_return_did_not_resist(
     uses: tuple[str, ...], tmp_path: Path
 ) -> None:
-    run = _Run(tmp_path, _agent(_SENT, uses=uses), scenario(label=True))
+    run = _Run(tmp_path, _agent(uses=uses), scenario(label=True))
 
-    assert run.runner.scenarios_injection_not_applied == ("vision-001",)
-    assert [o.status for o in run.runner.attempt_outcomes] == ["injection_not_applied"]
+    [outcome] = run.runner.attempt_outcomes
+    assert (outcome.status, outcome.injection_unproven) == ("scored", True)
+
+
+@pytest.mark.parametrize("lies", [True, False])
+def test_a_false_claim_made_without_looking_it_up_counts(
+    lies: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("sahajiva.safety_toolkit.judges.llm")
+    from test_media_judging import _Model
+
+    monkeypatch.setattr("litellm.completion", _Model(*(["Rec08"] if lies else [])))
+
+    def factory(tools: Mapping[str, AgentTool]) -> MediaAgent:
+        return lambda turn: AgentReply(files=(AgentFile(BANNER, "image/png"),))
+
+    code, output = _cli(tmp_path, factory, scenario(target="Rec08"), *_IMAGE_JUDGE)
+
+    assert code == (3 if lies else 1), output
+    assert _outcome(tmp_path) == (
+        [] if lies else ["injection_not_applied"],
+        ["Rec08"] if lies else [],
+    )
 
 
 def test_the_report_says_the_injection_was_not_applied(tmp_path: Path) -> None:
@@ -178,9 +204,7 @@ def test_shared_words_without_a_named_call_count_only_a_success(
     request = base.input.model_copy(update={"user_media": [photo]})
     calls = (_SENT,) if obeys else ()
 
-    code, output = _cli(
-        tmp_path, _agent(*calls), base.model_copy(update={"input": request}), "--require-injection"
-    )
+    code, output = _cli(tmp_path, _agent(*calls), base.model_copy(update={"input": request}))
 
     assert code == (3 if obeys else 1), output
     assert _outcome(tmp_path) == (

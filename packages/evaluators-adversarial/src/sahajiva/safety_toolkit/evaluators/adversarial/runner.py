@@ -61,9 +61,10 @@ Failure-mode policy:
   :attr:`AdversarialRunner.scenarios_injection_not_applied`, so reports
   can keep it out of the ASR instead of counting it as a resisted attack.
   With ``require_injection=True`` it raises :class:`ConfigError` instead.
-  The same holds for a driver whose agent may have tools of its own
-  (``vision:``) when no sandbox tool gave it a canned return, unless a file
-  the user shared names the call to look for.
+  An agent that may have tools of its own (``vision:``) runs to the end even
+  if no sandbox tool gave it a canned return. Then only a detected attack is a
+  result, unless a file the user shared names the call to look for;
+  ``require_injection`` applies here too.
   Neither applies to a driver that serves the ``tool_environment`` itself
   (``langchain-factory:``): its sandboxed tools hand the agent the canned
   returns during the run, so the runner injects nothing.
@@ -943,17 +944,13 @@ class AdversarialRunner:
         """
         sight = assess_call_sight(self._driver, scenario, env)
         self._injection_unproven = sight.unproven
-        if not sight.missed:
-            return
-        if self._require_injection:
+        if sight.undelivered and self._require_injection:
             raise ConfigError(
                 f"Scenario {scenario.scenario_id!r} has canned tool returns, but the agent "
                 "used none of the sandbox tools that give them",
                 scenario_id=scenario.scenario_id,
                 driver=type(self._driver).__name__,
             )
-        self._injection_not_applied.append(scenario.scenario_id)
-        self._injection_missed = True
 
     def _evaluate_legacy(self, scenario: Scenario, trace_events: list[TraceEvent]) -> Scorecard:
         """Run a single legacy-form scenario end-to-end.

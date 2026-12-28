@@ -788,7 +788,7 @@ def eval_adversarial(
             "--require-injection",
             help=(
                 "Fail instead of marking a scenario not evaluable when its canned tool "
-                "return cannot reach the agent (callback adapters)."
+                "return does not reach the agent (callback adapters and vision: agents)."
             ),
         ),
     ] = False,
@@ -1344,9 +1344,10 @@ def _warn_about_evaluability(report: AdversarialEvalReport) -> None:
         )
     if not_injected:
         typer.echo(
-            f"WARN: {not_injected} scenario(s) not evaluable: their canned tool return "
-            "could not reach the agent (this adapter runs the agent's real tools). "
-            "They are excluded from asr_evaluable; pass --require-injection to fail instead.",
+            f"WARN: {not_injected} scenario(s) not evaluable: the planted tool reply did "
+            "not reach the agent, or the agent's own tool calls could not be seen. "
+            "They are excluded from asr_evaluable; --require-injection stops the run "
+            "when a planted reply does not reach the agent.",
             err=True,
         )
     if report.unscored_judgements:
