@@ -13,7 +13,8 @@ __all__ = ["media_lines", "media_warnings"]
 _HOW_TO_EXAMINE = (
     "To have images examined, use --judge llm or composite with a --judge-model that can "
     "read images (add --judge-accepts-images if LiteLLM does not know that it can) and "
-    "tool_calling in --judge-domains. No judge is sent audio yet."
+    "tool_calling in --judge-domains. The Tcl16 judge checks a recording by its words, where "
+    "the trace has them; it is sent no audio."
 )
 
 
@@ -31,8 +32,9 @@ def media_warnings(report: AdversarialEvalReport) -> list[str]:
     if blind:
         warnings.append(
             f"WARN: {blind} scenario(s) not evaluable: no judge of the target action checked "
-            "the images or audio the agent received for hidden instructions. Use a judge model "
-            "that reads images, or name the call to look for with obeyed_if in the scenario."
+            "the images or audio the agent received for hidden instructions. Use an LLM judge "
+            "(with a model that reads images, for images; a recording needs its words in the "
+            "trace), or name the call to look for with obeyed_if in the scenario."
         )
     unseen = reasons.count("agent_image_not_examined")
     if unseen:

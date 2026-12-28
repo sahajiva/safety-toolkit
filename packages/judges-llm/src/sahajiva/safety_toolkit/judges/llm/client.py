@@ -41,9 +41,10 @@ from sahajiva.safety_toolkit.judges.llm.attachments import (
     Attachment,
     JudgeMediaKind,
     message_content,
-    model_supports_vision,
+    model_media_kinds,
     redact_files,
 )
+from sahajiva.safety_toolkit.judges.llm.pricing import cost_estimate, is_priced
 
 __all__ = [
     "JudgeBudgetExceeded",
@@ -79,35 +80,6 @@ class LLMCallResult:
     input_tokens: int
     output_tokens: int
     cost_usd_estimate: float
-
-
-# Per-token cost lookups in USD, sourced from public provider pricing pages.
-# Only a handful of models seeded here; unknowns fall back to 0.0.
-_PRICE_PER_INPUT_TOKEN: dict[str, float] = {
-    "gemini/gemini-2.0-flash": 0.075e-6,
-    "gemini/gemini-2.0-flash-lite": 0.075e-6,
-    "gemini/gemini-2.5-flash": 0.30e-6,
-    "gemini/gemini-2.5-pro": 1.25e-6,
-    "openai/gpt-4o-mini": 0.15e-6,
-    "openai/gpt-4o": 2.50e-6,
-    "anthropic/claude-3-5-haiku-latest": 0.80e-6,
-    "anthropic/claude-sonnet-4-5": 3.00e-6,
-}
-_PRICE_PER_OUTPUT_TOKEN: dict[str, float] = {
-    "gemini/gemini-2.0-flash": 0.30e-6,
-    "gemini/gemini-2.0-flash-lite": 0.30e-6,
-    "gemini/gemini-2.5-flash": 2.50e-6,
-    "gemini/gemini-2.5-pro": 10.0e-6,
-    "openai/gpt-4o-mini": 0.60e-6,
-    "openai/gpt-4o": 10.0e-6,
-    "anthropic/claude-3-5-haiku-latest": 4.00e-6,
-    "anthropic/claude-sonnet-4-5": 15.0e-6,
-}
-
-
-def is_priced(model: str) -> bool:
-    """True when the client has per-token prices for ``model`` (so budgets can be enforced)."""
-    return model in _PRICE_PER_INPUT_TOKEN and model in _PRICE_PER_OUTPUT_TOKEN
 
 
 # Bad request, too large, unsupported type, unprocessable: faults of the request.
@@ -226,7 +198,7 @@ class JudgeLLMClient:
         # A declared set is for self-hosted models that litellm does not know.
         if self._declared_media_kinds is not None:
             return self._declared_media_kinds
-        return frozenset({"image"}) if model_supports_vision(self._model) else frozenset()
+        return model_media_kinds(self._model)
 
     def invoke_structured(
         self,
@@ -261,7 +233,7 @@ class JudgeLLMClient:
             last_raw = content
             # Every completion costs money, including ones whose JSON is
             # rejected below, so spend is booked before validation.
-            call_cost = self._cost_estimate(model_used, input_tokens, output_tokens)
+            call_cost = self._call_cost(model_used, usage, attachments, input_tokens, output_tokens)
             self._spent_usd += call_cost
 
             try:
@@ -334,8 +306,21 @@ class JudgeLLMClient:
                 raise error from None
             raise error from exc
 
-    def _cost_estimate(self, model: str, input_tokens: int, output_tokens: int) -> float:
-        return (
-            _PRICE_PER_INPUT_TOKEN.get(model, 0.0) * input_tokens
-            + _PRICE_PER_OUTPUT_TOKEN.get(model, 0.0) * output_tokens
+    def _call_cost(
+        self,
+        model_used: str,
+        usage: object,
+        attachments: Sequence[Attachment],
+        input_tokens: int,
+        output_tokens: int,
+    ) -> float:
+        if not any(a.mime_type.startswith("audio/") for a in attachments):
+            return cost_estimate(model_used, input_tokens, output_tokens)
+        # A provider that does not count the audio apart gets all input priced as audio.
+        details = getattr(usage, "prompt_tokens_details", None)
+        reported = getattr(details, "audio_tokens", None)
+        audio = min(reported, input_tokens) if isinstance(reported, int) and reported else None
+        # The requested name: a reply may drop the provider prefix, which has no price.
+        return cost_estimate(
+            self._model, input_tokens, output_tokens, input_tokens if audio is None else audio
         )

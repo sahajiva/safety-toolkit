@@ -56,6 +56,7 @@ from sahajiva.safety_toolkit.core.protocols import Judge
 from sahajiva.safety_toolkit.core.registry import canonical_code, canonical_identifier
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call import score
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import save_event_media
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
 
 __all__ = [
     "RUN_TRACE_FORMAT_VERSION",
@@ -130,6 +131,8 @@ class AttemptRecord(BaseModel):
             file it was meant to look at, whatever it detected.
         media_examined: The files an LLM judge was given in this attempt,
             each as received or as produced. Records saved before this field existed have none.
+        tone_findings: What the experimental tone check found. Written only
+            when there are any.
         adapter_spec: The ``--adapter`` spec, when known.
         judge_model: The LLM judge model, when one was used.
         agent_models: The agent model declared for the run, if any, then the
@@ -158,6 +161,7 @@ class AttemptRecord(BaseModel):
     judges: tuple[str, ...] = ()
     unscored: tuple[UnscoredEntry, ...] = ()
     media_examined: tuple[ExaminedMedia, ...] = ()
+    tone_findings: tuple[ToneFinding, ...] = ()
     adapter_spec: str | None = None
     judge_model: str | None = None
     agent_models: tuple[str, ...] = ()
@@ -169,11 +173,13 @@ class AttemptRecord(BaseModel):
     completed_at: datetime
 
     @model_serializer(mode="wrap")
-    def _omit_proven(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
-        # Other records are written as they were before the field existed.
+    def _omit_absent(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        # Other records are written as they were before these fields existed.
         data: dict[str, object] = handler(self)
         if not self.injection_unproven:
             data.pop("injection_unproven", None)
+        if not self.tone_findings:
+            data.pop("tone_findings", None)
         return data
 
 
@@ -206,6 +212,7 @@ class AttemptOutcome:
     target_blind: bool = False
     target_image_unseen: bool = False
     injection_unproven: bool = False
+    tone_findings: tuple[ToneFinding, ...] = ()
 
 
 class _Unscored(Protocol):
@@ -331,6 +338,7 @@ class RunTraceWriter:
         started_at: datetime,
         media_examined: Sequence[ExaminedMedia] = (),
         injection_unproven: bool = False,
+        tone_findings: Sequence[ToneFinding] = (),
     ) -> None:
         """Append one record and flush it to disk.
 
@@ -342,6 +350,10 @@ class RunTraceWriter:
             events = [redact_event(e, self._redactor) for e in events]
             if scorecard is not None:
                 scorecard = _redact_scorecard(scorecard, self._redactor)
+            tone_findings = [
+                f.model_copy(update={"evidence": _redact_value(f.evidence, self._redactor)})
+                for f in tone_findings
+            ]
         # Before the record, so that a saved line never names a missing file.
         source = self._media_store if self._redactor is None else None
         events = save_event_media(events, source, saved_media_store(self._path))
@@ -361,6 +373,7 @@ class RunTraceWriter:
                 for u in unscored
             ),
             media_examined=tuple(dict.fromkeys(media_examined)),
+            tone_findings=tuple(tone_findings),
             adapter_spec=self._adapter_spec,
             judge_model=self._judge_model,
             agent_models=tuple(

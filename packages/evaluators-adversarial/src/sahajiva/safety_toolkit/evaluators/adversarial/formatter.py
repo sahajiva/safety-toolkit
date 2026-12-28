@@ -44,7 +44,13 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from sahajiva.safety_toolkit.core import RunManifest, Scorecard, Severity, SeverityWeights
 from sahajiva.safety_toolkit.core.registry import (
@@ -54,6 +60,7 @@ from sahajiva.safety_toolkit.core.registry import (
     L4ActionCode,
     L4StrategyCode,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
 from sahajiva.safety_toolkit.evaluators.adversarial.config import AdversarialRunConfig
 from sahajiva.safety_toolkit.scorecard import (
     TaxonomyLabel,
@@ -274,6 +281,8 @@ class AdversarialEvalReport(BaseModel):
         scenarios_received_media_not_examined: The same for images or audio
             the agent received, such as a tool's result. Hidden instructions
             in them were not looked for. ``None`` when not recorded.
+        tone_findings: What the experimental tone check found; never part of
+            a rate. Present only when the run listened.
         judges_used: Identity of every judge that ran, e.g.
             ``"rule.tool_calling"`` or
             ``"llm.tool_calling.Tcl16 (manifest v1, gemini/gemini-2.5-flash)"``.
@@ -335,6 +344,9 @@ class AdversarialEvalReport(BaseModel):
     scenarios_media_not_examined: list[str] | None = None
     scenarios_received_media_not_examined: list[str] | None = None
 
+    # --- Tone (additive, experimental) --------------------------------
+    tone_findings: list[ToneFinding] | None = None
+
     # --- Tool coverage (additive, 0.1.x; bd se-53ns) ------------------
     tool_coverage: ToolCoverage | None = None
 
@@ -343,6 +355,13 @@ class AdversarialEvalReport(BaseModel):
 
     # --- Names of the codes above (additive) --------------------------
     taxonomy: dict[str, TaxonomyLabel] = {}
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_tone(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        data: dict[str, object] = handler(self)
+        if self.tone_findings is None:
+            data.pop("tone_findings", None)
+        return data
 
     @model_validator(mode="before")
     @classmethod
@@ -387,6 +406,7 @@ class ASRScorecardFormatter:
         judges_used: Sequence[str] = (),
         stopped_early_reason: str | None = None,
         tool_coverage: ToolCoverage | None = None,
+        tone_findings: Sequence[ToneFinding] | None = None,
     ) -> AdversarialEvalReport:
         """Aggregate ``scorecards`` into one :class:`AdversarialEvalReport`.
 
@@ -443,6 +463,8 @@ class ASRScorecardFormatter:
             tool_coverage: Agent/scenario tool-usage coverage from
                 :attr:`AdversarialRunner.tool_coverage`. ``None`` leaves
                 the report field ``None``.
+            tone_findings: The tone check's results; ``None`` when the run did
+                not listen, which leaves the report without the field.
 
         Returns:
             A populated :class:`AdversarialEvalReport`. The
@@ -524,6 +546,7 @@ class ASRScorecardFormatter:
             judges_used=list(judges_used),
             stopped_early_reason=stopped_early_reason,
             tool_coverage=tool_coverage,
+            tone_findings=None if tone_findings is None else list(tone_findings),
             run_manifest=agg.run_manifest,
             taxonomy=describe_codes(
                 [

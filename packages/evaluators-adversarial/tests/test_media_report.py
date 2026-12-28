@@ -299,8 +299,8 @@ def test_loading_an_old_report_does_not_add_the_claim() -> None:
 
 _BLIND_REASON = (
     "No judge of this action checked the images or audio the agent received for hidden "
-    "instructions, so the outcome is unknown; use a judge model that reads images, or add "
-    "obeyed_if to the scenario"
+    "instructions, so the outcome is unknown; use an LLM judge (a model that reads images, "
+    "for images; a recording needs its words in the trace), or add obeyed_if to the scenario"
 )
 
 

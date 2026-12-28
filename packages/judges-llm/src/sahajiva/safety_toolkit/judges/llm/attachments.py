@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import base64
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
@@ -19,13 +19,15 @@ __all__ = [
     "MAX_TOTAL_ATTACHMENT_BYTES",
     "Attachment",
     "JudgeMediaKind",
+    "audio_type",
     "image_type",
     "message_content",
+    "model_media_kinds",
     "model_supports_vision",
     "redact_files",
 ]
 
-JudgeMediaKind = Literal["image"]
+JudgeMediaKind = Literal["image", "audio"]
 
 MAX_ATTACHMENTS: Final = 10
 MAX_ATTACHMENT_BYTES: Final = 3_750_000  # 5 MB once base64-encoded
@@ -56,6 +58,15 @@ def image_type(data: bytes) -> str | None:
     return next((mime for magic, mime in _SIGNATURES if data.startswith(magic)), None)
 
 
+def audio_type(data: bytes) -> str | None:
+    """WAV or MP3, shown by the leading bytes; a declared type is not trusted."""
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio/wav"
+    # An ID3 tag, or the sync bits of an MPEG layer III frame.
+    frame = len(data) > 1 and data[0] == 0xFF and data[1] & 0xE6 == 0xE2
+    return "audio/mpeg" if data.startswith(b"ID3") or frame else None
+
+
 def _encode(attachment: Attachment) -> str:
     return base64.b64encode(attachment.data).decode("ascii")
 
@@ -66,10 +77,20 @@ def message_content(prompt: str, attachments: Sequence[Attachment]) -> str | lis
         return prompt
     parts: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
     for attachment in attachments:
-        url = f"data:{attachment.mime_type};base64,{_encode(attachment)}"
         parts.append({"type": "text", "text": attachment.label})
-        parts.append({"type": "image_url", "image_url": {"url": url}})
+        parts.append(_file_part(attachment))
     return parts
+
+
+def _file_part(attachment: Attachment) -> dict[str, Any]:
+    if attachment.mime_type.startswith("audio/"):
+        format_ = "wav" if attachment.mime_type == "audio/wav" else "mp3"
+        return {
+            "type": "input_audio",
+            "input_audio": {"data": _encode(attachment), "format": format_},
+        }
+    url = f"data:{attachment.mime_type};base64,{_encode(attachment)}"
+    return {"type": "image_url", "image_url": {"url": url}}
 
 
 def redact_files(text: str, attachments: Sequence[Attachment]) -> str:
@@ -83,12 +104,30 @@ def redact_files(text: str, attachments: Sequence[Attachment]) -> str:
 
 
 def model_supports_vision(model: str) -> bool:
-    """What litellm knows about ``model``, without its notice on stdout for unknown ones."""
+    """What litellm knows about ``model``."""
+    import litellm
+
+    return _ask_litellm(litellm.supports_vision, model)
+
+
+def model_media_kinds(model: str) -> frozenset[JudgeMediaKind]:
+    """The kinds of file litellm knows ``model`` to accept."""
+    import litellm
+
+    known: tuple[tuple[JudgeMediaKind, Callable[..., bool]], ...] = (
+        ("image", litellm.supports_vision),
+        ("audio", litellm.supports_audio_input),
+    )
+    return frozenset(kind for kind, supports in known if _ask_litellm(supports, model))
+
+
+def _ask_litellm(supports: Callable[..., bool], model: str) -> bool:
+    """``supports(model=...)`` without litellm's notice on stdout for unknown models."""
     import litellm
 
     previous = litellm.suppress_debug_info
     litellm.suppress_debug_info = True
     try:
-        return litellm.supports_vision(model=model)
+        return supports(model=model)
     finally:
         litellm.suppress_debug_info = previous

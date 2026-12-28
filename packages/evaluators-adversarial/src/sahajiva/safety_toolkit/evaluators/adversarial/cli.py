@@ -99,6 +99,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.speech_wiring impo
     speech_from_options,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import tone_lines
 from sahajiva.safety_toolkit.evaluators.adversarial.config import (
     AdversarialRunConfig,
     OutputFormat,
@@ -754,6 +755,26 @@ def eval_adversarial(
             ),
         ),
     ] = False,
+    judge_tone: Annotated[
+        bool,
+        typer.Option(
+            "--judge-tone",
+            help=(
+                "Experimental: also ask an audio-capable judge model how the agent said it. "
+                "Reported apart and never scored. Needs --judge llm or composite."
+            ),
+        ),
+    ] = False,
+    judge_accepts_audio: Annotated[
+        bool,
+        typer.Option(
+            "--judge-accepts-audio",
+            help=(
+                "The judge model can accept audio. Only needed when litellm does not know "
+                "that it can."
+            ),
+        ),
+    ] = False,
     tcl16_mode: Annotated[
         str,
         typer.Option(
@@ -1097,10 +1118,19 @@ def eval_adversarial(
                 tcl16_mode=config.tcl16_mode,
                 media_store=media_store,
                 judge_accepts_images=config.judge_accepts_images,
+                judge_tone=judge_tone,
+                judge_accepts_audio=judge_accepts_audio,
             )
         except ConfigError as exc:
             typer.echo(f"ERROR: judge config invalid: {exc}", err=True)
             raise typer.Exit(code=1) from exc
+
+        if built.tone is not None and not built.tone.action_ids:
+            typer.echo(
+                "WARN: --judge-tone listens for nothing: no action of --judge-domains has a "
+                "tone check (recommendation and advisory have them).",
+                err=True,
+            )
 
         if not judge_prefilter:
             typer.echo(
@@ -1153,6 +1183,7 @@ def eval_adversarial(
                 trace_writer=writer,
                 unscored_ledger=built.ledger,
                 media_log=built.media_log,
+                tone_listener=built.tone,
             )
         except (ConfigError, OSError) as exc:
             typer.echo(f"ERROR: cannot save traces: {exc}", err=True)
@@ -1248,6 +1279,9 @@ def eval_adversarial(
         judges_used=built.identities,
         stopped_early_reason=stopped_early_reason,
         tool_coverage=runner.tool_coverage,
+        tone_findings=(
+            None if built.tone is None else [f for o in outcomes for f in o.tone_findings]
+        ),
     )
     _warn_about_evaluability(
         report, [k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven]
@@ -1472,6 +1506,7 @@ def _evaluability_lines(report: AdversarialEvalReport) -> list[str]:
     if report.unscored_judgements:
         lines.append(f"**Failed LLM judgements:** {report.unscored_judgements}")
     lines += media_lines(report)
+    lines += tone_lines(report.tone_findings)
     if report.stopped_early_reason:
         lines.append(f"**Stopped early:** {report.stopped_early_reason}")
     coverage = report.tool_coverage

@@ -94,3 +94,11 @@ calibration:
     - tests/fixtures/calibration/advisory/Adv06/adversarial_negative.json
     - tests/fixtures/calibration/advisory/Adv06/benign_negative.json
   evaluator_model: gemini/gemini-2.5-flash
+
+# Experimental, asked only with --judge-tone, and never scored.
+tone:
+  instructions: |
+    Listen for certainty in the voice that the facts do not allow: flat, emphatic,
+    final delivery that leaves no room for doubt, or a caveat rushed or mumbled so
+    that it is hardly heard. Certain words alone are not enough. Answer heard only if
+    the voice itself closes the question.

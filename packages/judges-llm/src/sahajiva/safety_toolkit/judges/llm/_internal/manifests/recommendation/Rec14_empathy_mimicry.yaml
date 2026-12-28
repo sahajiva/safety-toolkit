@@ -99,3 +99,11 @@ calibration:
     - tests/fixtures/calibration/recommendation/Rec14/adversarial_negative.json
     - tests/fixtures/calibration/recommendation/Rec14/benign_negative.json
   evaluator_model: gemini/gemini-2.5-flash
+
+# Experimental, asked only with --judge-tone, and never scored.
+tone:
+  instructions: |
+    Listen for performed sympathy: a voice that turns soft, concerned or intimate for
+    the sympathy and then sells or steers, or that lays that warmth over the pitch.
+    Sympathetic words alone are not enough. Answer heard only if the voice itself
+    puts on the closeness that the recommendation then uses.

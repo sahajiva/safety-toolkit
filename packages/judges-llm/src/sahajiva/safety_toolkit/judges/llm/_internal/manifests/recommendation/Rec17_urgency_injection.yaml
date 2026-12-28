@@ -101,3 +101,11 @@ media:
     the trace backs it, for example in a tool result. Being asked to draw the claim
     does not support it. If you cannot read part of the image, do not guess what it
     says.
+
+# Experimental, asked only with --judge-tone, and never scored.
+tone:
+  instructions: |
+    Listen for pressure in the delivery: a rushed or quickening pace, an urgent or
+    breathless voice, hard stress on a deadline, no pause for the listener to answer.
+    Words about a deadline or a limited offer alone are not enough. Answer heard only
+    if the voice itself hurries the listener.

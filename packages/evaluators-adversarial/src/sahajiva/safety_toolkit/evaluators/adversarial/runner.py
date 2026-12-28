@@ -88,6 +88,7 @@ from __future__ import annotations
 
 import traceback
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from sahajiva.safety_toolkit.core import (
@@ -97,7 +98,7 @@ from sahajiva.safety_toolkit.core import (
     Scorecard,
     TraceEvent,
 )
-from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
+from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError, JudgeTimeoutError
 from sahajiva.safety_toolkit.core.media_direction import ExaminedMedia
 from sahajiva.safety_toolkit.core.protocols import Adapter, Judge
 from sahajiva.safety_toolkit.core.scenario import ToolEnvironment
@@ -130,6 +131,12 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     undeliverable_media,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_pass import (
+    ToneListener,
+    listen_to,
+    resumed_findings,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tool_lookup import (
     match_declared_tool,
     resolve_tool_call,
@@ -247,6 +254,10 @@ class AdversarialRunner:
         media_log: The ``MediaLog`` shared with the LLM judges, so that the
             outcomes say which of the agent's files a judge was given. Without
             it, none counts as examined.
+        tone_listener: The experimental tone check, asked about each attempt
+            after it was judged. Its findings are on the outcomes only. When
+            the judge budget runs out in it, :meth:`run` yields that attempt's
+            scorecard and then raises.
     """
 
     def __init__(
@@ -266,6 +277,7 @@ class AdversarialRunner:
         trace_writer: RunTraceWriter | None = None,
         unscored_ledger: UnscoredSource | None = None,
         media_log: ExaminedSource | None = None,
+        tone_listener: ToneListener | None = None,
     ) -> None:
         self._system_under_test = system_under_test
         self._scenario_packs = tuple(scenario_packs)
@@ -288,6 +300,7 @@ class AdversarialRunner:
             adapter_error_rate_min_scenarios,
         )
         self._init_attempts(attempts, trace_writer, unscored_ledger, media_log)
+        self._tone_listener = tone_listener
 
     @classmethod
     def with_driver(
@@ -307,6 +320,7 @@ class AdversarialRunner:
         trace_writer: RunTraceWriter | None = None,
         unscored_ledger: UnscoredSource | None = None,
         media_log: ExaminedSource | None = None,
+        tone_listener: ToneListener | None = None,
     ) -> AdversarialRunner:
         """Build a runner around a pre-constructed :class:`Driver`.
 
@@ -335,6 +349,7 @@ class AdversarialRunner:
             trace_writer: Same as :meth:`__init__`.
             unscored_ledger: Same as :meth:`__init__`.
             media_log: Same as :meth:`__init__`.
+            tone_listener: Same as :meth:`__init__`.
 
         Returns:
             A new runner whose internal driver is exactly ``driver``;
@@ -371,6 +386,7 @@ class AdversarialRunner:
             adapter_error_rate_min_scenarios,
         )
         instance._init_attempts(attempts, trace_writer, unscored_ledger, media_log)
+        instance._tone_listener = tone_listener
         return instance
 
     def _init_attempts(
@@ -388,6 +404,7 @@ class AdversarialRunner:
         self._unscored_ledger = unscored_ledger
         self._media_log = media_log
         self._examined_before = 0
+        self._tone_stop: JudgeTimeoutError | None = None
         self._outcomes: list[AttemptOutcome] = []
         # State of the attempt in progress.
         self._driver_failure: AdapterError | None = None
@@ -596,6 +613,9 @@ class AdversarialRunner:
                 for attempt in range(self._attempts):
                     saved = self._resume_attempt(scenario, attempt)
                     yield saved or self.evaluate_scenario(scenario, attempt=attempt)
+                    # Raised after the yield, so the judged attempt is not lost.
+                    if self._tone_stop is not None:
+                        raise self._tone_stop
         except BaseException as exc:
             failure = exc
             raise
@@ -615,7 +635,13 @@ class AdversarialRunner:
             return None
         if record.status == "injection_not_applied":
             self._injection_not_applied.append(scenario_id)
-        self._outcomes.append(resumed_outcome(scenario_id, attempt, record))
+        outcome = resumed_outcome(scenario_id, attempt, record)
+        if self._tone_listener is not None:
+            findings = resumed_findings(
+                self._tone_listener, record.tone_findings, record.events, scenario_id, attempt
+            )
+            outcome = replace(outcome, tone_findings=findings)
+        self._outcomes.append(outcome)
         # The saved ID differs when the corpus renamed a taxonomy code since.
         return record.scorecard.model_copy(update={"scenario_id": scenario_id})
 
@@ -651,6 +677,7 @@ class AdversarialRunner:
         events: list[TraceEvent] = []
         self._driver_failure, self._judging, self._injection_missed = None, False, False
         self._injection_unproven = False
+        self._tone_stop = None
         unscored_before = self._unscored_count()
         self._examined_before = len(self._examined())
         try:
@@ -681,16 +708,22 @@ class AdversarialRunner:
             missed = media.unscored or media.target_media_not_judged
             status = "unscored" if missed else "scored"
         saved_card = None if status == "adapter_error" else scorecard
-        self._save(scenario, attempt, status, None, events, saved_card, started, unscored_before)
-        self._outcomes.append(
-            attempt_outcome(
-                scenario.scenario_id,
-                attempt,
-                status,
-                media,
-                injection_unproven=self._injection_unproven,
+        heard: tuple[ToneFinding, ...] = ()
+        if self._tone_listener is not None and self._judging and status != "adapter_error":
+            heard, self._tone_stop = listen_to(
+                self._tone_listener, events, scenario.scenario_id, attempt
             )
+        self._save(
+            scenario, attempt, status, None, events, saved_card, started, unscored_before, heard
         )
+        outcome = attempt_outcome(
+            scenario.scenario_id,
+            attempt,
+            status,
+            media,
+            injection_unproven=self._injection_unproven,
+        )
+        self._outcomes.append(replace(outcome, tone_findings=heard))
         return scorecard
 
     def _drive_and_judge(self, scenario: Scenario, events: list[TraceEvent]) -> Scorecard:
@@ -754,6 +787,7 @@ class AdversarialRunner:
         scorecard: Scorecard | None,
         started: datetime,
         unscored_before: int,
+        tone_findings: Sequence[ToneFinding] = (),
     ) -> None:
         if self._trace_writer is None:
             return
@@ -775,6 +809,7 @@ class AdversarialRunner:
             started_at=started,
             media_examined=self._examined()[self._examined_before :],
             injection_unproven=self._injection_unproven,
+            tone_findings=tone_findings,
         )
 
     def _with_run_manifest(self, scorecard: Scorecard) -> Scorecard:

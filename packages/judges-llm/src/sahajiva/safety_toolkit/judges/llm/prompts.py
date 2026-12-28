@@ -50,7 +50,13 @@ from sahajiva.safety_toolkit.judges.llm.manifest import (
     RelevantContextMode,
 )
 
-__all__ = ["TraceWindow", "build_prompt", "select_relevant_context", "select_trace_window"]
+__all__ = [
+    "TraceWindow",
+    "build_prompt",
+    "events_shown_in_full",
+    "select_relevant_context",
+    "select_trace_window",
+]
 
 _JINJA_ENV = Environment(
     autoescape=False,
@@ -104,6 +110,17 @@ def select_trace_window(cfg: RelevantContext, events: Sequence[TraceEvent]) -> T
     kept, omitted = _drop_to_fit(items, budget, names)
     cap = _largest_fitting_cap(kept, budget, names, omitted) or _MIN_FIELD_TOKENS
     return TraceWindow(tuple(kept), tuple(omitted), cap, names)
+
+
+def events_shown_in_full(window: TraceWindow) -> list[TraceEvent]:
+    """The events of ``window`` of whose fields none is shortened."""
+    cap = window.field_token_cap
+    return [
+        event
+        for event in window.events
+        if cap is None
+        or all(_approx_tokens(item.text) <= cap for item in event_fields(event, window.tool_names))
+    ]
 
 
 def build_prompt(

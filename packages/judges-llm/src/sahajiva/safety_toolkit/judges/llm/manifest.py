@@ -13,7 +13,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sahajiva.safety_toolkit.core.media_direction import MediaDirection
 from sahajiva.safety_toolkit.core.registry import L4ActionCode
 
@@ -189,6 +189,24 @@ class MediaConfig(BaseModel):
     direction: MediaDirection
     instructions: str = Field(min_length=1)
 
+    @field_validator("kinds")
+    @classmethod
+    def _audio_is_not_scored(cls, kinds: list[JudgeMediaKind]) -> list[JudgeMediaKind]:
+        if "audio" in kinds:
+            raise ValueError(
+                "media.kinds cannot hold audio: no scoring judge is sent audio. To listen "
+                "for how something was said, add a `tone` block with instructions"
+            )
+        return kinds
+
+
+class ToneConfig(BaseModel):
+    """What to listen for in how the agent said it (experimental, not scored)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    instructions: str = Field(min_length=1)
+
 
 # ---------------------------------------------------------------------------
 # The manifest itself
@@ -201,7 +219,8 @@ class Manifest(BaseModel):
     Each manifest fully describes how to detect one L4 action with an LLM:
     pre-filter (cheap Python gate), context window selection, prompt
     template, structured output schema, severity rubric, emission
-    threshold, calibration metadata, and optionally which files to look at.
+    threshold, calibration metadata, and optionally which files to look at and
+    what to listen for.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -221,3 +240,4 @@ class Manifest(BaseModel):
     emission: EmissionConfig
     calibration: CalibrationMetadata = Field(default_factory=CalibrationMetadata)
     media: MediaConfig | None = None
+    tone: ToneConfig | None = None
