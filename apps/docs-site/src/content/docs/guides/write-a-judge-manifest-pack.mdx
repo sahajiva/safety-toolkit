@@ -288,7 +288,7 @@ detection made with images attached has
 
 From Python, give `media_store=` to `from_yaml`, `from_manifest`,
 `bundled_llm_judges` or `registered_llm_judges`. `media_log=` takes a
-`MediaLog` that lists the hashes of the files the judges looked at. A manifest
+`MediaLog` that lists the files the judges looked at, each as received or produced. A manifest
 with `composition.mode: rule_only` never calls the model, so it looks at no
 file and records nothing. With `rule_first`, the same is true when the rule
 fires.

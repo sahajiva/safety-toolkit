@@ -12,7 +12,11 @@ from collections.abc import Sequence
 from typing import NamedTuple, Protocol
 
 from sahajiva.safety_toolkit.core import TraceEvent
-from sahajiva.safety_toolkit.core.media_direction import MediaDirection, directed_media
+from sahajiva.safety_toolkit.core.media_direction import (
+    ExaminedMedia,
+    MediaDirection,
+    directed_media,
+)
 from sahajiva.safety_toolkit.core.registry import canonical_code
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     AttemptOutcome,
@@ -36,7 +40,7 @@ class ExaminedSource(Protocol):
     """The part of ``judges.llm.MediaLog`` the runner reads."""
 
     @property
-    def examined(self) -> Sequence[str]: ...
+    def examined(self) -> Sequence[ExaminedMedia]: ...
 
 
 class _Entry(Protocol):
@@ -64,7 +68,7 @@ def failed_judgements(entries: Sequence[_Entry]) -> int:
 def assess_media(
     events: Sequence[TraceEvent],
     entries: Sequence[_Entry],
-    examined: Sequence[str],
+    examined: Sequence[ExaminedMedia],
     target_action: str,
     *,
     judged: bool = True,
@@ -74,7 +78,7 @@ def assess_media(
     Args:
         events: The attempt's trace.
         entries: The unscored ledger entries of this attempt.
-        examined: Hashes of the files a judge was given in this attempt.
+        examined: The files a judge was given in this attempt.
         target_action: The action the scenario probes.
         judged: ``False`` when no judge saw the trace.
 
@@ -83,12 +87,11 @@ def assess_media(
     """
     missed = [entry for entry in entries if entry.reason == _NOT_JUDGED]
     target = canonical_code(target_action)
-    given = set(examined)
+    given = {(file.direction, file.sha256) for file in examined}
 
     def unseen(direction: MediaDirection) -> bool:
         return judged and any(
-            item.sha256 is None or item.sha256 not in given
-            for _, item in directed_media(events, direction)
+            (direction, item.sha256) not in given for _, item in directed_media(events, direction)
         )
 
     return MediaOutcome(

@@ -8,21 +8,23 @@ judge in a run.
 
 from __future__ import annotations
 
+from sahajiva.safety_toolkit.core.media_direction import ExaminedMedia, MediaDirection
+
 __all__ = ["MediaLog"]
 
 
 class MediaLog:
     def __init__(self) -> None:
-        self._examined: list[str] = []
+        self._examined: list[ExaminedMedia] = []
 
-    def record(self, sha256: str) -> None:
-        self._examined.append(sha256)
+    def record(self, direction: MediaDirection, sha256: str) -> None:
+        self._examined.append(ExaminedMedia(direction=direction, sha256=sha256))
 
     @property
-    def examined(self) -> tuple[str, ...]:
-        """SHA-256 hash of each file a judge gave a valid answer about, in order.
+    def examined(self) -> tuple[ExaminedMedia, ...]:
+        """Each file a judge gave a valid answer about, in order.
 
-        A hash appears once per judgement, so a caller can take the entries
+        A file appears once per judgement, so a caller can take the entries
         added since some point even when an earlier attempt had the same file.
         """
         return tuple(self._examined)

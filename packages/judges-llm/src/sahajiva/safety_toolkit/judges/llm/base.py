@@ -159,9 +159,10 @@ class LLMJudgeBase(RuleJudgeBase):
             self._record_unscored("meta_injection_violation", str(exc), session_id, scenario_id)
             return _empty_scorecard(session_id, scenario_id)
 
-        if self._media_log is not None:
+        config = self._manifest.media
+        if self._media_log is not None and config is not None:
             for attachment in media.attachments:
-                self._media_log.record(attachment.sha256)
+                self._media_log.record(config.direction, attachment.sha256)
         self._report_unjudged_media(media, session_id, scenario_id)
 
         # 6. Detection / severity / emission

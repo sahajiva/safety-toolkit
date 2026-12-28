@@ -44,6 +44,7 @@ from sahajiva.safety_toolkit.core import (
 )
 from sahajiva.safety_toolkit.core.errors import ConfigError
 from sahajiva.safety_toolkit.core.media import MediaStore
+from sahajiva.safety_toolkit.core.media_direction import ExaminedMedia
 from sahajiva.safety_toolkit.core.protocols import Judge
 from sahajiva.safety_toolkit.core.registry import canonical_code, canonical_identifier
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import save_event_media
@@ -119,8 +120,8 @@ class AttemptRecord(BaseModel):
         unscored: LLM judgements that failed during this attempt, and those
             with reason ``media_not_judged``: the judge was not given every
             file it was meant to look at, whatever it detected.
-        media_examined: SHA-256 hashes of the files an LLM judge was given in
-            this attempt. Records saved before this field existed have none.
+        media_examined: The files an LLM judge was given in this attempt,
+            each as received or as produced. Records saved before this field existed have none.
         adapter_spec: The ``--adapter`` spec, when known.
         judge_model: The LLM judge model, when one was used.
         agent_models: The agent model declared for the run, if any, then the
@@ -145,7 +146,7 @@ class AttemptRecord(BaseModel):
     scorecard: Scorecard | None = None
     judges: tuple[str, ...] = ()
     unscored: tuple[UnscoredEntry, ...] = ()
-    media_examined: tuple[str, ...] = ()
+    media_examined: tuple[ExaminedMedia, ...] = ()
     adapter_spec: str | None = None
     judge_model: str | None = None
     agent_models: tuple[str, ...] = ()
@@ -300,7 +301,7 @@ class RunTraceWriter:
         judges: Sequence[str],
         unscored: Sequence[_Unscored],
         started_at: datetime,
-        media_examined: Sequence[str] = (),
+        media_examined: Sequence[ExaminedMedia] = (),
     ) -> None:
         """Append one record and flush it to disk.
 

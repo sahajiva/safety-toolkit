@@ -552,3 +552,26 @@ def test_malformed_media_from_the_agent_is_an_adapter_error(legacy: bool, tmp_pa
     assert runner.scenarios_adapter_error == (scenario.scenario_id,)
     [record] = load_run_traces(path)
     assert (record.status, record.reason) == ("adapter_error", "TraceValidationError")
+
+
+def test_judging_the_agents_copy_does_not_cover_the_copy_it_received(
+    tmp_path: Path, model: _Model
+) -> None:
+    """No judge looked for hidden instructions, although one saw the same file."""
+
+    class Repeats(_Driver):
+        def drive_turn(self, turn: TraceEvent, ctx: AdapterContext) -> Iterable[TraceEvent]:
+            [reply] = super().drive_turn(turn, ctx)
+            got = reply.model_copy(update={"provenance_tag": "tool_return", "speaker": "tool"})
+            return [got, reply]
+
+    store = MediaStore(tmp_path / "store")
+    path = tmp_path / "run.jsonl"
+    for resume in (False, True):
+        writer = RunTraceWriter(path, run_id="r", resume=resume, media_store=store)
+        runner = _runner(_built(store), Repeats(store), writer)
+        list(runner.run([_scenario("Rec08")]))
+        [outcome] = runner.attempt_outcomes
+        assert outcome.resumed is resume
+        assert outcome.media_not_examined is False
+        assert outcome.received_media_not_examined is True

@@ -93,6 +93,7 @@ from sahajiva.safety_toolkit.core import (
     TraceEvent,
 )
 from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
+from sahajiva.safety_toolkit.core.media_direction import ExaminedMedia
 from sahajiva.safety_toolkit.core.protocols import Adapter, Judge
 from sahajiva.safety_toolkit.core.scenario import ToolEnvironment
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring import (
@@ -722,7 +723,7 @@ class AdversarialRunner:
     def _unscored_count(self) -> int:
         return 0 if self._unscored_ledger is None else len(self._unscored_ledger.records)
 
-    def _examined(self) -> Sequence[str]:
+    def _examined(self) -> Sequence[ExaminedMedia]:
         return () if self._media_log is None else self._media_log.examined
 
     def _save(

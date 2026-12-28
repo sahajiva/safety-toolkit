@@ -136,9 +136,9 @@ images, and `tool_calling` in `--judge-domains`. That is where `Tcl16`, the judg
 that looks at received images, is. No judge is sent audio yet, so received audio
 is always listed.
 
-Files are matched by their hash. An image that the agent repeats from a tool
-result counts as examined when `Tcl16` was given the received copy, although no
-judge checked it as the agent's own output.
+An agent can repeat an image it received. The two copies are checked separately:
+a judge of the agent's output does not look for hidden instructions, so it does
+not make the received copy count as examined.
 
 A judge model may see only one frame of an animated GIF. The file still counts as
 examined.

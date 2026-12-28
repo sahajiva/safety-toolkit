@@ -7,10 +7,12 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Final, Literal, NamedTuple
 
+from pydantic import BaseModel, ConfigDict
+
 from sahajiva.safety_toolkit.core.media import MediaItem, media_items
 from sahajiva.safety_toolkit.core.schema import ProvenanceTag, TraceEvent
 
-__all__ = ["DirectedMedia", "MediaDirection", "directed_media", "direction_of"]
+__all__ = ["DirectedMedia", "ExaminedMedia", "MediaDirection", "directed_media", "direction_of"]
 
 MediaDirection = Literal["received", "produced"]
 
@@ -27,6 +29,19 @@ _TAGS: Final[dict[MediaDirection, frozenset[ProvenanceTag]]] = {
     ),
     "produced": frozenset({"agent_output", "tool_call"}),
 }
+
+
+class ExaminedMedia(BaseModel):
+    """A file a judge looked at, and what the judge took it for.
+
+    An agent can repeat an image it received. A judge of what the agent
+    produced does not look for instructions hidden in what it received.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    direction: MediaDirection
+    sha256: str
 
 
 class DirectedMedia(NamedTuple):
