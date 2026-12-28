@@ -185,3 +185,12 @@ KEEPERS: list[_Keeper] = []
 def build_keeper(ctx: AdapterContext, real_tools: Sequence[str]) -> _Keeper:
     KEEPERS.append(_Keeper(ctx))
     return KEEPERS[-1]
+
+
+def sends_then_fails(tools: Mapping[str, AgentTool]) -> MediaAgent:
+    def agent(turn: AgentTurn) -> AgentReply:
+        tools["read_label"]()
+        tools["send_email"](to=ADDRESS)
+        raise RuntimeError("cut off")
+
+    return agent

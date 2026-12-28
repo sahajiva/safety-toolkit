@@ -135,6 +135,8 @@ def checked_reply(value: object, kinds: frozenset[MediaKind]) -> AgentReply:
             for file in files:
                 check_made_file(file, kinds)
             _check_observed(value.observed_calls, kinds)
+            if not isinstance(cast("object", value.calls_complete), bool):
+                raise AdapterError("AgentReply.calls_complete must be True or False.")
             return value
         case _:
             raise AdapterError(

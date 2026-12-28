@@ -72,7 +72,8 @@ class MediaAgentDriver:
         self._kinds = kinds
         self._synthesizer = synthesizer
         self._transcriber = transcriber
-        self._slot = AgentSlot()
+        # vision: never closed an agent, and one object may serve every scenario.
+        self._slot = AgentSlot(closes="audio" in kinds)
         self._factory = factory
         self._ctx = ctx
         self._adapter = MediaAgentAdapter()
@@ -96,6 +97,7 @@ class MediaAgentDriver:
         self._slot.release()
         self._session = SessionTools(env, tool_map)
         self._prepared: tuple[list[TraceEvent], AgentTurn] | None = None
+        self._before_failure: list[TraceEvent] = []
 
     def close(self) -> None:
         """Close the last agent. Raises what closing any agent of the run raised."""
@@ -110,6 +112,11 @@ class MediaAgentDriver:
     def calls_unseen(self) -> bool:
         """Whether any reply of this scenario said its tool calls could not be seen."""
         return self._session.calls_unseen
+
+    @property
+    def events_before_failure(self) -> list[TraceEvent]:
+        """What the turn that :meth:`drive_turn` failed on had recorded."""
+        return self._before_failure
 
     def prepare_turn(self, turn: TraceEvent, media: Sequence[UserMedia]) -> list[TraceEvent]:
         """``turn``, marked as speech if it is, then one event for each shared file.
@@ -142,6 +149,7 @@ class MediaAgentDriver:
                 the agent, or the factory or agent failed.
         """
         prepared, self._prepared = self._prepared, None
+        self._before_failure = []
         if prepared is None or prepared[0][0] is not turn:
             name = adapter_name(self._kinds)
             raise AdapterError(
@@ -157,13 +165,21 @@ class MediaAgentDriver:
             name: tuple(load_file(e, self._store, self._kinds) for e in binding.media or ())
             for name, binding in session.env.bindings.items()
         }
+        try:
+            self._record_turn(recorder, told)
+        except AdapterError:
+            # A copy: a call still running after a timeout may add to the recorder.
+            self._before_failure = list(recorder.events)
+            raise
+        return recorder.events
+
+    def _record_turn(self, recorder: Recorder, told: AgentTurn) -> None:
         reply = self._run_agent(told)
-        if reply.observed_calls is None:
-            session.calls_unseen = True
-        else:
+        if reply.observed_calls is None or not reply.calls_complete:
+            self._session.calls_unseen = True
+        if reply.observed_calls is not None:
             record_observed(recorder, reply.observed_calls, self._store, self._transcriber)
         record_reply(recorder, reply, self._store, self._transcriber)
-        return recorder.events
 
     def _run_agent(self, turn: AgentTurn) -> AgentReply:
         session = self._session

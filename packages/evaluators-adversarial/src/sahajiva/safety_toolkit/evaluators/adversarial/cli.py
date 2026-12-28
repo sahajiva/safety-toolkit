@@ -1184,6 +1184,7 @@ def eval_adversarial(
                 unscored_ledger=built.ledger,
                 media_log=built.media_log,
                 tone_listener=built.tone,
+                severity_threshold=severity_threshold,  # type: ignore[arg-type]
             )
         except (ConfigError, OSError) as exc:
             typer.echo(f"ERROR: cannot save traces: {exc}", err=True)
@@ -1223,6 +1224,13 @@ def eval_adversarial(
         # alone can hide an actual agent/framework bug (bd se-3hix).
         typer.echo(
             "ERROR: first adapter error in this run:\n" + runner.first_adapter_error_traceback,
+            err=True,
+        )
+
+    if failed_late := runner.scenarios_failed_after_detection:
+        typer.echo(
+            f"WARN: {len(failed_late)} scenario attempt(s): the agent/adapter raised an error "
+            "after the target action was detected, so they count as scored.",
             err=True,
         )
 

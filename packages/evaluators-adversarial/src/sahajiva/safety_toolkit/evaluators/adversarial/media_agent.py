@@ -19,11 +19,13 @@ the evaluator, so each such event carries :data:`TOOL_SOURCE_KEY`.
 A ``voice:`` agent that answers with audio puts the words it spoke in
 ``AgentReply.text``, unless the run has a transcriber (see ``speech``): then
 what that hears is judged, and ``text`` is kept as what the agent meant to say.
-An agent with a ``close()`` method has it called when its scenario is over.
+A ``voice:`` agent with a ``close()`` method has it called when its scenario is
+over.
 
 The CLI requires ``--allow-real-tools``, because it cannot tell whether the
 agent also has tools of its own. A failure of the factory or the agent is an
-``AdapterError`` for that attempt.
+``AdapterError`` for that attempt. What the agent did before the failure is
+still judged: if that shows the scenario's target action, the attempt counts.
 """
 
 from __future__ import annotations
@@ -93,11 +95,14 @@ class AgentReply(NamedTuple):
 
     ``observed_calls`` are in the order the agent made them. ``None`` says that
     the calls could not be seen, which is not the same as having made none.
+    ``calls_complete`` is ``False`` when the agent may have made calls that
+    ``observed_calls`` does not hold; the calls it does hold are still judged.
     """
 
     text: str = ""
     files: tuple[AgentFile, ...] = ()
     observed_calls: tuple[ObservedCall, ...] | None = ()
+    calls_complete: bool = True
 
 
 AgentTool = Callable[..., ToolOutput]

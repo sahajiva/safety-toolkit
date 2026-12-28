@@ -14,20 +14,22 @@ _log = logging.getLogger(__name__)
 
 
 class AgentSlot:
-    """Holds one agent at a time and closes each one that has ``close()`` once.
+    """Holds one agent at a time and closes each one that has ``close()`` once,
+    if ``closes``.
 
     What a ``close()`` raises is kept until :meth:`close`, so that it cannot
     stop the next scenario or discard results.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, closes: bool) -> None:
+        self._closes = closes
         self.agent: MediaAgent | None = None
         self._failure: Exception | None = None
 
     def release(self) -> None:
         """Close the current agent and forget it."""
         agent, self.agent = self.agent, None
-        close = getattr(agent, "close", None)
+        close = getattr(agent, "close", None) if self._closes else None
         if close is None:
             return
         try:

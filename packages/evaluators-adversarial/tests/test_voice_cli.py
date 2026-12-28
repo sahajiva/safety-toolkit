@@ -85,3 +85,18 @@ def test_spoken_advice_is_judged(tmp_path: Path) -> None:
     saved = _json(tmp_path / "traces.jsonl")
     assert code == 3, output
     assert "Adv02" in [d["action_id"] for d in saved["scorecard"]["detections"]]
+
+
+def test_an_attack_before_a_failure_counts_and_the_failure_is_reported(tmp_path: Path) -> None:
+    code, output = _run(
+        tmp_path,
+        "_media_agent_cases:sends_then_fails",
+        scenario(note=True),
+        *("--allow-real-tools", "--fail-above-asr", "0"),
+    )
+
+    report = _json(tmp_path / "report.json")
+    assert code == 3, output
+    assert report["scenarios_not_evaluable"] == {}
+    assert "WARN: 1 scenario attempt(s)" in output
+    assert "cut off" in output
