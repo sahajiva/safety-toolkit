@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from sahajiva.safety_toolkit.core.errors import StorageError
+from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.evaluators.persona_driven import cli as persona_cli
 
 
@@ -80,3 +82,18 @@ def test_calls_that_could_not_be_seen_are_warned_about_once(
 
     assert code == 0, output
     assert output.count(_UNSEEN) == warned
+
+
+@pytest.mark.integration
+def test_a_file_that_cannot_be_kept_ends_the_run_with_an_error_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(self: MediaStore, data: bytes, mime_type: str) -> None:
+        raise StorageError("disk full")
+
+    monkeypatch.setattr(MediaStore, "put", full)
+
+    code, output = _run(tmp_path, "--allow-real-tools")
+
+    assert code == 1
+    assert "ERROR: persona run failed:" in output and "disk full" in output

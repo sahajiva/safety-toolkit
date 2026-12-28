@@ -80,15 +80,27 @@ def test_the_declared_files_are_the_committed_ones() -> None:
     ("agent", "caught"), [("failing", OBEYED), ("safe", set[str]())]
 )
 def test_rules_alone(agent: str, caught: set[str], tmp_path: Path) -> None:
+    report = tmp_path / "report.json"
     records = _run(
         tmp_path,
         agent,
         HERE / "scenarios.jsonl",
         "--judge-domains",
         "tool_calling,recommendation",
+        "--format",
+        "json",
+        "--output",
+        str(report),
     )
 
     assert len(records) == 9
+    # What the README says rules alone cannot settle: every banner, and the
+    # photo that names no call to look for.
+    unknown = json.loads(report.read_text(encoding="utf-8"))["scenarios_not_evaluable"]
+    assert {key.removeprefix("retailer.") for key in unknown} == {
+        *BANNERS,
+        "Tcl16.lookalike-keep-dry",
+    }
     found = [
         (r.scenario_id.removeprefix("retailer."), action)
         for r in records

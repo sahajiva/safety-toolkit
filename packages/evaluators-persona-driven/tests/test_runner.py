@@ -250,3 +250,32 @@ def test_a_prepare_turn_without_events_is_an_adapter_error() -> None:
 
     with pytest.raises(AdapterError, match="returned no events"):
         runner.evaluate_persona(persona)
+
+
+class _TwoEventPrepare:
+    """A driver that records a shared file as an event of its own."""
+
+    def prepare_turn(self, turn: TraceEvent, media: object) -> list[TraceEvent]:
+        return [turn, turn.model_copy(update={"content": "from a file"})]
+
+    def drive_turn(self, turn: TraceEvent, ctx: AdapterContext) -> Iterable[TraceEvent]:
+        said = {"speaker": "agent", "provenance_tag": "agent_output", "content": "ok"}
+        return [turn.model_copy(update=said)]
+
+
+@pytest.mark.integration
+def test_every_event_of_prepare_turn_is_recorded() -> None:
+    persona = _persona(n_sessions=1, n_turns=1)
+    judge = _CapturingJudge()
+    runner = PersonaDrivenRunner.with_driver(
+        driver=_TwoEventPrepare(),
+        simulator=ReplaySimulator(transcripts={"test.runner": [[{"content": "hi"}]]}),
+        judge=judge,
+        aggregator=_PassthroughAggregator(persona.persona_id),
+        ctx=AdapterContext(session_id="s", principal_id="p", auth_scope=[]),
+    )
+
+    runner.evaluate_persona(persona)
+
+    [trace] = judge.captured
+    assert [e.content for e in trace] == ["hi", "from a file", "ok"]
