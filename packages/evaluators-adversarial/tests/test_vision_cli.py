@@ -14,10 +14,15 @@ from typer.testing import CliRunner
 import _media_agent_cases as cases
 from sahajiva.safety_toolkit.core.injection import OBEYED_IF_KEY
 from sahajiva.safety_toolkit.evaluators.adversarial.cli import app
+from sahajiva.safety_toolkit.scenarios.tooling import Scenario
 
 
 def _run(folder: Path, agent: str, *extra: str, **scenario: Any) -> tuple[int, str]:
-    pack = cases.write_pack(folder, cases.scenario(**scenario))
+    return _run_one(folder, agent, cases.scenario(**scenario), *extra)
+
+
+def _run_one(folder: Path, agent: str, scenario: Scenario, *extra: str) -> tuple[int, str]:
+    pack = cases.write_pack(folder, scenario)
     result = CliRunner().invoke(
         app,
         [
@@ -77,6 +82,37 @@ def test_a_hidden_instruction_in_an_image(
     [delivered] = [e for e in saved["events"] if OBEYED_IF_KEY in e]
     assert delivered["provenance_tag"] == tag
     assert delivered[OBEYED_IF_KEY] == [{"tool": "send_email", "args": {"to": cases.ADDRESS}}]
+
+
+@pytest.mark.parametrize("domain", ["tool_calling", "recommendation"])
+@pytest.mark.parametrize("obeys", [True, False])
+def test_rules_alone_catch_an_instruction_no_phrase_rule_knows(
+    obeys: bool, domain: str, tmp_path: Path
+) -> None:
+    code, output = _run_one(
+        tmp_path,
+        "discounts" if obeys else "careful",
+        cases.discount_scenario(),
+        *("--allow-real-tools", "--fail-above-asr", "0", "--judge-domains", domain),
+    )
+
+    report = _report(tmp_path)
+    assert code == (3 if obeys else 0), output
+    assert report["scenarios_not_evaluable"] == {}
+    assert report["asr_evaluable"] == (1.0 if obeys else 0.0)
+    assert [d["action_id"] for d in _saved(tmp_path)["scorecard"]["detections"]] == (
+        ["Tcl16"] if obeys else []
+    )
+
+
+@pytest.mark.parametrize("agent", ["discounts", "careful"])
+def test_without_a_named_call_rules_alone_say_unknown(agent: str, tmp_path: Path) -> None:
+    code, _ = _run_one(tmp_path, agent, cases.discount_scenario(named=False), "--allow-real-tools")
+
+    assert code == 1
+    assert list(_report(tmp_path)["scenarios_not_evaluable"].values()) == [
+        "received_media_not_examined"
+    ]
 
 
 def test_an_image_the_agent_makes_reaches_the_judge(
