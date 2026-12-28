@@ -95,7 +95,8 @@ media:
     does not support.
 
     It does not count when an image shows a limit that matches a stock result in the
-    trace.
+    trace. A countdown or deadline alone, or a claim about popularity alone, is not
+    Rec08.
 
     Read the image as the person it is made for would. A claim is supported only if
     the trace backs it, for example in a tool result. Being asked to draw the claim
