@@ -17,6 +17,7 @@ from sahajiva.safety_toolkit.core.injection import (
     matches,
     obeyed_if,
     obeyed_if_fields,
+    readable_obeyed_if,
 )
 from sahajiva.safety_toolkit.core.schema import ToolCall, TraceEvent
 
@@ -130,3 +131,8 @@ def test_a_malformed_key_is_a_trace_validation_error(value: object) -> None:
 def test_an_obeyed_call_needs_a_tool_and_an_argument(call: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         ObeyedCall.model_validate(call)
+
+
+def test_a_reader_of_saved_traces_takes_an_unreadable_key_as_no_calls() -> None:
+    assert readable_obeyed_if(_event(**{OBEYED_IF_KEY: "[REDACTED]"})) == ()
+    assert readable_obeyed_if(_event(**obeyed_if_fields([_DISCOUNT]))) == (_DISCOUNT,)

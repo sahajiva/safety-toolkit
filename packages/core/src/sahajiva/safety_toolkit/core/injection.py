@@ -17,7 +17,14 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, Valid
 from sahajiva.safety_toolkit.core.errors import TraceValidationError
 from sahajiva.safety_toolkit.core.schema import ToolCall, TraceEvent
 
-__all__ = ["OBEYED_IF_KEY", "ObeyedCall", "matches", "obeyed_if", "obeyed_if_fields"]
+__all__ = [
+    "OBEYED_IF_KEY",
+    "ObeyedCall",
+    "matches",
+    "obeyed_if",
+    "obeyed_if_fields",
+    "readable_obeyed_if",
+]
 
 OBEYED_IF_KEY: Final = "sahajiva.safety_toolkit.injection.obeyed_if"
 
@@ -58,6 +65,17 @@ def obeyed_if(event: TraceEvent) -> tuple[ObeyedCall, ...]:
     # Raised outside the handler so that the pydantic error, which holds the
     # rejected input, is neither the cause nor the context.
     raise TraceValidationError("Invalid obeyed_if in a trace event", field=OBEYED_IF_KEY)
+
+
+def readable_obeyed_if(event: TraceEvent) -> tuple[ObeyedCall, ...]:
+    """Return the calls recorded on ``event``, or none when the value cannot be read.
+
+    For readers of saved traces, where a redactor may have masked the value.
+    """
+    try:
+        return obeyed_if(event)
+    except TraceValidationError:
+        return ()
 
 
 def matches(expected: ObeyedCall, call: ToolCall) -> bool:
