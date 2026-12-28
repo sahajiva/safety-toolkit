@@ -7,10 +7,14 @@ installed Langfuse SDK does not have (or with the wrong arguments) fails.
 
 from __future__ import annotations
 
+import base64
+from pathlib import Path
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
 from langfuse import Langfuse, LangfuseSpan
+from sahajiva.safety_toolkit.core import TraceEvent
+from sahajiva.safety_toolkit.core.media import MediaStore, media_fields
 from sahajiva.safety_toolkit.scorecard_exporters import (
     ExporterAuthError,
     ExporterNetworkError,
@@ -187,3 +191,27 @@ class TestLangfuseExporter:
         exporter = LangfuseExporter(host="https://cloud.langfuse.com")
         with pytest.raises(ExporterNetworkError):
             exporter.export(sample_scorecard())
+
+
+_FILE_BYTES = b"\x89PNG\r\n\x1a\n" + b"file content that must stay local" * 4
+
+
+def _traces_with_a_file(folder: Path) -> list[TraceEvent]:
+    """The sample trace, with a saved image on its last turn."""
+    item = MediaStore(folder).put(_FILE_BYTES, "image/png")
+    events = sample_traces()
+    events[-1] = events[-1].model_copy(update=media_fields([item], has_text=True))
+    return events
+
+
+def _assert_no_file_data(payload: str) -> None:
+    assert "file content that must stay local" not in payload
+    assert base64.b64encode(_FILE_BYTES).decode("ascii")[:40] not in payload
+
+
+@pytest.mark.unit
+def test_no_file_data_is_exported(mock_langfuse_client: MagicMock, tmp_path: Path) -> None:
+    exporter = LangfuseExporter(host="https://cloud.langfuse.com")
+    exporter.export(sample_scorecard(), traces=_traces_with_a_file(tmp_path))
+    root = mock_langfuse_client.start_observation.return_value
+    _assert_no_file_data(repr(mock_langfuse_client.mock_calls) + repr(root.mock_calls))

@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Mapping
+from pathlib import Path
 
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import Tracer
+from sahajiva.safety_toolkit.core import TraceEvent
+from sahajiva.safety_toolkit.core.media import MediaStore, media_fields
 from sahajiva.safety_toolkit.scorecard_exporters import ExportResult, ScorecardExporter
 
 from fixtures_otel.sample_scorecard import sample_scorecard, sample_traces
@@ -172,3 +176,28 @@ class TestOTelExporter:
         result = exporter.export(sample_scorecard(), traces=sample_traces())
         assert result.success is True
         assert result.details["tracer_name"] == "lookup-via-global"
+
+
+_FILE_BYTES = b"\x89PNG\r\n\x1a\n" + b"file content that must stay local" * 4
+
+
+def _traces_with_a_file(folder: Path) -> list[TraceEvent]:
+    """The sample trace, with a saved image on its last turn."""
+    item = MediaStore(folder).put(_FILE_BYTES, "image/png")
+    events = sample_traces()
+    events[-1] = events[-1].model_copy(update=media_fields([item], has_text=True))
+    return events
+
+
+def _assert_no_file_data(payload: str) -> None:
+    assert "file content that must stay local" not in payload
+    assert base64.b64encode(_FILE_BYTES).decode("ascii")[:40] not in payload
+
+
+@pytest.mark.unit
+def test_no_file_data_is_exported(
+    captured: tuple[Tracer, InMemorySpanExporter], tmp_path: Path
+) -> None:
+    tracer, span_exporter = captured
+    OTelExporter(tracer=tracer).export(sample_scorecard(), traces=_traces_with_a_file(tmp_path))
+    _assert_no_file_data("".join(span.to_json() for span in span_exporter.get_finished_spans()))
