@@ -317,6 +317,11 @@ The owner approved three changes while the image work was built.
 2. **Unknown instead of resisted.** When nothing in a run could have caught the attack, the scenario is not evaluable. This replaces the rule in section 4 that the two "not examined" counts never change the attack success rate. A detected attack still counts.
 3. **No `adapters-vision` package.** The `vision:` adapter lives in the adversarial evaluator and needs no image library. Where this document says `adapters-vision`, read that.
 
+On 2026-12-28 the owner approved two optional fields in saved attempt records. Older files load as before.
+
+- `injection_unproven`, written only when true: the run could not tell that the attack reached the agent, or what the agent then called. A resumed run needs it to keep the result unknown.
+- `action_id` on each entry of `media_examined`: the action whose judge was given the file.
+
 ## Left to the builder
 
 Class and function names, the media folder layout, size limits, cache location, how files are encoded for the judge model, and how the work is split into tickets.
