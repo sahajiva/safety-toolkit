@@ -34,6 +34,7 @@ PARTS: Final = (
     "adapters-mcp",
     "adapters-replay",
     "adapters-text",
+    "adapters-voice",
     "core",
     "evaluators-adversarial",
     "evaluators-persona-driven",

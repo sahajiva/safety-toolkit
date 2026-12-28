@@ -32,6 +32,7 @@ NON_DEFAULT = {
     "arize-phoenix-otel",
     "ldap3",
     "av",
+    "livekit-local-inference",
     "pyrit",
 }
 # Required today although its IP_NOTICE contradicts its metadata. It is listed

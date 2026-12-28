@@ -36,6 +36,7 @@ dev = [
     "sahajiva-safety-toolkit",
     "sahajiva-safety-toolkit-adapters-mcp",
     "sahajiva-safety-toolkit-adapters-replay",
+    "sahajiva-safety-toolkit-adapters-voice",
     "sahajiva-safety-toolkit-evaluators-persona-driven",
     "sahajiva-safety-toolkit-exporters-deepeval",
     "sahajiva-safety-toolkit-exporters-langfuse",
@@ -73,6 +74,7 @@ dev = [
 [tool.uv.sources]
 sahajiva-safety-toolkit = { workspace = true }
 sahajiva-safety-toolkit-adapters-text = { workspace = true }
+sahajiva-safety-toolkit-adapters-voice = { workspace = true }
 sahajiva-safety-toolkit-core = { workspace = true }
 sahajiva-safety-toolkit-scenarios-tooling = { workspace = true }
 sahajiva-safety-toolkit-evaluators-adversarial = { workspace = true }

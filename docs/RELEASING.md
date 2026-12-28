@@ -133,10 +133,16 @@ this order so dependencies exist before the packages that need them:
 3. `sahajiva-safety-toolkit-scenarios-tooling,sahajiva-safety-toolkit-scorecard,sahajiva-safety-toolkit-scorecard-exporters`
 4. `sahajiva-safety-toolkit-judges-llm,sahajiva-safety-toolkit-evaluators-persona-driven,sahajiva-safety-toolkit-exporters-deepeval`
 5. `sahajiva-safety-toolkit-exporters-langfuse,sahajiva-safety-toolkit-exporters-otel`
-6. `sahajiva-safety-toolkit-evaluators-adversarial`
+6. `sahajiva-safety-toolkit-evaluators-adversarial,sahajiva-safety-toolkit-adapters-voice`
 7. `sahajiva-safety-toolkit`
 
 Later releases use `packages: all`.
+
+`sahajiva-safety-toolkit-adapters-voice` is a new name with no publisher yet.
+Before the next release, the owner adds a trusted publisher for it on both
+indexes (step 3 of the one-time setup); `packages: all` fails at its upload
+otherwise. It depends on the adversarial evaluator, and the meta-package's
+`voice` extra depends on it.
 
 `sahajiva-safety-toolkit` is the meta-package: no code, only requirements on the two
 evaluators and the extras `judges`, `adapters`, `exporters` and `all`. It goes
