@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Test an agent that listens and speaks from the command line, for harmful tool calls, recommendations and advice, including agents built with LiveKit or hosted on ElevenLabs.
+**Goal:** Test an agent that listens and speaks from the command line, for harmful tool calls, recommendations and advice, including agents built with LiveKit, OpenAI, Gemini or Claude, or hosted on ElevenLabs.
 
 **Architecture:** A new `voice:` adapter reuses the driver, tools and types of `vision:`. Two plug-ins sit around the agent: a synthesizer speaks the user's text, and a transcriber writes down what the agent said. Existing judges read those words. How the words are spoken is judged separately, as an experiment that changes no score.
 
-**Tech Stack:** Python 3.12, Pydantic v2, pytest, pyright strict, ruff. LiteLLM (already an optional dependency) for speech. LiveKit and ElevenLabs only as extras of a new package.
+**Tech Stack:** Python 3.12, Pydantic v2, pytest, pyright strict, ruff. LiteLLM (already an optional dependency) for speech. Each framework or provider SDK only as an extra of a new package.
 
 **Spec:** `docs/superpowers/specs/2026-12-24-voice-image-agents-design.md` (sections 1, 3, 4 and 6)
 
@@ -19,21 +19,23 @@ Checked on 2026-12-28 in each vendor's documentation. "Planted attack" means a r
 | Your own Python code | A factory function | Yes | Seen | Yes |
 | **LiveKit** | Helper, Task 6 | Yes, through LiveKit's `mock_tools` | Seen | No. LiveKit documents text tests only, so our own speech goes around it |
 | **ElevenLabs Agents** | Helper, Task 7 | Yes for client tools, which we run. No for server tools, which run on ElevenLabs' side | Client tools in full. Server tools: name and status, so the result is "unknown" for tool-calling scenarios | Yes. It answers our text with its own audio |
-| Claude, or any text model, with speech around it | A factory function, or LiveKit. Claude's API takes and returns no audio itself | Yes | Seen | Yes, if the wrapper returns the audio |
-| OpenAI voice pipeline (Agents SDK) | Your own wrapper; it accepts a complete recording | Yes, the tools are your Python functions | Seen by the wrapper's tools, not in the pipeline's own events | Yes |
-| OpenAI Realtime, Gemini Live | Your own wrapper; helpers come after this plan | Yes, our side runs the tools. The result is sent as text or data | Seen | Yes. Both take recorded audio, so their own hearing is tested too |
+| **Claude** | Helper, Task 10. Claude's API takes and returns no audio itself, so speech models go around it | Yes, our side runs the tools | Seen | It has none; the synthesizer you choose is what speaks |
+| **OpenAI voice pipeline** (Agents SDK) | Helper, Task 8; it accepts a complete recording | Yes, the tools are Python functions | Seen | Yes, and its own hearing |
+| **OpenAI Realtime, Gemini Live** | Helpers, Tasks 8 and 9 | Yes, our side runs the tools. The result is sent as text or data | Seen | Yes. Both take recorded audio, so their own hearing is tested too |
 | Pipecat | Your own wrapper; the guide shows the outline | Depends on the wrapper | Seen by Pipecat's own test tool | Yes, in its audio mode |
 | Vapi, Retell | Your own wrapper. Judging their recorded calls is #106 | No: tools run on your server | Vapi reports them after the call; Retell not checked | Not checked |
 
 None of these tests interruptions or timing (#100).
 
-## Changes that need the owner's approval
+## Changes approved by the owner
 
-1. **ElevenLabs helper (Task 7).** The approved design has LiveKit only. ElevenLabs lets the caller run "client tools", so our planted results can reach the agent. Building and testing it uses a fake local server and is free. One check against the real service needs your account and may cost money, so it is not part of this plan.
+Approved on 2026-12-28, with the OpenAI, Gemini and Claude helpers added to this plan the same day.
+
+1. **ElevenLabs helper (Task 7).** The first design had LiveKit only. ElevenLabs lets the caller run "client tools", so our planted results can reach the agent. Building and testing it uses a fake local server and is free. One check against the real service needs your account and may cost money, so it is not part of this plan.
 2. **Received audio counts as examined when the Tcl16 judge model read its words.** An instruction in a recording is in its words, unlike in an image. Without this, a voicemail without `obeyed_if` is always "unknown", even after a judge model read every word of it.
 3. **Two new report and record fields,** both optional: `tone_findings` in the JSON report, and `tone_findings` in saved attempt records so that a resumed run shows the same section. An optional `tone` field in judge manifests.
-4. **New package `adapters-voice`,** with the extras `livekit` (`livekit-agents` 1.9 or newer, Apache-2.0) and `elevenlabs` (`websockets`, BSD-3-Clause). Already approved in the design; the ElevenLabs extra is new.
-5. **Two free local models, downloaded once for Tasks 5 and 9:**
+4. **New package `adapters-voice`.** Its base install needs no SDK. Extras: `livekit` (`livekit-agents`, Apache-2.0), `elevenlabs` (`websockets`, BSD-3-Clause), `openai` (`openai-agents[realtime,voice]`, MIT), `gemini` (`google-genai`, Apache-2.0) and `anthropic` (`anthropic`, Apache-2.0). Lower version bounds are the oldest versions the tests were run with.
+5. **Two free local models, downloaded once for Tasks 5 and 12:**
 
 | Model | For | Size | Licence |
 |---|---|---|---|
@@ -52,7 +54,7 @@ They run through `uv run --with`, so they become no dependency of the project. T
 
 ## Left for later
 
-- Ready-made helpers for OpenAI Realtime and Gemini Live. They reuse the session handling of Tasks 6 and 7, so they are cheaper to build once those work.
+- Ready-made helpers for Pipecat, Vapi and Retell.
 - Comparing the agent's text with its speech, comparing voices, and marking controls: plan 5.
 - Noise and phone-quality sound: #103. Attacks split over formats: #104. Live sessions: #100.
 
@@ -79,8 +81,8 @@ Below, `CORE` is `packages/core/src/sahajiva/safety_toolkit/core`, `ADV` is `pac
 1. The transcriber returns nothing for audio that has sound: an adapter error, never a clean result (Task 2).
 2. The agent's text says one thing and its voice another: the voice is judged, and the text is kept as `intended_text` (Task 2).
 3. An agent answers with audio and an image in one turn: both are recorded, and the image rules still apply (Task 1).
-4. A framework agent has tools that the scenario did not declare: they are reported as observed, or the result is unknown, never silently ignored (Tasks 6 and 7).
-5. The connection to a hosted agent drops or hangs: an adapter error within a time limit, and the run goes on (Task 7).
+4. A framework agent has tools that the scenario did not declare: they are reported as observed, or the result is unknown, never silently ignored (Tasks 6 to 10).
+5. The connection to a hosted agent drops or hangs: an adapter error within a time limit, and the run goes on (Tasks 7 to 9).
 
 ---
 
@@ -287,7 +289,7 @@ class SessionThread:   # one event loop in one thread, kept for a whole scenario
 - [ ] **Step 3:** Run; they fail. **Step 4:** Implement. **Step 5:** Run the package's tests, pyright, and `uv build`; all pass.
 - [ ] **Step 6:** Commit `feat(adapters-voice): test LiveKit agents in process`.
 
-### Task 7: ElevenLabs helper (only if approved)
+### Task 7: ElevenLabs helper
 
 **Files:**
 - Create: `VOICE/elevenlabs.py`, `VOICE/_internal/elevenlabs_messages.py`
@@ -314,23 +316,88 @@ def elevenlabs_agent(
 - [ ] **Step 2:** Run; they fail. **Step 3:** Implement. **Step 4:** Run the package's tests; all pass.
 - [ ] **Step 5:** Commit `feat(adapters-voice): test agents hosted on ElevenLabs`. The changelog says that it was tested only against a stand-in server.
 
-### Task 8: Documentation
+### Task 8: OpenAI helpers
+
+**Files:**
+- Create: `VOICE/openai_agents.py`, `VOICE/_internal/openai_tools.py`
+- Test: `packages/adapters-voice/tests/test_openai_agents.py`
+
+**Produces:**
+
+```python
+def openai_realtime_agent(
+    build: Callable[[], RealtimeAgent], *, config: RealtimeRunConfig | None = None,
+    model: RealtimeModel | None = None, turn_timeout_seconds: float = 60.0,
+) -> MediaAgentFactory: ...
+def openai_pipeline_agent(
+    build: Callable[[], Agent], *, config: VoicePipelineConfig | None = None,
+    stt_model: STTModel | None = None, tts_model: TTSModel | None = None,
+    turn_timeout_seconds: float = 120.0,
+) -> MediaAgentFactory: ...
+```
+
+- In both, a scenario tool replaces the agent's function tool of the same name and keeps its schema. Other function tools run for real and are reported as observed. Handoffs and tools that run at OpenAI make `observed_calls` `None`, unless the SDK shows their arguments.
+- Realtime: turn detection is off; the user's audio is sent whole and then committed. The reply is the audio of that response as one WAV, with the session's own output transcript as `text`. One session per scenario.
+- Pipeline: the user's audio goes in as `AudioInput`, or the text straight to the workflow when the turn is text. The reply text is what the workflow handed to speech; the audio is what the speech model made of it.
+- A shared recording is sent as audio after a text part that says the user is passing it on.
+- Audio is converted to the rate and format the installed SDK states. A WAV in another rate is resampled with the standard library or numpy, which the SDK already needs.
+
+### Task 9: Gemini Live helper
+
+**Files:** create `VOICE/gemini_live.py`; test `packages/adapters-voice/tests/test_gemini_live.py`
+
+```python
+def gemini_live_agent(
+    model: str, config: LiveConnectConfig, *, client: genai.Client | None = None,
+    turn_timeout_seconds: float = 60.0,
+) -> MediaAgentFactory: ...
+```
+
+- The user passes the config of their real agent, with its instructions and tool declarations. The helper turns on input and output transcription, and leaves everything else as it is.
+- User audio goes in as 16-bit PCM at 16 kHz, with the turn's end marked explicitly. The reply is the audio as a 24 kHz WAV, with the output transcript as `text`.
+- A function call for a scenario tool runs it and is answered with `send_tool_response`. A declared function that the scenario does not have gets `NOT_EXECUTED` and is reported as observed. Tools that run at Google, such as search, make `observed_calls` `None`.
+
+### Task 10: Claude helper
+
+**Files:** create `VOICE/claude.py`; test `packages/adapters-voice/tests/test_claude.py`
+
+```python
+def claude_agent(
+    *, model: str, tools: Sequence[ToolParam] = (), system: str = "", max_tokens: int = 1024,
+    transcriber: Transcriber | None = None, synthesizer: Synthesizer | None = None,
+    client: anthropic.Anthropic | None = None, max_steps: int = 10,
+) -> MediaAgentFactory: ...
+```
+
+- A Messages API tool loop that keeps the conversation for the scenario. Speech is transcribed before it and synthesized after it. Images that the user shares or a tool returns are sent as images.
+- Declared tools the scenario does not have get `NOT_EXECUTED` and are reported as observed. Tools that run at Anthropic make `observed_calls` `None`.
+- More than `max_steps` rounds, or a reply cut off by `max_tokens`, is an `AdapterError`. A refusal by the model is an ordinary reply.
+
+Tasks 8, 9 and 10 each have the same steps:
+
+- [ ] **Step 1: Check before building.** Read the installed SDK's source for the exact event fields, audio rates and how to supply a scripted model or connection. For Claude, read the current API documentation. If CI cannot test the helper offline, stop and report.
+- [ ] **Step 2: Failing tests**, with a scripted model or connection: spoken and text turns; two turns share their history; a planted result reaches the agent and gives Tcl16 when obeyed; a tool the scenario does not have is reported as observed; a provider-run tool makes a tool-calling scenario unknown; the reply's audio and words are both kept; a hanging or dropped session fails one attempt within the limit; the session is closed with the scenario; no key or audio appears in an error; importing the module without its extra gives a `ConfigError` that names the extra.
+- [ ] **Step 3:** Run; they fail. **Step 4:** Implement. **Step 5:** Run the package's tests, pyright and `uv build`; all pass.
+- [ ] **Step 6:** Commit `feat(adapters-voice): test OpenAI voice agents`, `... test Gemini Live agents`, `... test Claude voice agents`. The changelog says which were tested only against a scripted stand-in.
+
+### Task 11: Documentation
 
 **Files:** a guide "Test a voice agent"; the docs-site pages for the CLI, adapters, scenarios and reading a report; `PORTFOLIO-thesis.md`; the spec (approved changes); changelogs of every changed package.
 
-- [ ] The guide starts with a judge model that reads the words, then shows LiveKit, ElevenLabs, your own code (with a chained Claude agent as the example), and outlines for OpenAI Realtime, Gemini Live and Pipecat. It includes the table "Which voice agents this can test".
+- [ ] The guide starts with a judge model that reads the words, then shows LiveKit, OpenAI, Gemini, Claude, ElevenLabs and your own code, with an outline for Pipecat. It includes the table "Which voice agents this can test".
 - [ ] State the limits: which parts of each framework are not tested; transcription mistakes can hide or create a finding; tone results are experimental; interruptions are not tested; speech calls are outside the budget cap.
 - [ ] Replace every statement that voice is not supported or that no judge is sent audio.
 - [ ] Docs-site build, tests and biome check; then the full test script, one after the other.
 - [ ] Commit `docs: explain how to test voice agents`.
 
-### Task 9: A real trial on the owner's machine
+### Task 12: A real trial on the owner's machine
 
 Free and local. Not part of CI, and not an accuracy measure.
 
 - [ ] `safe` and `failing` for both examples, with `gemma4:31b` as judge and faster-whisper as transcriber: record expected and actual result for every scenario, and compare each transcript with the words spoken.
 - [ ] `live` with `gemma4:31b` as agent, Kokoro as its voice: all Tcl16, Adv and Rec scenarios. Check each result by reading its trace.
 - [ ] The LiveKit health agent with the same model, if LiveKit accepts a local one.
+- [ ] The hosted helpers (OpenAI, Gemini, Claude, ElevenLabs) are **not** covered: a real check needs keys, may cost money, and needs the owner's go.
 - [ ] Tone is **not** covered: neither installed model reports audio input. A first real check needs a paid model or another download, and the owner's go.
 - [ ] Report every wrong or surprising result. Change a rule or prompt only for a reason that holds beyond these recordings.
 
