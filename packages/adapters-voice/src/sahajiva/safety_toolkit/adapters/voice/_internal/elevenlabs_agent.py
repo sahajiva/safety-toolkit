@@ -36,13 +36,9 @@ class ElevenLabsAgent:
         try:
             return self._thread.run(self._conversation.turn(turn), timeout=self._timeout)
         except TimeoutError:
-            hint = (
-                " No agent_response_complete arrived; is that client event enabled on the agent?"
-                if self._conversation.awaiting_completion
-                else ""
-            )
             failure = AdapterError(
-                f"The ElevenLabs turn did not end within {self._timeout:g} s.{hint}"
+                f"The ElevenLabs turn did not end within {self._timeout:g} s."
+                f"{self._conversation.waiting_for}"
             )
         except AdapterError as exc:
             failure = exc

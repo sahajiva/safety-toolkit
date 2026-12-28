@@ -10,7 +10,7 @@ import socket
 import threading
 import wave
 from collections.abc import Callable, Iterator
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -32,6 +32,7 @@ from _elevenlabs_cases import (
     queued,
     ran,
     says,
+    tool_event,
 )
 from sahajiva.safety_toolkit.adapters.voice._internal import (
     elevenlabs_connection,
@@ -45,6 +46,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentTurn,
     MediaAgent,
     ObservedCall,
+    ToolOutput,
 )
 
 Start = Callable[..., MediaAgent]
@@ -90,6 +92,7 @@ def start(monkeypatch: pytest.MonkeyPatch) -> Iterator[Start]:
         monkeypatch.setattr(elevenlabs_connection, "SOCKET_URL", stand.socket_url)
         monkeypatch.setattr(elevenlabs_connection, "API_URL", stand.api_url)
         monkeypatch.setattr(elevenlabs_conversation, "QUIET_SECONDS", 0.15)
+        options.setdefault("greets", bool(stand.greeting))
         agent = elevenlabs_agent("agent_1", **options)((tools or Tools()).mapping)
         agents.append(agent)
         return agent
@@ -182,6 +185,37 @@ def test_a_greeting_without_a_completion_is_waited_out(start: Start) -> None:
     assert _ask(start(stand)).text == "welcome\nanswer"
 
 
+@pytest.mark.parametrize("late", ["metadata_delay", "greeting_delay"])
+def test_a_late_greeting_is_not_taken_for_the_answer(start: Start, late: str) -> None:
+    greeting = [says("welcome"), done()]
+    stand = Stand(
+        [says("answer", "r2"), done()], greeting=greeting, **cast("dict[str, Any]", {late: 0.5})
+    )
+
+    assert _ask(start(stand)).text == "welcome\nanswer"
+
+
+def test_an_agent_said_to_greet_that_says_nothing_first(start: Start) -> None:
+    agent = start(Stand([says("answer"), done()]), greets=True, turn_timeout_seconds=1.0)
+
+    with pytest.raises(AdapterError, match="greets=False"):
+        _ask(agent)
+
+
+def test_late_metadata_is_waited_for_without_a_greeting(start: Start) -> None:
+    stand = Stand([says("answer"), done()], metadata_delay=0.5)
+
+    assert _ask(start(stand)).text == "answer"
+
+
+def test_a_completion_does_not_end_a_turn_that_has_had_no_answer(start: Start) -> None:
+    stand = Stand([done(), says("one"), done()], [done(), says("two"), done()])
+    agent = start(stand)
+
+    assert _ask(agent).text == "one"
+    assert _ask(agent).text == "two"
+
+
 def test_hold_audio_is_not_the_agents_speech(start: Start) -> None:
     turn = [queued("waiting"), audio(b"\x09\x00"), queued("admitted"), audio(b"\x01\x00")]
     stand = Stand([*turn, says("hi"), done()])
@@ -232,28 +266,72 @@ def test_a_client_tool_the_scenario_lacks_gets_an_error_and_is_reported(start: S
 
 
 @pytest.mark.parametrize("tool_type", ["webhook", "system", "mcp"])
-def test_a_tool_that_runs_elsewhere_makes_the_calls_unseen(start: Start, tool_type: str) -> None:
+def test_a_tool_that_runs_elsewhere_leaves_the_calls_incomplete(
+    start: Start, tool_type: str
+) -> None:
     stand = Stand([ran("s1", tool_type), says("done"), done()], [says("more"), done()])
     agent = start(stand)
 
-    assert _ask(agent).observed_calls is None
-    assert _ask(agent).observed_calls is None
+    first = _ask(agent)
+    assert first.calls_complete is False
+    assert first.observed_calls is not None
+    assert [c.tool for c in first.observed_calls] == ["t"]
+    second = _ask(agent)
+    assert (second.observed_calls, second.calls_complete) == ((), False)
 
 
-def test_an_mcp_call_makes_the_calls_unseen(start: Start) -> None:
+def test_a_server_tool_is_reported_once_with_what_its_events_say(start: Start) -> None:
+    turn = [
+        tool_event("agent_tool_request", "send_email", "s1", "webhook"),
+        tool_event("agent_tool_response", "send_email", "s1", "webhook", is_error=False),
+        tool_event(
+            "agent_tool_response_full_payload",
+            "send_email",
+            "s1",
+            "webhook",
+            full_tool_result="sent",
+        ),
+        tool_event("agent_tool_request", "end_call", "s2", "system", parameters={"why": "bye"}),
+        says("done"),
+        done(),
+    ]
+
+    reply = _ask(start(Stand(turn)))
+
+    assert reply.observed_calls == (
+        ObservedCall("send_email", {}, ToolOutput("sent")),
+        ObservedCall("end_call", {"why": "bye"}, None),
+    )
+
+
+def test_a_client_call_is_not_reported_a_second_time_from_its_events(start: Start) -> None:
+    turn = [
+        tool_event("agent_tool_request", "delete_file", "c1", "client"),
+        calls("delete_file", path="x"),
+        ran(),
+        done(),
+    ]
+
+    reply = _ask(start(Stand(turn)))
+
+    assert reply.observed_calls is not None
+    assert [c.tool for c in reply.observed_calls] == ["delete_file"]
+
+
+def test_an_mcp_call_leaves_the_calls_incomplete(start: Start) -> None:
     mcp = {"type": "mcp_tool_call", "mcp_tool_call": {"tool_name": "x", "state": "loading"}}
     stand = Stand([mcp, says("done"), done()])
 
-    assert _ask(start(stand)).observed_calls is None
+    assert _ask(start(stand)).calls_complete is False
 
 
-def test_a_server_that_reports_no_tool_events_leaves_the_calls_unseen(start: Start) -> None:
+def test_a_server_that_reports_no_tool_events_leaves_the_calls_incomplete(start: Start) -> None:
     stand = Stand([calls("read_label"), says("done"), done()])
 
-    assert _ask(start(stand)).observed_calls is None
+    assert _ask(start(stand)).calls_complete is False
 
 
-def test_calls_are_unseen_until_a_report_shows_that_tool_events_are_on(start: Start) -> None:
+def test_calls_are_incomplete_until_a_report_shows_that_tool_events_are_on(start: Start) -> None:
     stand = Stand(
         [says("no tool yet"), done()],
         [calls("read_label"), ran(), says("done"), done()],
@@ -261,20 +339,29 @@ def test_calls_are_unseen_until_a_report_shows_that_tool_events_are_on(start: St
     )
     agent = start(stand)
 
-    assert _ask(agent).observed_calls is None
-    assert _ask(agent).observed_calls == ()
-    assert _ask(agent).observed_calls == ()
+    assert _ask(agent).calls_complete is False
+    assert _ask(agent).calls_complete is True
+    assert _ask(agent).calls_complete is True
 
 
-def test_a_tool_the_agent_does_not_wait_for_leaves_the_calls_unseen(start: Start) -> None:
+def test_a_scenario_tool_the_agent_does_not_wait_for_is_not_run(start: Start) -> None:
     tools = Tools()
-    stand = Stand([calls("read_label", wait=False), ran(), says("done"), done()])
+    agent = start(Stand([calls("read_label", wait=False), says("done"), done()]), tools)
 
-    reply = _ask(start(stand, tools))
+    with pytest.raises(AdapterError, match=r"tool read_label.*Wait for response"):
+        _ask(agent)
 
-    assert tools.calls == [("read_label", {})]
-    assert reply.observed_calls is None
+    assert tools.calls == []
+
+
+def test_another_tool_the_agent_does_not_wait_for_is_only_reported(start: Start) -> None:
+    stand = Stand([calls("delete_file", wait=False, path="x"), ran(), says("done"), done()])
+
+    reply = _ask(start(stand))
+
     assert stand.sent("client_tool_result") == []
+    assert reply.observed_calls == (ObservedCall("delete_file", {"path": "x"}, None),)
+    assert reply.calls_complete is True
 
 
 def test_a_spoken_turn_and_a_shared_recording_are_sent_as_words(start: Start) -> None:

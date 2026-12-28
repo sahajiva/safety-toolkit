@@ -15,6 +15,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentFile,
     AgentReply,
     ObservedCall,
+    ToolOutput,
 )
 
 # The events that show a tool ran, under the key that holds their fields.
@@ -30,6 +31,24 @@ class Heard:
         self.observed: list[ObservedCall] = []
         self.called = False
         """A tool ran, here or at ElevenLabs."""
+        self._server: dict[str, int] = {}
+
+    @property
+    def server_ids(self) -> set[str]:
+        """The ids of the calls given to :meth:`server_call`."""
+        return set(self._server)
+
+    def server_call(self, event: dict[str, Any]) -> None:
+        """A call of a tool that runs at ElevenLabs, from any of its events."""
+        given: str | None = event.get("full_tool_result")
+        result = None if given is None else ToolOutput(given)
+        at = self._server.get(event["tool_call_id"])
+        if at is None:
+            self._server[event["tool_call_id"]] = len(self.observed)
+            args: dict[str, Any] = event.get("parameters") or {}
+            self.observed.append(ObservedCall(event["tool_name"], args, result))
+        elif result is not None:
+            self.observed[at] = self.observed[at]._replace(result=result)
 
     def response(self, event: dict[str, Any]) -> None:
         self._responses.append((event.get("response_id"), event["agent_response"]))
@@ -50,8 +69,8 @@ class Heard:
     def drop_audio(self) -> None:
         self._audio.clear()
 
-    def reply(self, audio_format: str, *, unseen: bool) -> AgentReply:
-        """The turn as a reply; ``unseen`` says that not every call was in view.
+    def reply(self, audio_format: str, *, complete: bool) -> AgentReply:
+        """The turn as a reply; ``complete`` says that every call was in view.
 
         Raises:
             AdapterError: There is nothing to judge, or the audio cannot be read.
@@ -65,7 +84,7 @@ class Heard:
         if not (text or self._audio or self.called):
             raise AdapterError("The turn ended with neither words, audio nor a tool call.")
         files = (_wav(bytes(self._audio), audio_format),) if self._audio else ()
-        return AgentReply(text, files, None if unseen else tuple(self.observed))
+        return AgentReply(text, files, tuple(self.observed), complete)
 
 
 def _wav(data: bytes, audio_format: str) -> AgentFile:

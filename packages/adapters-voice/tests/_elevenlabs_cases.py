@@ -8,6 +8,7 @@ import base64
 import json
 import logging
 import threading
+import time
 from collections.abc import Mapping, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, cast
@@ -112,6 +113,14 @@ def ran(call_id: str = "c1", tool_type: str = "client") -> dict[str, Any]:
     )
 
 
+def tool_event(
+    kind: str, tool: str, call_id: str, tool_type: str, **extra: object
+) -> dict[str, Any]:
+    """One of the three events a server with tool events on sends about a call."""
+    fields = {"tool_name": tool, "tool_call_id": call_id, "tool_type": tool_type, **extra}
+    return event(kind, kind, event_id=1, **fields)
+
+
 class Stand:
     """Answers the n-th user message with the n-th turn of its script."""
 
@@ -120,10 +129,13 @@ class Stand:
         *turns: Sequence[Step],
         greeting: Sequence[Step] = (),
         output: str = "pcm_16000",
+        metadata_delay: float = 0.0,
+        greeting_delay: float = 0.0,
     ) -> None:
         self.turns = list(turns)
         self.greeting = greeting
         self.output = output
+        self.delays = (metadata_delay, greeting_delay)
         self.got: list[dict[str, Any]] = []
         self.paths: list[str] = []
         self.keys: list[str | None] = []
@@ -159,7 +171,10 @@ class Stand:
                 agent_output_audio_format=self.output,
                 user_input_audio_format="pcm_16000",
             )
-            self._play(ws, [metadata, *self.greeting])
+            time.sleep(self.delays[0])
+            self._play(ws, [metadata])
+            time.sleep(self.delays[1])
+            self._play(ws, self.greeting)
             while turns:
                 self._read(ws, "user_message")
                 self._play(ws, turns.pop(0))

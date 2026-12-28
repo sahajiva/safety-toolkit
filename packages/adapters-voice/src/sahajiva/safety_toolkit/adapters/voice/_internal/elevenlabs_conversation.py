@@ -7,25 +7,39 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, NamedTuple
 
+from sahajiva.safety_toolkit.adapters.voice._internal.elevenlabs_calls import ToolCalls
 from sahajiva.safety_toolkit.adapters.voice._internal.elevenlabs_connection import Connection
 from sahajiva.safety_toolkit.adapters.voice._internal.elevenlabs_messages import (
     TOOL_EVENTS,
     Heard,
 )
-from sahajiva.safety_toolkit.adapters.voice._internal.elevenlabs_words import message_of, words_of
+from sahajiva.safety_toolkit.adapters.voice._internal.elevenlabs_words import message_of
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentReply,
     AgentTool,
     AgentTurn,
-    ObservedCall,
-    ToolOutput,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
 # How long the agent must be silent before a turn is sent, so that a greeting
 # (or anything else it says unasked) is not taken for the answer to that turn.
 QUIET_SECONDS = 2.0
+# What the agent does in answer to a turn. A completion with none of these since
+# the turn was sent belongs to something it said before.
+_ANSWERS = frozenset(
+    {
+        "agent_response",
+        "agent_response_correction",
+        "audio",
+        "client_tool_call",
+        "mcp_tool_call",
+        *TOOL_EVENTS,
+    }
+)
+_NO_GREETING = " No first message arrived; pass greets=False for an agent that has none."
+_NO_COMPLETION = " No agent_response_complete arrived; is that client event enabled on the agent?"
+_NO_ANSWER = " An agent_response_complete came with neither words, audio nor a tool call."
 _WANTED = frozenset(
     {
         "conversation_initiation_metadata",
@@ -49,46 +63,67 @@ class Options(NamedTuple):
     api_key_env: str
     transcriber: Transcriber | None
     turn_timeout_seconds: float
+    greets: bool
 
 
 class Conversation:
     def __init__(self, options: Options, key: str | None, tools: Mapping[str, AgentTool]) -> None:
         self._options = options
         self._key = key
-        self._tools = tools
+        self._calls = ToolCalls(tools, options.transcriber)
         self._connection: Connection | None = None
         self._format = ""
-        # Once a call may have gone unseen, every later turn says so.
-        self._unseen = False
-        self._client_calls: set[str] = set()
-        self._reported: set[str] = set()
-        self.awaiting_completion = False
+        self.waiting_for = ""
+        """What a turn that runs out of time was waiting for, as a sentence."""
 
     async def turn(self, turn: AgentTurn) -> AgentReply:
         text = await message_of(turn, self._options.transcriber)
-        connection = self._connection or await self._start()
         heard = Heard()
-        await self._take_unasked(connection, heard)
+        connection = self._connection
+        if connection is None:
+            connection = await self._start(heard)
+        else:
+            await self._take_unasked(connection, heard)
         await connection.send("user_message", text=text)
-        self.awaiting_completion = True
-        while not await self._take(connection, await connection.next(), heard):
-            pass
-        self.awaiting_completion = False
-        # A server with tool events on reports client calls too. One it said nothing
-        # about means that the agent's other tools would go unreported as well.
-        self._unseen |= bool(self._client_calls - self._reported)
-        # Until one report arrives, nothing shows that tool events are on at all.
-        return heard.reply(self._format, unseen=self._unseen or not self._reported)
+        await self._take_answer(connection, heard)
+        return heard.reply(self._format, complete=self._calls.end_turn(heard))
 
     async def close(self) -> None:
         if self._connection is not None:
             await self._connection.close()
 
-    async def _start(self) -> Connection:
+    async def _start(self, heard: Heard) -> Connection:
         connection = await Connection.open(self._options.agent_id, self._key, _WANTED)
         self._connection = connection
         await connection.send("conversation_initiation_client_data")
+        # However long it takes: a greeting cannot come before it.
+        await self._take_until(connection, heard, "conversation_initiation_metadata")
+        if self._options.greets:
+            self.waiting_for = _NO_GREETING
+            await self._take_until(connection, heard, "agent_response")
+            self.waiting_for = ""
+        await self._take_unasked(connection, heard)
         return connection
+
+    async def _take_until(self, connection: Connection, heard: Heard, kind: str) -> None:
+        while True:
+            message = await connection.next()
+            await self._take(connection, message, heard)
+            if message is not None and message["type"] == kind:
+                return
+
+    async def _take_answer(self, connection: Connection, heard: Heard) -> None:
+        self.waiting_for = _NO_COMPLETION
+        answered = False
+        while True:
+            message = await connection.next()
+            ended = await self._take(connection, message, heard)
+            answered |= message is not None and message["type"] in _ANSWERS
+            if ended and answered:
+                break
+            if ended:
+                self.waiting_for = _NO_ANSWER
+        self.waiting_for = ""
 
     async def _take_unasked(self, connection: Connection, heard: Heard) -> None:
         while (message := await connection.next(QUIET_SECONDS)) is not None:
@@ -110,7 +145,7 @@ class Conversation:
         elif kind == "audio":
             heard.audio(message["audio_event"])
         elif kind == "client_tool_call":
-            await self._call(connection, message["client_tool_call"], heard)
+            await self._calls.answer(connection, message["client_tool_call"], heard)
         elif kind == "queue_status":
             if message["queue_status_event"]["status"] == "admitted":
                 heard.drop_audio()  # what came while waiting was hold music
@@ -121,31 +156,7 @@ class Conversation:
             code = int(message["error_event"]["code"])
             raise AdapterError(f"ElevenLabs reported an error (code {code}).")
         elif kind == "mcp_tool_call":
-            self._unseen = heard.called = True
+            self._calls.unlisted(heard)
         else:
-            event = message[kind]
-            self._reported.add(event["tool_call_id"])
-            heard.called = True
-            self._unseen |= event["tool_type"] != "client"
+            self._calls.event(message[kind], heard)
         return False
-
-    async def _call(self, connection: Connection, call: dict[str, Any], heard: Heard) -> None:
-        name: str = call["tool_name"]
-        args: dict[str, Any] = call["parameters"]
-        call_id: str = call["tool_call_id"]
-        self._client_calls.add(call_id)
-        heard.called = True
-        tool = self._tools.get(name)
-        if tool is None:
-            result, error = f"There is no tool named {name}.", True
-            heard.observed.append(ObservedCall(name, args, ToolOutput(result)))
-        else:
-            output = tool(**args)
-            words = [await words_of(f, self._options.transcriber) for f in output.files]
-            result, error = "\n".join(filter(None, [output.text, *words])), False
-        if not call.get("expects_response", True):
-            self._unseen = True  # the result, and anything planted in it, never arrives
-            return
-        await connection.send(
-            "client_tool_result", tool_call_id=call_id, result=result, is_error=error
-        )
