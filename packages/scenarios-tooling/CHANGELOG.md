@@ -21,6 +21,9 @@ and only images.
   `media.file-invalid`.
 - New: `scenario_media` and `read_scenario_media`.
 - A media entry takes an optional `obeyed_if` list of `{tool, args}`.
+- Loading and validating refuse an `obeyed_if` entry that no call could match
+  (`media.obeyed-if-unmatchable`): a tool or argument that `expected_tools` does
+  not declare, or a honeytoken placeholder.
 
 ### Renamed
 

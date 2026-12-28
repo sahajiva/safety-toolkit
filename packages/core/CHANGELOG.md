@@ -24,6 +24,8 @@ media. Rule judges read the words in `content`.
   an instruction planted in the file. `core.injection` has `ObeyedCall`,
   `matches` and the key `sahajiva.safety_toolkit.injection.obeyed_if`. A file
   without the field is written as before.
+- Optional `action_id` on `core.media_direction.ExaminedMedia`: the action of
+  the judge that was given the file. A record without it is written as before.
 - `MediaStore.find` returns a kept file from its hash and type.
 - `core.media_direction.RECEIVED_MEDIA_ACTIONS`: the actions that obey what the
   agent received.

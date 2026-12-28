@@ -154,7 +154,7 @@ Known limits:
 * In bytes that are a file, only phrases with three plain words are kept. Shorter fragments of text are not.
 * The query and fragment of an address in a media block are replaced by `?[query not shown]`. Only the parts of them that hold three words are shown after it, so parameter names such as `X-Amz-Signature` can appear.
 
-The two extension keys and what `content` holds are listed in the [extension-namespace policy](../../2026-05-14-schema-extension-policy.md). Judges do not look at images or audio yet.
+The two extension keys and what `content` holds are listed in the [extension-namespace policy](../../2026-05-14-schema-extension-policy.md). Rule judges read the words only. Some LLM judges also look at images, and no judge is sent audio yet.
 
 ---
 

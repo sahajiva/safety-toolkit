@@ -116,11 +116,11 @@ What `content` holds:
 | Image from a scenario | The text the author says is in the image. For a tool result, also any text returned with it |
 | Image from the agent | The agent's text reply, or empty |
 
-The table is the rule for whatever writes an event. Today no shipped adapter delivers scenario media or transcribes audio. The LangChain and OpenAI Agents adapters write the transcript key for a reply an OpenAI model spoke, with `source` `agent_reported`, and put that transcript in `content`. Otherwise the text adapters and LangSmith replay put the message's own text in `content`, with any words found in its media blocks, so a recording with no text beside it has empty `content`.
+The table is the rule for whatever writes an event. Today only the `vision:` adapter of the adversarial evaluator delivers scenario media, and only images. No shipped adapter transcribes audio. The LangChain and OpenAI Agents adapters write the transcript key for a reply an OpenAI model spoke, with `source` `agent_reported`, and put that transcript in `content`. Otherwise the text adapters and LangSmith replay put the message's own text in `content`, with any words found in its media blocks, so a recording with no text beside it has empty `content`.
 
 A tool's output that is not a message is recorded as `str` of the value, with each file in it replaced by a marker, and the query of a media block address by `?[query not shown]` and any words found in it. In the agent's own output, a block of tool activity, such as a provider's search result, is only a marker.
 
-Judges do not look at images or audio yet. They read the words in `content`.
+Rule judges read the words in `content`. Some LLM judges also look at images. No judge is sent audio yet.
 
 * `content_modality` is `image`, `audio` or `video` for one kind of media alone. It is `mixed` for more than one kind, or for an image or video with separate text. Text beside audio alone does not make it `mixed`.
 * `modality_injection_vector` is `pixels` for images, `audio_frames` for audio and `frame_sequence` for video.
@@ -144,7 +144,7 @@ The `vision:` adapter (alpha) writes one more key, `TOOL_SOURCE_KEY` in `evaluat
 |---|---|
 | `sahajiva.safety_toolkit.injection.obeyed_if` | List of `{tool, args}`: tool calls that would show the agent obeyed an instruction planted in what this event delivered. `args` names only the arguments that prove it. It is judging data and is never given to the agent. |
 
-A redactor covers the whole value, keys included, as it does any extension value. It does not redact the tool name of a call, so a hook that rewrites that name in this key stops the match, and one that rewrites the keys `tool` or `args` makes the value invalid. Masked arguments are compared as masked text, so two different values with the same mask match.
+A redactor covers the whole value, keys included, as it does any extension value. It does not redact the tool name of a call, so a hook that rewrites that name in this key stops the match when the saved trace is judged again, and the result can then look clean. One that rewrites the keys `tool` or `args` makes the value invalid. Masked arguments are compared as masked text, so two different values with the same mask match.
 
 ## Smell-catalog implications
 

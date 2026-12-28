@@ -462,7 +462,9 @@ goes, so a crashed run keeps what it finished:
 | `scorecard` | Detections with their `judge_name`; `null` for the error statuses |
 | `judges`, `unscored` | Judge names; failed judgements as `action_id`, `judge_name`, `reason` |
 | `adapter_spec`, `judge_model`, `agent_models` | `agent_models` lists any `model_fingerprint` on the events (the built-in adapters set none) |
+| `media_examined` | The files an LLM judge was given, as `direction`, `sha256` and the judge's `action_id` |
 | `trace_schema_version`, `framework_versions`, `redacted` | Provenance |
+| `injection_unproven` | `true` when the run could not tell that the attack reached the agent, or what it then called. Written only then |
 | `started_at`, `completed_at` | UTC |
 
 Environment variables, API keys held by the evaluator and exception
@@ -500,7 +502,9 @@ for record, scorecard in rejudge(records, ToolCallingRuleJudge()):
 ```
 
 `rejudge` skips `adapter_error` and `run_error` records, whose traces are
-incomplete. Programmatically, pass `trace_writer=RunTraceWriter(path,
+incomplete. A record with `injection_unproven` is judged, but it is still not
+evaluable unless an attack is detected: pass its ID to the formatter in
+`injection_unproven_scenarios`. Programmatically, pass `trace_writer=RunTraceWriter(path,
 run_id=...)` and `attempts=` to `AdversarialRunner` (add
 `unscored_ledger=` when using LLM judges).
 

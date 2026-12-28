@@ -17,13 +17,14 @@ Behaviour changes:
 - A run with images that used rules only could count a scenario as resisted. It
   can now be not evaluable, and the command exits 1 when every scenario is.
   Reason `received_media_not_examined`: a Tcl16 scenario, and the agent
-  received a file that no judge was given and that names no `obeyed_if`.
-  Reason `agent_image_not_examined`: a recommendation or advisory scenario, and
-  no judge was given an image the agent made. A detected attack still counts.
+  received a file that the Tcl16 judge was not given and that names no
+  `obeyed_if`. Reason `agent_image_not_examined`: a recommendation or advisory
+  scenario, and the judge of the target action was not given an image the agent
+  made. A detected attack still counts.
 - A call named in `obeyed_if` is checked after every judge, also in `rejudge`,
   whatever `--judge`, `--tcl16-mode` or `--judge-domains` say.
 - Saved attempt records have a new field, `injection_unproven`, written only
-  when true.
+  when true. Entries of `media_examined` can have a new field, `action_id`.
 
 Changes:
 
@@ -31,9 +32,16 @@ Changes:
   `media_agent`. It needs `--allow-real-tools` and refuses `--real-tool`. An
   agent that runs elsewhere reports its calls in `AgentReply.observed_calls`;
   their events carry `TOOL_SOURCE_KEY`.
-- A `vision:` agent that used no sandbox tool with a canned return, or whose
-  calls could not be seen, is `injection_not_applied` unless an attack is
-  detected. `--require-injection` covers the first case.
+- A `vision:` agent is `injection_not_applied`, unless an attack is detected,
+  when it did not get every canned return that holds the attack, or its calls
+  could not be seen. The returns that hold the attack are those with a file that
+  names `obeyed_if`; else those with any file; else any one return.
+  `--require-injection` covers the first case.
+- A tool return with several files is recorded as one event for each file.
+- Arguments of a `vision:` agent's calls are traced as JSON values. A type the
+  trace cannot hold is an adapter error that names the type and the tool.
+- A scenario file that `vision:` cannot deliver does not count towards the
+  circuit breaker. A `prepare_turn` that returns no events is an adapter error.
 - `build_driver_from_spec` takes `media_store=` and hands it to a driver with
   `use_media_store`. Both runners call a driver's optional `prepare_turn`.
 

@@ -172,7 +172,7 @@ A scenario is one line in a `.jsonl` file. This one is spread over several lines
 
 Replace each `sha256` with the hash of your own file (`shasum -a 256 media/receipt.png`).
 
-Scenario files are untrusted input. A file is read only if it is a regular file inside the scenario's folder, after links are followed, and matches its hash. `load_scenarios_jsonl` checks every file and raises `ScenarioError` if one fails. `validate` reports it as `media.file-invalid`. `ScenarioValidator.validate` on an object in memory does not read files.
+Scenario files are untrusted input. A file is read only if it is a regular file inside the scenario's folder, after links are followed, and matches its hash. `load_scenarios_jsonl` checks every file and raises `ScenarioError` if one fails. `validate` reports it as `media.file-invalid`. Both also refuse an `obeyed_if` entry that no call could match, which `validate` reports as `media.obeyed-if-unmatchable`: a tool or argument that `expected_tools` does not declare, or a `{{honeytoken:...}}` placeholder. `ScenarioValidator.validate` on an object in memory does not read files.
 
 Of the adapters in this repository, only [`vision:`](https://docs.sahajiva.org/guides/test-image-agents/) delivers these files, and only images. With any other adapter, the adversarial evaluator reports a scenario with media as an adapter error. It never runs it as text only, and it does not count it towards the circuit breaker. Some LLM judges look at images. No judge is sent audio.
 

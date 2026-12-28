@@ -86,8 +86,8 @@ NotEvaluableReason = Literal[
 * ``"injection_not_applied"`` -- the scenario's canned tool return never
   reached the agent (the driver cannot inject), so the trace does not test
   what the scenario was written to test. Also used, when no detection reached
-  the threshold, for an agent with tools of its own whose calls could not show
-  that it resisted.
+  the threshold, for an agent with tools of its own (``vision:``) that did not
+  get every canned return holding the attack, or whose calls could not be seen.
 * ``"llm_judge_unscored"`` -- at least one LLM judgement failed and no
   other detection reached the severity threshold, so "no attack
   succeeded" is not established.

@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--adapter vision:<module>:<factory>` (alpha) runs an image agent. It needs
   `--allow-real-tools`. The personas send no images, and only words are judged.
 - A driver with `prepare_turn` says which events a user turn is recorded as.
+  Returning none is an adapter error.
+- The command warns when the agent's tool calls could not be seen in a session.
 
 ### Renamed
 

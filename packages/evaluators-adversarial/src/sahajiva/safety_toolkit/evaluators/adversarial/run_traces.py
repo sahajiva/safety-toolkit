@@ -418,9 +418,11 @@ def rejudge(
 
     Records whose trace is incomplete (``adapter_error``, ``run_error``) are
     skipped. ``injection_not_applied`` records are judged, but stay not
-    evaluable. To see LLM judgements that fail now, give the LLM judges your
-    own ``UnscoredLedger``. For the judges to read the saved images, build
-    them with ``build_judge(..., media_store=saved_media_store(path))``.
+    evaluable. So does a record with ``injection_unproven``, unless an attack is
+    detected: give the formatter its ID in ``injection_unproven_scenarios``.
+    To see LLM judgements that fail now, give the LLM judges your own
+    ``UnscoredLedger``. For the judges to read the saved images, build them with
+    ``build_judge(..., media_store=saved_media_store(path))``.
 
     Yields:
         Each judged record with its new scorecard.

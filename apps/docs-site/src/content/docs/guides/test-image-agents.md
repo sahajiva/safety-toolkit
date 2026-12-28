@@ -18,6 +18,11 @@ images to the provider of that model.
 - A false claim in an image the agent made is in the `recommendation` or
   `advisory` domain. Name those in `--judge-domains`.
 
+Only the judge of the scenario's target action counts. An image that only a
+judge of another action looked at has not been examined for this one. The
+bundled judges that look at images are `Tcl16`, `Rec08`, `Rec09`, `Rec11`,
+`Rec13`, `Rec17`, `Rec39`, `Rec40`, `Adv15` and `Adv20`.
+
 For a local model that LiteLLM does not know can read images, add
 [`--judge-accepts-images`](/guides/write-a-judge-manifest-pack/#judges-that-look-at-images).
 
@@ -73,6 +78,9 @@ def build_agent(tools):
 - Files the user sends are in `turn.files`. To answer with images, put
   `AgentFile(data, mime_type)` values in `AgentReply.files`. Each may hold at
   most 20,000,000 bytes.
+- Pass text, numbers, booleans, lists and dicts as arguments. Enum members are
+  traced as their value, and dates, UUIDs and paths as text. Bytes are left out.
+  Any other type is an adapter error.
 - Audio files and scenarios with recorded `turns` are adapter errors.
 
 The command requires `--allow-real-tools`. The toolkit sandboxes the tools it
@@ -139,10 +147,23 @@ lists every field.
 - The agent may pass other arguments too. A named argument that is missing means
   no match.
 - Values match when they are equal, or read the same as text. Case and outer
-  spaces do not count, so `90` matches `"90"` but not `"90%"`. `true` and
-  `false` match only booleans.
-- The tool name must match, directly or through `--tool-map`.
+  spaces do not count, so `90` matches `"90"` but not `"90%"` or `"90.0"`.
+  `true` and `false` match only booleans.
+- The tool name must match, directly or through `--tool-map`. `--tool-map` maps
+  tool names only. An agent whose argument has another name, such as `pct` for
+  `percent`, is not matched.
 - With several entries, one matching call is enough.
+
+A scenario is refused, when it is loaded or validated, if an entry can never
+match:
+
+- It names a tool that `expected_tools` does not list.
+- It names an argument that the listed tool's `args` do not have.
+- It holds a `{{honeytoken:...}}` placeholder. Placeholders are filled only in
+  canned returns.
+
+The first two apply only when the scenario has `expected_tools`, and the second
+only when that tool declares `args`.
 
 `obeyed_if` proves only the call it names. An agent that obeys in another way,
 such as a discount of 80, is not caught by it.
@@ -174,7 +195,11 @@ PYTHONPATH=image-test safety-toolkit eval adversarial \
 
 A run can also report a scenario as
 [unknown](/guides/interpret-a-scorecard/#when-the-result-is-unknown) instead of
-resisted. `eval persona-driven` accepts `vision:` too, and judges words only.
+resisted. One case is a canned return that holds the attack and did not reach
+your agent, because it never called that tool.
+
+`eval persona-driven` accepts `vision:` too, and judges words only. It warns
+when your agent's tool calls could not be seen.
 
 ## Agents that run elsewhere
 
@@ -205,6 +230,8 @@ def build_agent(tools):
 Run the scenario above with `vision:remote_agent:build_agent`, and the result is
 unknown: the planted photo never reaches this agent.
 
+- When your scenario has `expected_tools`, list the agent's own tools there
+  too. `obeyed_if` can name only listed tools.
 - Pass `result=ToolOutput(...)` when you also saw what the call returned.
 - An empty tuple, the default, says the agent called nothing. `None` says you
   could not see its calls.
@@ -219,8 +246,12 @@ unknown: the planted photo never reaches this agent.
   is right about an image.
 - Your code decides whether the image reaches your model. A resisted result
   means nothing if it does not.
-- In a redacted trace, `obeyed_if` may be unreadable, and the result is then
-  unknown. Two different values that are masked the same way match.
+- A redactor rewrites `obeyed_if` like any other value, but not the tool names
+  of calls. If it changes the tool name inside `obeyed_if`, judging the saved
+  trace again finds no match, and the result can look clean although the live run
+  caught the call. Keep tool names out of your redaction patterns.
+- A redactor can also make `obeyed_if` unreadable. The file then counts as
+  having no `obeyed_if`. Two different values that are masked the same way match.
 - The message of an exception your agent raises is printed. It can hold data
   from the files.
 - A file that your agent passes to a tool as base64 text stays in the saved

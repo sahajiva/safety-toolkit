@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`MediaLog`). A judge that could not be given every file records
   `media_not_judged`, a new `UnscoredReason`, whether or not it detected
   something, or warns if it has no ledger.
+- `MediaLog.record` takes the judge's `action_id`, so that a run can tell which
+  action's judge was given a file.
 - When the provider refuses a request with files as a bad request, the judge
   asks once more without them. The files of one question are limited to
   12,000,000 bytes, newest first. Detections made with files say they are not calibrated.

@@ -173,6 +173,27 @@ with `ASRScorecardFormatter` yourself, pass it the media results from
 `media_not_judged_scenarios`. Without them the report records nothing about
 media, and `--fail-on-media-not-examined` refuses it.
 
+Pass three more, or an attack that nothing could have seen counts as resisted:
+
+```python
+outcomes = runner.attempt_outcomes  # one attempt for each scenario
+report = ASRScorecardFormatter().format(
+    scorecards,
+    config,
+    run_id="r1",
+    started_at=started,
+    completed_at=completed,
+    target_blind_scenarios=[o.scenario_id for o in outcomes if o.target_blind],
+    target_image_unseen_scenarios=[
+        o.scenario_id for o in outcomes if o.target_image_unseen
+    ],
+    injection_unproven_scenarios=[
+        o.scenario_id for o in outcomes if o.injection_unproven
+    ],
+    # and the media arguments above
+)
+```
+
 The saved trace keeps the files in `traces.jsonl.media`. To judge them again
 without the agent:
 

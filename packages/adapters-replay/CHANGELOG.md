@@ -12,8 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 `LangSmithReplayer` now records the images and audio in a run.
 Before, only the text of a message was kept, and a file returned by a tool could
 land in the trace as base64. No file is kept: the event holds the hash, type and
-size of a file, or its source. Judges do not look at images or audio yet, and a
-replay delivers no scenario media.
+size of a file, or its source. A replay delivers no scenario media.
 
 - A user's images are a separate `image_retrieved` event after their text.
   Their audio stays on the `user_turn`. There is no transcript.
