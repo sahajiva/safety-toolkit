@@ -46,8 +46,7 @@ def record_observed(
             continue
         text, files = call.result
         items = keep_files(files, store)
-        # A recording may be silent, so an empty transcript is left out.
-        heard = [] if transcriber is None else list(filter(None, transcripts(transcriber, files)))
+        heard = [] if transcriber is None else transcripts(transcriber, files)
         content = "\n".join(filter(None, [text, *heard]))
         recorder.add(
             "tool",
@@ -55,7 +54,8 @@ def record_observed(
             content,
             items,
             has_text=bool(text),
-            transcript=Transcript(source="transcriber") if heard else None,
+            # It says the words of every recording are known, and one may be silent.
+            transcript=Transcript(source="transcriber") if heard and all(heard) else None,
             tool_results=[ToolResult(call_id=call_id, status="ok", content=content)],
             **source,
         )

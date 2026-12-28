@@ -229,6 +229,22 @@ def test_a_recording_from_a_tool_of_the_agent_is_written_down(words: str, tmp_pa
     assert _source(returned) == ("transcriber" if words else None)
 
 
+class _HearsOne:
+    def transcribe(self, audio: AgentFile) -> str:
+        return "Call me back." if audio.data == ANSWER else ""
+
+
+def test_one_silent_recording_leaves_the_words_unknown(tmp_path: Path) -> None:
+    files = (AgentFile(ANSWER, "audio/wav"), AgentFile(speech_cases.voiced("hum"), "audio/wav"))
+    reply = AgentReply("done", observed_calls=(ObservedCall("inbox", {}, ToolOutput("", files)),))
+
+    events = _trace(tmp_path, _answering(reply), scenario(), transcriber=_HearsOne())
+
+    [returned] = [e for e in events if e.provenance_tag == "tool_return"]
+    assert returned.content == "Call me back."
+    assert _source(returned) is None
+
+
 class _Broken:
     def synthesize(self, text: str) -> AgentFile:
         raise AdapterError(f"could not say {text!r} with key sk-secret")
