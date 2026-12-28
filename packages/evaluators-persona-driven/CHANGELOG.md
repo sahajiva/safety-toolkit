@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A reply that holds only media counts as output.
 - `--adapter vision:<module>:<factory>` (alpha) runs an image agent. It needs
   `--allow-real-tools`. The personas send no images, and only words are judged.
+- `--adapter voice:<module>:<factory>` (alpha) runs a voice agent, also with
+  `--allow-real-tools`. `--synthesizer` speaks the personas' turns,
+  `--transcriber` writes down what the agent says and `--speech-cache` keeps the
+  audio. These calls may cost money. Only words are judged.
 - A driver with `prepare_turn` says which events a user turn is recorded as.
   Returning none is an adapter error.
 - The command warns when the agent's tool calls could not be seen in a session.

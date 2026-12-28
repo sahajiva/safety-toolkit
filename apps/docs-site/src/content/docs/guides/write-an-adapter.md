@@ -18,8 +18,9 @@ a made-up SDK called `acme-agent`.
 
 Text agents use `TextAdapterBase`. It covers chat APIs, ReAct agents, MCP text
 resources and scripted text clients. Base classes for voice and vision agents
-are planned but do not exist yet. To test an image agent you do not need one:
-use the [`vision:` adapter](/guides/test-image-agents/). An event whose `content_modality` is not
+are planned but do not exist yet. To test an image or voice agent you do not need
+one: use the [`vision:`](/guides/test-image-agents/) or
+[`voice:`](/guides/test-voice-agents/) adapter. An event whose `content_modality` is not
 `"text"` needs a `modality_injection_vector`.
 
 There are five ways to reach an agent: SDK, MCP, scripted client, audio rig

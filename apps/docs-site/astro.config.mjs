@@ -123,6 +123,7 @@ export default defineConfig({
             { label: 'OpenAI Agents SDK', link: '/integrations/openai-agents/' },
             { label: 'Claude (Anthropic SDK)', link: '/integrations/anthropic/' },
             { label: 'Agents that use images', link: '/guides/test-image-agents/' },
+            { label: 'Voice agents', link: '/guides/test-voice-agents/' },
           ],
         },
         {
@@ -167,6 +168,7 @@ export default defineConfig({
                 { label: 'adapters-text', link: '/reference/adapters-text/' },
                 { label: 'adapters-mcp', link: '/reference/adapters-mcp/' },
                 { label: 'adapters-replay', link: '/reference/adapters-replay/' },
+                { label: 'adapters-voice', link: '/reference/adapters-voice/' },
               ],
             },
             { label: 'Glossary', link: '/reference/glossary/' },

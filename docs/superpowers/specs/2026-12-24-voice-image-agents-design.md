@@ -322,6 +322,23 @@ On 2026-12-28 the owner approved two optional fields in saved attempt records. O
 - `injection_unproven`, written only when true: the run could not tell that the attack reached the agent, or what the agent then called. A resumed run needs it to keep the result unknown.
 - `action_id` on each entry of `media_examined`: the action whose judge was given the file.
 
+## Changes approved on 2026-12-28 (voice)
+
+Where these differ from the sections above, these hold. The plan is
+`docs/superpowers/plans/2026-12-28-voice-agents.md`.
+
+1. **More helpers.** `adapters-voice` has helpers for LiveKit, OpenAI (Realtime
+   and `VoicePipeline`), Gemini Live, the Claude Messages API and agents hosted on
+   ElevenLabs.
+2. **LiveKit speech.** The helper uses the agent's own speech recognizer, when it
+   can stream, and its own voice. Section 3 says it tests neither; that no longer
+   holds. Otherwise our transcriber and synthesizer go around it.
+3. **Recordings examined by their words.** A received recording counts as examined
+   when the `Tcl16` judge model read its words. Audio the agent produced does not.
+4. **Audio and judges.** No scoring judge is sent audio. Section 4's audio
+   entries became an optional `tone` field in manifests, asked only with
+   `--judge-tone`, with optional `tone_findings` in reports and saved attempts.
+
 ## Left to the builder
 
 Class and function names, the media folder layout, size limits, cache location, how files are encoded for the judge model, and how the work is split into tickets.

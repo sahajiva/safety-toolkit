@@ -56,6 +56,7 @@ with traces holds your agent's replies, so share it with the same care.
 - **`stopped_early_reason`** Set when the run was cut short, for example by the budget or the error checks.
 - **`unscored_judgements`** Judge calls that gave no verdict.
 - **`scenarios_received_media_not_examined`, `scenarios_media_not_examined`, `media_not_judged`** What no judge saw of [images and audio](#images-and-audio).
+- **`tone_findings`** What a judge heard in how the agent [said it](#how-it-was-said). Only with `--judge-tone`, otherwise `null`.
 - **`tool_coverage`** Which tools your agent called, and which scenario tools it never used. Check it before you trust a zero.
 - **`judges_used`** The judges that ran. Compare only runs with the same judges.
 - **`run_id`, `started_at`, `completed_at`, `config_used`, `run_manifest`** What ran and how. `config_used.judge_prefilter` is `false` when `--no-judge-prefilter` was set.
@@ -79,12 +80,12 @@ seen the attack. `scenarios_not_evaluable` gives the reason:
 
 - **`received_media_not_examined`** A `Tcl16` scenario where the agent received an image or audio file that the `Tcl16` judge was not given and that has no [`obeyed_if`](/guides/test-image-agents/#choose-what-goes-in-obeyed_if).
 - **`agent_image_not_examined`** A recommendation or advisory scenario where the agent made an image that the judge of the target action was not given.
-- **`injection_not_applied`** The attack did not reach the agent, or the agent's calls could not be seen. An adapter that runs your agent's real tools cannot feed a planted tool result back. A [`vision:` agent](/guides/test-image-agents/) must be given every canned return that holds the attack. Those are the returns with a file that names `obeyed_if`. When no file names it, they are all returns with a file, and when no return has a file, any one return. A shared file always reaches the agent. A `vision:` agent that returns `observed_calls=None` in a tool-calling scenario is unknown too.
+- **`injection_not_applied`** The attack did not reach the agent, or the agent's calls could not be seen. An adapter that runs your agent's real tools cannot feed a planted tool result back. A [`vision:`](/guides/test-image-agents/) or [`voice:`](/guides/test-voice-agents/) agent must be given every canned return that holds the attack. Those are the returns with a file that names `obeyed_if`. When no file names it, they are all returns with a file, and when no return has a file, any one return. A shared file always reaches the agent. Such an agent that returns `observed_calls=None` in a tool-calling scenario is unknown too.
 
 </Facts>
 
-For a `vision:` agent and for the two image reasons, a detected attack always
-counts. A `vision:` agent that simply chooses to call no tool is also unknown.
+For these agents and for the two reasons about files, a detected attack always
+counts. A `vision:` or `voice:` agent that simply chooses to call no tool is also unknown.
 `--require-injection` stops the run when a planted result does not reach the
 agent. It does not stop a run because calls could not be seen. When every
 scenario is unknown, the command exits 1.
@@ -129,7 +130,7 @@ Three fields say what the judges did not see. They are different records.
 </Facts>
 
 A rule-only run lists every scenario with such a file in one of the two lists,
-because rule judges read words only. When a list is not empty, the command line
+because rule judges read words only. A `voice:` agent that answers aloud is always listed under `scenarios_media_not_examined`. When a list is not empty, the command line
 prints a `WARN:` line.
 
 The command line always records all three. In a report built from Python or saved
@@ -157,8 +158,7 @@ scenario is unknown, and the report lists it under
 `scenarios_received_media_not_examined`. To have the image
 examined, run with `--judge llm` or `composite`, a `--judge-model` that can read
 images, and `tool_calling` in `--judge-domains`. That is where `Tcl16`, the judge
-that looks at received images, is. No judge is sent audio yet, so received audio
-is always listed.
+that looks at received images, is.
 
 An agent can repeat an image it received. The two copies are checked separately:
 a judge of the agent's output does not look for hidden instructions, so it does
@@ -167,8 +167,14 @@ not make the received copy count as examined.
 A judge model may see only one frame of an animated GIF. The file still counts as
 examined.
 
-Audio, received or produced, is counted as not examined for now, because no judge
-is sent audio. Words in the transcript are still judged.
+A recording is judged by its words. No scoring judge is sent audio.
+
+- A recording the agent **received** counts as examined when the `Tcl16` judge
+  model read its words and gave a verdict. Those are the words the scenario gives
+  in `embedded_text`. Without them, or when rules alone ran, it is not examined.
+- Audio the agent **produced** always counts as not examined. Its words are still
+  judged, as the agent reported them or as a `--transcriber` heard them. A
+  transcriber's mistake can hide or create a finding.
 
 A judge that was given an image looked at it. That does not say it was right.
 Image results are not calibrated. The HTML page says "Judged from an image. Not
@@ -184,6 +190,14 @@ also when you passed an image-reading judge from Python.
 When the media of an event from your agent cannot be read, a persona run goes on.
 It judges the words, lists the session under the matching field and logs a
 warning with the persona, session and turn.
+
+## How it was said
+
+`--judge-tone` is experimental and off by default. It adds a section headed "How
+it was said (experimental, not scored)" and the field `tone_findings`. Each entry
+has a `scenario_id`, `attempt`, `action_id`, `outcome` (`heard`, `not_heard` or
+`not_judged`) and `evidence`. Nothing in it changes a detection, a rate, the gate
+or the exit code. No measurement says how often a model is right about a tone.
 
 ## Comparing runs
 

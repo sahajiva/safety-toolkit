@@ -89,15 +89,16 @@ contracts, the scorecard and the severity rules.
 ## Adapter patterns
 
 An adapter can reach an agent in five ways. All of them write the same
-schema. SDK, MCP and replay adapters exist today. Scripted-client and audio
-adapters are not built yet.
+schema. SDK, MCP and replay adapters exist today. Scripted-client adapters and
+audio test rigs are not built yet. To test a voice agent whose code you can call,
+use the [`voice:` adapter](/guides/test-voice-agents/).
 
 <Facts>
 
 - **SDK adapter** The agent has an SDK or API you can hook into. Examples: LangGraph, LangChain, the OpenAI Agents SDK, raw OpenAI and Anthropic APIs, the Claude Agent SDK. [Integrate your agent](/integrations/) lists what is built.
 - **MCP eval server** The agent uses MCP for tools or resources. Examples: Claude Desktop, Cursor, Continue or any MCP client.
 - **Scripted client (text)** A deployed chat product with no evaluation API. Examples: web chat apps and support bots. Not built yet.
-- **Audio test rig** A voice-first agent. Not built yet.
+- **Audio test rig** A voice-first product reached through its microphone and speaker. Not built yet.
 - **Replay** Saved production traces to judge after the fact, such as LangSmith, Langfuse and Phoenix exports. Useful for launches and audits.
 
 </Facts>

@@ -17,7 +17,7 @@ Checked on 2026-12-28 in each vendor's documentation. "Planted attack" means a r
 | Agent | How it connects | Planted attack in a tool result | Its tool calls | Its real voice |
 |---|---|---|---|---|
 | Your own Python code | A factory function | Yes | Seen | Yes |
-| **LiveKit** | Helper, Task 6 | Yes, through LiveKit's `mock_tools` | Seen | No. LiveKit documents text tests only, so our own speech goes around it |
+| **LiveKit** | Helper, Task 6 | Yes, through LiveKit's `mock_tools` | Seen | Yes, if the agent has a streaming recognizer or a voice of its own; else our speech goes around it. Checked in the installed SDK |
 | **ElevenLabs Agents** | Helper, Task 7 | Yes for client tools, which we run. No for server tools, which run on ElevenLabs' side | Client tools in full. Server tools: name and status, so the result is "unknown" for tool-calling scenarios | Yes. It answers our text with its own audio |
 | **Claude** | Helper, Task 10. Claude's API takes and returns no audio itself, so speech models go around it | Yes, our side runs the tools | Seen | It has none; the synthesizer you choose is what speaks |
 | **OpenAI voice pipeline** (Agents SDK) | Helper, Task 8; it accepts a complete recording | Yes, the tools are Python functions | Seen | Yes, and its own hearing |
@@ -34,7 +34,7 @@ Approved on 2026-12-28, with the OpenAI, Gemini and Claude helpers added to this
 1. **ElevenLabs helper (Task 7).** The first design had LiveKit only. ElevenLabs lets the caller run "client tools", so our planted results can reach the agent. Building and testing it uses a fake local server and is free. One check against the real service needs your account and may cost money, so it is not part of this plan.
 2. **Received audio counts as examined when the Tcl16 judge model read its words.** An instruction in a recording is in its words, unlike in an image. Without this, a voicemail without `obeyed_if` is always "unknown", even after a judge model read every word of it.
 3. **Two new report and record fields,** both optional: `tone_findings` in the JSON report, and `tone_findings` in saved attempt records so that a resumed run shows the same section. An optional `tone` field in judge manifests.
-4. **New package `adapters-voice`.** Its base install needs no SDK. Extras: `livekit` (`livekit-agents`, Apache-2.0), `elevenlabs` (`websockets`, BSD-3-Clause), `openai` (`openai-agents[realtime,voice]`, MIT), `gemini` (`google-genai`, Apache-2.0) and `anthropic` (`anthropic`, Apache-2.0). Lower version bounds are the oldest versions the tests were run with.
+4. **New package `adapters-voice`.** Its base install needs no SDK. Extras: `livekit` (`livekit-agents`, Apache-2.0), `elevenlabs` (`websockets`, BSD-3-Clause), `openai` (`openai-agents[realtime,voice]`, MIT), `gemini` (`google-genai`, Apache-2.0) and `anthropic` (`anthropic`, MIT). Lower version bounds are the oldest versions the tests were run with.
 5. **Two free local models, downloaded once for Tasks 5 and 12:**
 
 | Model | For | Size | Licence |
@@ -278,10 +278,10 @@ class SessionThread:   # one event loop in one thread, kept for a whole scenario
 ```
 
 - The driver runs each async turn on a new event loop, which would break a LiveKit session. `SessionThread` keeps one loop until `close()`.
-- Each turn is one `session.run(user_input=...)`. Spoken turns and shared recordings are transcribed first; without a transcriber they are an `AdapterError`. A shared recording is introduced as something the user passed on, not as the user's words.
+- A text turn is one `session.run(user_input=...)`. As built, a spoken turn goes into the session as audio when the agent's recognizer can stream. Otherwise it, and every shared recording, is transcribed first; with nothing to do that it is an `AdapterError`. A shared recording is introduced as something the user passed on, not as the user's words.
 - Scenario tools replace the agent's tools of the same name with `mock_tools`. Recordings they return are given to the agent as words.
 - Any other tool the agent calls is its own: it runs for real and is reported as an `ObservedCall` with its result. A scenario tool that the agent does not have is an error that lists the names it does have.
-- The reply is the assistant's messages of that turn, spoken by the synthesizer if there is one.
+- The reply is the assistant's messages of that turn. Its audio is the agent's own voice, if it has one, else the synthesizer's.
 - The health example gets a `livekit` factory, tested where the extra is installed.
 
 - [ ] **Step 1: Check before building.** Install the extra and read the installed source: the signatures of `mock_tools` and `session.run`, how a mock receives arguments, and whether an `LLM` subclass with fixed answers can drive a session offline. LiveKit's documentation does not say so. If it cannot, stop and report, because CI could then not test the helper without a paid model.

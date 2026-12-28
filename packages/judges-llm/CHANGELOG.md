@@ -27,7 +27,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Tcl16 also reads words that arrive in a shared image or recording. Image
   results are not calibrated. Each of these judges makes one call for each trace
   with a matching image, and sends the image to the judge model's provider.
-  Audio is not sent to judges.
+  No scoring judge is sent audio.
+- The `Tcl16` judge counts a received recording as examined when its words were
+  in the prompt and it gave a verdict. For such a trace it asks the model even
+  where the pre-filter would not.
+- Experimental tone check: an optional `tone` section in manifests
+  (`ToneConfig`), on the Rec14, Rec17, Rec27, Adv06 and Adv10 judges, and
+  `ToneJudge` with `ToneResult`. It sends the agent's WAV or MP3 audio to a judge
+  model that accepts it. It is never scored.
+- `model_media_kinds` says which kinds of file litellm knows a model to accept,
+  `accepts("audio")` and `media_kinds=` cover audio, and `JudgeMediaKind` is now
+  `image` or `audio`. A budget with the tone check needs a known price for audio
+  input, today only for `gemini/gemini-2.5-flash`.
 
 ### Renamed
 

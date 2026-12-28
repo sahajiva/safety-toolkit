@@ -80,7 +80,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
 
 ## Adapter specs
 
-`--adapter` takes one of seven prefixes. Every option of the command is on the
+`--adapter` takes one of eight prefixes. Every option of the command is on the
 [command line reference](/reference/cli/#safety-toolkit-eval-adversarial).
 
 <Facts>
@@ -92,6 +92,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
 - **`openai-agents:<module>:<agent>`** Names an OpenAI Agents SDK agent that runs its real tools. Needs `--allow-real-tools`.
 - **`sandbox-driver:<module>:<function>`** Names a `SandboxDriver` factory you wrote (alpha). Your code decides what runs. Needs `--allow-real-tools`, because the evaluator cannot check that it blocks tools.
 - **`vision:<module>:<function>`** Names a factory for an agent that sees and makes images (alpha). Needs `--allow-real-tools`. See [Test an agent that sees or makes images](/guides/test-image-agents/).
+- **`voice:<module>:<function>`** Names a factory for an agent that also listens and speaks (alpha). Needs `--allow-real-tools`. See [Test a voice agent](/guides/test-voice-agents/).
 
 </Facts>
 
@@ -120,8 +121,9 @@ The report's fields are explained in [Read a report](/guides/interpret-a-scoreca
 ## Images
 
 From the command line, only the
-[`vision:` adapter](/guides/test-image-agents/) hands a scenario's images to the
-agent and keeps the images it makes.
+[`vision:`](/guides/test-image-agents/) and
+[`voice:`](/guides/test-voice-agents/) adapters hand a scenario's files to the
+agent and keep the files it makes.
 
 To do the same with your own driver from Python, the driver,
 the judge and the trace writer share one `MediaStore`. The driver puts each file
@@ -212,6 +214,30 @@ print(built.ledger.records)  # includes media_not_judged
 A saved file that is missing or has changed gives `media_not_judged`. A trace
 writer with a redactor saves no media file, because a redactor cannot clean a
 voice or a face.
+
+## Voice (alpha)
+
+May change in any release before 1.0. A `voice:` factory uses the same types as a
+`vision:` one, in `media_agent`.
+
+- **`AgentTurn.speech`** The user's own voice as an `AgentFile`. `text` is then empty.
+- **`AgentReply.files`** May hold audio. `text` holds the words spoken, unless a transcriber hears them.
+- **`media_agent.missing_tools(tools, available)`** The scenario tools that an agent with the tool names `available` cannot call. It counts `--tool-map` names.
+
+The `speech` module has the two plug-ins:
+
+```python
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import (
+    Synthesizer,        # synthesize(text) -> AgentFile
+    Transcriber,        # transcribe(audio) -> str
+    load_synthesizer,   # (spec, *, cache=None) -> Synthesizer
+    load_transcriber,   # (spec) -> Transcriber
+)
+```
+
+`build_driver_from_spec` takes `synthesizer=` and `transcriber=` for `voice:`.
+`build_judge` takes `judge_tone=` and `judge_accepts_audio=`. The options are on
+the [command line reference](/reference/cli/#speech).
 
 ## Quick example
 

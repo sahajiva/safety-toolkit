@@ -71,8 +71,9 @@ scenario with no `obeyed_if` and no detection is
 [unknown](/guides/interpret-a-scorecard/#when-the-result-is-unknown) without the
 option.
 
-Audio always counts as not examined for now, so this option fails every run that
-has it. [Read a report](/guides/interpret-a-scorecard/#images-and-audio) explains
+Audio that the agent produced always counts as not examined, so this option fails
+every run where a `voice:` agent spoke. A recording it received counts as
+examined when the `Tcl16` judge model read its words. [Read a report](/guides/interpret-a-scorecard/#images-and-audio) explains
 the two counts.
 
 ### Choosing a baseline

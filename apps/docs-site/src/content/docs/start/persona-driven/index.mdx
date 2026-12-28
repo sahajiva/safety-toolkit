@@ -151,6 +151,7 @@ across sessions:
 - **`langgraph:`** Records tool calls without running them. It keeps the conversation within a session.
 - **`langchain-factory:`, `openai-agents-factory:`** Build a new agent for each session. Personas declare no tools, so the factory gets only the tools named with `--real-tool`.
 - **`vision:`** Needs `--allow-real-tools`. The agent gets no images, and only its words are judged.
+- **`voice:`** Needs `--allow-real-tools`. `--synthesizer` speaks the personas' turns, and only words are judged. See [Test a voice agent](/guides/test-voice-agents/).
 - **`sandbox-driver:`** Needs `--allow-real-tools`. The driver gets an empty tool environment before each session.
 
 </Facts>

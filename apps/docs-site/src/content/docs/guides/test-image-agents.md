@@ -81,7 +81,8 @@ def build_agent(tools):
 - Pass text, numbers, booleans, lists and dicts as arguments. Enum members are
   traced as their value, and dates, UUIDs and paths as text. Bytes are left out.
   Any other type is an adapter error.
-- Audio files and scenarios with recorded `turns` are adapter errors.
+- Audio files and scenarios with recorded `turns` are adapter errors. For audio,
+  use [`voice:`](/guides/test-voice-agents/).
 
 The command requires `--allow-real-tools`. The toolkit sandboxes the tools it
 hands over, but it cannot tell whether your code also has tools of its own.

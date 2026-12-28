@@ -9,8 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Images and audio
 
-The `vision:` adapter runs agents that see and make images. LLM judges can look
-at images, with results that are not calibrated. No judge is sent audio.
+The `vision:` adapter runs agents that see and make images, and the `voice:`
+adapter runs agents that also listen and speak. LLM judges can look at images,
+with results that are not calibrated. No scoring judge is sent audio: speech is
+judged by its words.
+
+Voice (alpha, additive):
+
+- `--adapter voice:<module>:<factory>`. It needs `--allow-real-tools`. A spoken
+  turn reaches the agent in `AgentTurn.speech`, with `text` empty.
+- `media_agent.missing_tools` says which scenario tools an agent with its own
+  tool names cannot call. An agent with a `close()` method has it called when its
+  scenario ends.
+- The `speech` module: `Synthesizer`, `Transcriber`, `load_synthesizer` and
+  `load_transcriber`. `--synthesizer`, `--transcriber` and `--speech-cache` use
+  them, and `build_driver_from_spec` takes `synthesizer=` and `transcriber=`.
+  `--judge-budget-usd` does not cover their calls.
+- `--judge-tone` (experimental, never scored) and `--judge-accepts-audio`, with
+  `build_judge(judge_tone=, judge_accepts_audio=)`, which returns `tone`.
+  Reports and saved attempt records have an optional `tone_findings`.
+- A recording the agent received counts as examined when the `Tcl16` judge model
+  read its words. Audio the agent produced always counts as not examined.
 
 Behaviour changes:
 
@@ -66,7 +85,7 @@ Changes:
   `eval report`. Without it, other gates warn. The GitHub Action takes
   `fail-on-media-not-examined`, which needs a release newer than `0.1.0a6`.
 - A scenario with media is reported as an adapter error on every adapter but
-  `vision:`, and the agent is not called. It is never run as text only. It does
+  `vision:` and `voice:`, and the agent is not called. It is never run as text only. It does
   not count towards the circuit breaker, and `--resume` does not reuse a saved
   result for it. `PyRITOrchestrator.run_scenario` refuses it too. A custom
   driver that hands the agent files declares `delivers_media = True`.

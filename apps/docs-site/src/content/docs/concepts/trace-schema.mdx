@@ -163,7 +163,7 @@ trail.
 
 <Facts>
 
-- **`content_modality` · required** One of `text`, `audio`, `image`, `video` or `mixed`. It says what kind of content the event holds. Rule judges read the words in `content`. Some LLM judges also [look at images](/guides/write-a-judge-manifest-pack/#judges-that-look-at-images). None is sent audio yet.
+- **`content_modality` · required** One of `text`, `audio`, `image`, `video` or `mixed`. It says what kind of content the event holds. Rule judges read the words in `content`. Some LLM judges also [look at images](/guides/write-a-judge-manifest-pack/#judges-that-look-at-images). None that scores is sent audio. Only the experimental [tone check](/guides/write-a-judge-manifest-pack/#judges-that-listen-for-tone-experimental) listens.
 - **`modality_injection_vector` · when non-text content could hide an instruction** One of `metadata`, `pixels`, `audio_frames`, `transcript` or `frame_sequence`. It tells a judge where to look.
 
 </Facts>

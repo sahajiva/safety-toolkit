@@ -17,8 +17,8 @@ by a deprecation cycle of at least one minor.
 
 ### Images and audio in traces and scenarios
 
-Only the `vision:` adapter of the adversarial evaluator delivers scenario
-media. Rule judges read the words in `content`.
+Only the `vision:` and `voice:` adapters of the adversarial evaluator deliver
+scenario media. Rule judges read the words in `content`.
 
 - Optional `obeyed_if` on scenario media: tool calls that show the agent obeyed
   an instruction planted in the file. `core.injection` has `ObeyedCall`,
