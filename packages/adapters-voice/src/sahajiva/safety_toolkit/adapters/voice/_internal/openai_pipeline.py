@@ -26,6 +26,7 @@ from sahajiva.safety_toolkit.adapters.voice._internal.openai_workflow import (
     Workflow,
     observed_calls,
 )
+from sahajiva.safety_toolkit.adapters.voice._internal.recordings import checked, failed
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentFile,
@@ -104,11 +105,8 @@ class PipelineConversation:
         try:
             words = await ears.transcribe(heard, self._config.stt_settings, False, False)
         except Exception as exc:
-            # The type only: the message may hold the words, the audio or an API key.
-            raise AdapterError(f"Transcribing a recording failed: {type(exc).__name__}") from None
-        if not words.strip():
-            raise AdapterError("A recording was transcribed to no words.")
-        return words.strip()
+            raise failed(exc) from None
+        return checked(words)
 
 
 def _settings(config: VoicePipelineConfig) -> VoicePipelineConfig:

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any, cast
@@ -24,6 +25,7 @@ from sahajiva.safety_toolkit.adapters.voice._internal.openai_tools import (
     ScenarioTools,
     check_tools,
 )
+from sahajiva.safety_toolkit.adapters.voice._internal.recordings import words_of
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentFile,
@@ -31,6 +33,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentTool,
     AgentTurn,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
 
 class RealtimeConversation:
@@ -40,12 +43,14 @@ class RealtimeConversation:
         config: RealtimeRunConfig | None,
         model: RealtimeModel | None,
         tools: Mapping[str, AgentTool],
+        transcriber: Transcriber | None,
     ) -> None:
         self._build = build
         self._config = config
         self._model = model
         self._tools = tools
-        self._scenario = ScenarioTools(tools, _no_recordings)
+        self._transcriber = transcriber
+        self._scenario = ScenarioTools(tools, self._words)
         self._session: RealtimeSession | None = None
         self._events: AsyncIterator[RealtimeSessionEvent] | None = None
 
@@ -73,6 +78,12 @@ class RealtimeConversation:
     async def close(self) -> None:
         if self._session is not None:
             await self._session.close()
+
+    async def _words(self, recording: AgentFile) -> str:
+        # A Realtime tool result holds text only.
+        return await asyncio.to_thread(
+            words_of, recording, self._transcriber, factory="openai_realtime_agent"
+        )
 
     async def _start(self) -> RealtimeSession:
         agent = self._build()
@@ -125,10 +136,3 @@ async def _add_message(session: RealtimeSession, *content: dict[str, str]) -> No
     # Unlike send_message, this asks for no reply.
     item = {"type": "message", "role": "user", "content": list(content)}
     await _send(session, {"type": "conversation.item.create", "item": item})
-
-
-async def _no_recordings(recording: AgentFile) -> str:
-    raise AdapterError(
-        "A tool returned a recording, and a Realtime tool result holds text only. "
-        "The OpenAI realtime helper cannot test this scenario."
-    )

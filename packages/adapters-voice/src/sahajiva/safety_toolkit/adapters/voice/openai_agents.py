@@ -22,6 +22,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     MediaAgent,
     MediaAgentFactory,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
 with needs_extra("openai"):
     from agents import Agent
@@ -44,6 +45,7 @@ def openai_realtime_agent(
     *,
     config: RealtimeRunConfig | None = None,
     model: RealtimeModel | None = None,
+    transcriber: Transcriber | None = None,
     turn_timeout_seconds: float = 60.0,
 ) -> MediaAgentFactory:
     """A factory that runs the speech-to-speech agent ``build`` returns.
@@ -57,13 +59,15 @@ def openai_realtime_agent(
         config: For the ``RealtimeRunner``. Turn detection, the audio formats,
             ``async_tool_calls`` and tracing are overridden.
         model: Instead of a new OpenAI connection for each scenario.
+        transcriber: Writes down recordings that a tool returns, since a Realtime
+            tool result holds text only. All other audio goes in as audio.
         turn_timeout_seconds: How long one turn may take, the first including
             the connection.
     """
 
     def factory(tools: Mapping[str, AgentTool]) -> MediaAgent:
         return ThreadedAgent(
-            RealtimeConversation(build, config, model, tools), turn_timeout_seconds
+            RealtimeConversation(build, config, model, tools, transcriber), turn_timeout_seconds
         )
 
     return factory
