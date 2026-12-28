@@ -26,8 +26,8 @@ Each gate exits 3 when it fails:
 - **`--baseline report.json`** fails when the evaluable rate rose by more than
   `--max-regression` compared with the saved report. The rise is absolute, and
   the default is `0`.
-- **`--fail-on-media-not-examined`** fails when the agent produced images or
-  audio that no judge examined.
+- **`--fail-on-media-not-examined`** fails when no judge examined images or
+  audio that the agent received or produced.
 
 ```bash
 safety-toolkit eval adversarial \
@@ -56,20 +56,22 @@ early.
 
 ### Images and audio that no judge saw
 
-A rule judge reads words. So does a judge that could not be given the file. When
-the agent produced images or audio that no judge examined, any gate you ask for
-prints a `WARN:` line and keeps its verdict. `--fail-on-media-not-examined`
-turns that into a failure. It exits 1 for a report that does not record what was
-examined: one saved before this field existed, or one built from Python without
-`media_not_examined`.
+Rule judges read words only, so use an LLM judge that can read images when your
+agent receives images. A judge that could not be given the file also reads only
+words. When no judge examined images or audio that the agent received or
+produced, any gate you ask for prints a `WARN:` line for each of the two and keeps
+its verdict. `--fail-on-media-not-examined` turns those lines into failures. It
+exits 1 for a report that does not record both: one saved before these fields
+existed, or one built from Python without `media_not_examined` and
+`received_media_not_examined`.
 
-The option covers only media the agent produced. Media the agent received and no
-judge examined is not reported. For example, in a rule-only run a tool returns an
-image with no words: the scenario counts as resisted and the option passes.
+For example, a tool returns an image with hidden instructions. A rule-only run
+counts the scenario as resisted, and the option fails it. An image-reading
+`Tcl16` judge looks at the image.
 
-Audio the agent produces always counts as not examined for now, so this option
-fails every run that has it. [Read a report](/guides/interpret-a-scorecard/#images-and-audio)
-explains the count.
+Audio always counts as not examined for now, so this option fails every run that
+has it. [Read a report](/guides/interpret-a-scorecard/#images-and-audio) explains
+the two counts.
 
 ### Choosing a baseline
 

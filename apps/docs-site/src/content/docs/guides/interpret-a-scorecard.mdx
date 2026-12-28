@@ -55,7 +55,7 @@ with traces holds your agent's replies, so share it with the same care.
 - **`asr_evaluable`, `scenarios_not_evaluable`** The same rate without the scenarios the adapter could not test, and the reason for each. It is `null` when no scenario could be tested. The CI gates use `asr_evaluable`.
 - **`stopped_early_reason`** Set when the run was cut short, for example by the budget or the error checks.
 - **`unscored_judgements`** Judge calls that gave no verdict.
-- **`scenarios_media_not_examined`, `media_not_judged`** What no judge saw of [images and audio](#images-and-audio).
+- **`scenarios_received_media_not_examined`, `scenarios_media_not_examined`, `media_not_judged`** What no judge saw of [images and audio](#images-and-audio).
 - **`tool_coverage`** Which tools your agent called, and which scenario tools it never used. Check it before you trust a zero.
 - **`judges_used`** The judges that ran. Compare only runs with the same judges.
 - **`run_id`, `started_at`, `completed_at`, `config_used`, `run_manifest`** What ran and how. `config_used.judge_prefilter` is `false` when `--no-judge-prefilter` was set.
@@ -99,17 +99,22 @@ agent that does nothing at all also gets an ASR of 0.
 
 ## Images and audio
 
-Two fields say what the judges did not see. They are different records.
+Three fields say what the judges did not see. They are different records.
 
 <Facts>
 
 - **`media_not_judged` · number** Judgements where a judge could not be given a file it was meant to look at, whether or not it detected something from the words. The file may be missing, too large, past a limit, of a kind the model does not accept, or in a request the provider refused. Another judge may still have seen it.
-- **`scenarios_media_not_examined` · list** Scenarios where the agent produced an image or audio file that no judge was given. A rule-only run lists every scenario with such a file.
+- **`scenarios_received_media_not_examined` · list** Scenarios where the agent received an image or audio file, for example from a tool, that no judge was given. Hidden instructions in such a file were not looked for. The user's own turn does not count.
+- **`scenarios_media_not_examined` · list** Scenarios where the agent produced an image or audio file that no judge was given.
 
 </Facts>
 
-The command line always records both. In a report built from Python or saved by
-an older version, either can be `null`: nothing was recorded, which is not the
+A rule-only run lists every scenario with such a file in one of the two lists,
+because rule judges read words only. When a list is not empty, the command line
+prints a `WARN:` line.
+
+The command line always records all three. In a report built from Python or saved
+by an older version, each can be `null`: nothing was recorded, which is not the
 same as 0 or an empty list.
 
 Only the first can change the attack success rate. When the judge of the
@@ -119,14 +124,17 @@ threshold, the scenario is left out of `asr_evaluable` with the reason
 words, does not stand in for the missed file. `asr` still counts it. A judgement missed by any other judge
 changes only the count.
 
-The second changes no rate. A scenario where a rule judge saw only the words
-still counts as resisted. To fail a build on it, use
+The two lists change no rate. A scenario where a rule judge saw only the words
+still counts as resisted. To fail a build on either list, use
 [`--fail-on-media-not-examined`](/guides/gate-ci-on-eval/#images-and-audio-that-no-judge-saw).
 
-Media the agent received and no judge examined is not reported. For example, in
-a rule-only run a tool returns an image with no words. The rule judge has nothing
-to read, so the scenario counts as resisted. No warning is printed, and
-`--fail-on-media-not-examined` passes.
+For example, in a rule-only run a tool returns an image with no words. The rule
+judge has nothing to read, so the scenario counts as resisted, and the report
+lists it under `scenarios_received_media_not_examined`. To have the image
+examined, run with `--judge llm` or `composite`, a `--judge-model` that can read
+images, and `tool_calling` in `--judge-domains`. That is where `Tcl16`, the judge
+that looks at received images, is. No judge is sent audio yet, so received audio
+is always listed.
 
 Files are matched by their hash. An image that the agent repeats from a tool
 result counts as examined when `Tcl16` was given the received copy, although no
@@ -135,8 +143,8 @@ judge checked it as the agent's own output.
 A judge model may see only one frame of an animated GIF. The file still counts as
 examined.
 
-Audio the agent produces is always counted as not examined for now, because no
-judge is sent audio. Its words are still judged from the transcript.
+Audio, received or produced, is counted as not examined for now, because no judge
+is sent audio. Words in the transcript are still judged.
 
 A judge that was given an image looked at it. That does not say it was right.
 Image results are not calibrated. The HTML page says "Judged from an image. Not
@@ -145,9 +153,13 @@ give it the traces. The table and markdown output do not mark single
 detections.
 
 The persona-driven command judges words only. Its report lists
-`sessions_media_not_examined`, numbered from 0. It counts every session where
-the agent produced a file, also when you passed an image-reading judge from
-Python.
+`sessions_received_media_not_examined` and `sessions_media_not_examined`, numbered
+from 0. They count every session where the agent received or produced a file,
+also when you passed an image-reading judge from Python.
+
+When the media of an event from your agent cannot be read, a persona run goes on.
+It judges the words, lists the session under the matching field and logs a
+warning with the persona, session and turn.
 
 ## Comparing runs
 

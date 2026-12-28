@@ -9,7 +9,8 @@ A judge reads a [trace](/concepts/trace-schema/) and emits detections keyed to
 an L4 action ID (`Tcl01`, `Rec02`, `Adv14`). There are two kinds:
 
 - Rule judges (`judges-rule`): deterministic pattern checks with no LLM call.
-  The default, `--judge rule`.
+  The default, `--judge rule`. Rule judges read words only, so use an LLM judge
+  that can read images when your agent receives images.
 - LLM judges (`judges-llm`): one manifest per action, read by a model. They run
   with `--judge llm --judge-model <model>`, or next to the rule judges with
   `--judge composite --judge-model <model>`. See

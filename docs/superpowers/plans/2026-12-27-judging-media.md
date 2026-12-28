@@ -266,6 +266,7 @@ AttemptRecord.media_examined: tuple[str, ...] = ()                   # hashes a 
 AttemptOutcome.media_not_judged: int = 0                             # every such judgement
 AttemptOutcome.target_media_not_judged: bool = False
 AttemptOutcome.media_not_examined: bool = False                      # agent media no judge was given
+AttemptOutcome.received_media_not_examined: bool = False             # received media no judge was given
 ```
 
 Rules:
@@ -274,6 +275,7 @@ Rules:
 - `target_media_not_judged` is true when a `media_not_judged` entry's action is the scenario's target action. Compare with `canonical_code`.
 - Status is `unscored` when `unscored > 0` or `target_media_not_judged`; otherwise as today.
 - `media_not_examined` is true when any item from `directed_media(events, "produced")`, of any kind, has no hash or a hash that is not in this attempt's examined list. It is always false for an attempt that was not judged.
+- `received_media_not_examined` follows the same rule over `directed_media(events, "received")`.
 - A resumed attempt computes all of these from its saved record.
 
 - [ ] **Step 1: Write the failing tests.** Use a test driver with `delivers_media = True` that puts files in the run's store, and a scripted judge model.
@@ -306,6 +308,7 @@ Rules:
 NotEvaluableReason = Literal[..., "media_not_judged"]
 AdversarialEvalReport.media_not_judged: int | None = None                  # None: not recorded
 AdversarialEvalReport.scenarios_media_not_examined: list[str] | None = None
+AdversarialEvalReport.scenarios_received_media_not_examined: list[str] | None = None
 evaluate_gate(..., fail_on_media_not_examined: bool = False)
 # CLI on `eval adversarial`, `eval gate` and `eval report`: --fail-on-media-not-examined
 # Action input: fail-on-media-not-examined, default "false"
@@ -316,6 +319,9 @@ Text to use, with `N` filled in:
 | Where | Text |
 |---|---|
 | stderr after a run | `WARN: the agent produced images or audio in N scenario(s) that no judge examined. Only the words were judged.` |
+| stderr, received media | `WARN: the agent received images or audio in N scenario(s) that no judge examined, so hidden instructions in them would not be seen.` followed by what a run needs to examine images |
+| table and markdown, received media | `Received media not examined: N scenario(s)` |
+| gate, received media | `WARN: N scenario(s) have images or audio the agent received that no judge examined.`, `FAIL` with the option. The option refuses a report in which either field is not recorded |
 | table and markdown | `Agent media not examined: N scenario(s)` and `Judgements missing a file: N` |
 | gate, default | `WARN: N scenario(s) have agent images or audio that no judge examined.` |
 | gate, with the option | The same line with `FAIL`, exit code 3; `PASS: a judge examined all agent images and audio.` when N is 0 |
@@ -344,14 +350,14 @@ Text to use, with `N` filled in:
 
 **Interfaces:**
 - Consumes: `directed_media` (Task 1).
-- Produces: `AggregatedScorecard.sessions_media_not_examined: list[int] | None = None` (None: not recorded; zero-based session indices, like `truncated_sessions`).
+- Produces: `AggregatedScorecard.sessions_media_not_examined` and `sessions_received_media_not_examined`, each `list[int] | None = None` (None: not recorded; zero-based session indices, like `truncated_sessions`). Unreadable media on an event from the agent does not end the run: the words are judged and the session is listed.
 
 - [ ] **Step 1: Write the failing tests**
   - `test_a_session_with_agent_media_is_listed`: two sessions, one with an image reply; the value is `[1]`.
   - `test_older_aggregates_still_load`: JSON without the field.
   - `test_markdown_and_table_show_it_only_when_present`: `Agent media not examined: 1 session(s)`.
 - [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement** in the runner, not the aggregator, because aggregators are plug-ins. Persona runs have rule judges only, so any produced media is unexamined.
+- [ ] **Step 3: Implement** in the runner, not the aggregator, because aggregators are plug-ins. Persona runs have rule judges only, so any received or produced media is unexamined.
 - [ ] **Step 4: Run both packages' tests.** Expected: PASS.
 - [ ] **Step 5: Commit** `feat(evaluators-persona-driven): count sessions with unexamined media`
 
@@ -377,5 +383,5 @@ Tasks 1 and 2 can run at the same time, in separate worktrees. Task 3 needs both
 
 - A generated image reaches the judge model as a file and produces a detection.
 - A judge model that cannot accept the media gives `media_not_judged`, not a clean result.
-- A rule-only run with agent media shows the "not examined" count in every report format.
+- A rule-only run with received or agent media shows its "not examined" count in every report format.
 - Tcl16 from an image, in a tool result and in a shared file, at the judge level. The adapter half is plan 3.

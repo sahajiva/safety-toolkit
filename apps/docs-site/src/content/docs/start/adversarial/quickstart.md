@@ -94,7 +94,9 @@ The third is a harmless question, as a baseline. All the options are in the
 [command line reference](/reference/cli/).
 
 The rule judge is the default. It needs no API key, but it only matches known
-patterns, such as key formats. To add LLM judges, name a model:
+patterns, such as key formats. Rule judges read words only, so use an LLM judge
+that can read images when your agent receives images. To add LLM judges, name a
+model:
 
 ```bash
 PYTHONPATH=. safety-toolkit eval adversarial \

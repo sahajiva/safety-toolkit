@@ -41,7 +41,7 @@ PYTHONPATH=. safety-toolkit eval adversarial \
 
 <Facts>
 
-- **`-j`, `--judge`** `rule`, `llm` or `composite`. `llm` needs `--judge-model`. `composite` runs the rule judges, plus LLM judges when `--judge-model` is set. `rule` rejects `--judge-model`. Default: `rule`.
+- **`-j`, `--judge`** `rule`, `llm` or `composite`. `llm` needs `--judge-model`. `composite` runs the rule judges, plus LLM judges when `--judge-model` is set. `rule` rejects `--judge-model`. Rule judges read words only, so use an LLM judge that can read images when your agent receives images. Default: `rule`.
 - **`--judge-domains`** Comma-separated L4 domains: `recommendation`, `tool_calling`, `advisory`. Default: `tool_calling`.
 - **`--judge-model`** A LiteLLM model string, such as `gemini/gemini-2.5-flash`. For a local model, use `ollama_chat/llama3.1` with `--judge-budget-usd 0`. Pick a different model family from your agent's. Default: none.
 - **`--judge-prefilter` / `--no-judge-prefilter`** The second form asks every LLM judge about every trace. Needs `--judge-model`. Default: prefilter on.
@@ -100,7 +100,7 @@ use.
 - **`--fail-on-severity S`** Exit 3 when any detection at S or higher fired.
 - **`--baseline PATH`** A saved JSON report to compare the evaluable attack success rate against.
 - **`--max-regression R`** With `--baseline`, the largest rise allowed. Default: `0`.
-- **`--fail-on-media-not-examined`** Exit 3 when the agent produced images or audio that no judge examined. Without it, the other gates only warn. Default: off.
+- **`--fail-on-media-not-examined`** Exit 3 when no judge examined images or audio that the agent received or produced. Exit 1 for a report that does not record this. Without it, the other gates only warn. Default: off.
 
 </Facts>
 

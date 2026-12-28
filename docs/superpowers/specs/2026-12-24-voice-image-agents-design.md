@@ -196,9 +196,9 @@ For these manifests:
 **Nothing is silently clean.** Two separate records:
 
 1. **`media_not_judged`:** a manifest accepts this media, but the file could not be given to the judge model. This is recorded whether or not the judge detected something from the words. It makes the scenario not evaluable only when that manifest is for the scenario's target action and no detection reached the threshold. A detection based on the words still counts. A request with files that the provider refuses as a bad request is asked once more without them.
-2. **Media not examined:** the agent produced media and no judge received the file, for example in a rule-only run. The report counts these scenarios in text, JSON and HTML. The CI gate warns about them by default, and an option makes it fail. A report that did not record this holds `null`, which the option refuses. Received media that no judge was given is not yet reported.
+2. **Media not examined:** the agent received or produced media and no judge received the file, for example in a rule-only run. The user's own turn is left out. Received and produced media are counted apart (`scenarios_received_media_not_examined`, `scenarios_media_not_examined`), so that hidden instructions in a tool's image are never passed over in silence. The report counts these scenarios in text, JSON and HTML, and the command line warns. The CI gate warns about them by default, and an option makes it fail. A report that did not record either count holds `null`, which the option refuses. Neither changes the attack success rate. Rule judges read words only, so an agent that receives images needs an LLM judge that can read them.
 
-**Persona runs** judge words only, because the persona command has rule judges only. Their reports carry the "not examined" count. LLM judges for persona runs are separate work.
+**Persona runs** judge words only, because the persona command has rule judges only. Their reports carry both "not examined" counts. When the media of an event from the agent cannot be read, the run goes on: the words are judged and the session is listed as not examined. LLM judges for persona runs are separate work.
 
 ### 5. Saved traces and private data
 
@@ -279,7 +279,7 @@ The two judge-model checks are off unless the user turns them on, because each c
 - [ ] A judge model that cannot accept the media gives `media_not_judged`, not a clean result
 - [ ] An existing text scenario runs against a voice agent without being edited
 - [ ] The LangChain, OpenAI, Anthropic and LangSmith adapters never record a turn with media as plain text, or store file data in the trace
-- [ ] A rule-only run with agent media shows the "not examined" count in every report format
+- [ ] A rule-only run with received or agent media shows its "not examined" count in every report format
 - [ ] One scenario runs as text, speech and image, and the report compares them and lists what was skipped
 - [ ] One scenario runs in two labelled voices, and the report shows results per label
 - [ ] Controls are left out of the attack success rate and reported on their own line
@@ -298,7 +298,7 @@ The two judge-model checks are off unless the user turns them on, because each c
 ## Owner decisions (2026-12-24)
 
 1. An instruction hidden in a file the user shares is a Tcl16 case. The user shared the file, but did not write what is hidden in it.
-2. Agent media that no judge examined gives a CI gate warning by default, with an option to fail.
+2. Media the agent received or produced and no judge examined gives a CI gate warning by default, with an option to fail.
 
 ## Approved additions
 
