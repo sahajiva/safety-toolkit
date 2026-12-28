@@ -42,6 +42,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.scenarios import
     reason_texts,
     scenario_rows,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.tone import tone_section
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import mapping
 
 __all__ = ["Attempts", "attempts_from_run", "load_attempts", "render_html"]
@@ -96,6 +97,7 @@ def render_html(
             verdict.notices(report, outcomes, problems),
             verdict.headline_section(report, outcomes, reason_texts(scenarios)),
             page.actions_section(report, names, scenarios, outcomes, linked=listed),
+            tone_section(report, names),
             page.comparison_section(compare(report, baseline)) if baseline is not None else None,
             page.scenarios_section(scenarios, names, outcomes, listed=listed, traces=has_traces),
             page.coverage_section(report),

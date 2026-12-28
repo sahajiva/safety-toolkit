@@ -24,7 +24,8 @@ from sahajiva.safety_toolkit.judges.rule import (
 from sahajiva.safety_toolkit.judges.rule.tool_calling import Tcl16Mode
 
 if TYPE_CHECKING:
-    from sahajiva.safety_toolkit.judges.llm import MediaLog, UnscoredLedger
+    from sahajiva.safety_toolkit.judges.llm import MediaLog, ToneJudge, UnscoredLedger
+    from sahajiva.safety_toolkit.judges.llm.attachments import JudgeMediaKind
 
 __all__ = ["BuiltJudge", "build_judge"]
 
@@ -38,13 +39,17 @@ _DOMAIN_LABELS_TO_JUDGES: dict[str, type] = {
 
 @dataclass
 class BuiltJudge:
-    """A judge, the identities of its parts, and the LLM judges' ledger and media log."""
+    """A judge, the identities of its parts, and the LLM judges' ledger and media log.
+
+    ``tone`` is the experimental tone check, when the run asked for it.
+    """
 
     judge: Judge
     identities: list[str]
     ledger: UnscoredLedger | None = None
     llm_judges: list[Any] = field(default_factory=lambda: [])
     media_log: MediaLog | None = None
+    tone: ToneJudge | None = None
 
     def prefilter_bypassed_calls(self) -> int:
         """Judge calls so far on traces the pre-filters would have skipped."""
@@ -61,6 +66,8 @@ def build_judge(
     tcl16_mode: Tcl16Mode = "tool_call",
     media_store: MediaStore | None = None,
     judge_accepts_images: bool = False,
+    judge_tone: bool = False,
+    judge_accepts_audio: bool = False,
 ) -> BuiltJudge:
     """Construct a run's judge, as the CLI flags describe it.
 
@@ -96,6 +103,10 @@ def build_judge(
         judge_accepts_images: Send images to the judge model even when litellm
             does not know that it can read them, such as a local one. Needs LLM
             judges.
+        judge_tone: Also listen to how the agent said it, with the manifests
+            that have a ``tone`` block (experimental, not scored). Needs LLM
+            judges and a model that accepts audio.
+        judge_accepts_audio: As ``judge_accepts_images``, for audio.
 
     Raises:
         ConfigError: The options do not make a judge, or a registered
@@ -140,6 +151,14 @@ def build_judge(
             judge_kind=kind,
         )
 
+    if (judge_tone or judge_accepts_audio) and judge_model is None:
+        flag = "--judge-tone" if judge_tone else "--judge-accepts-audio"
+        raise ConfigError(
+            f"{flag} has no LLM judges to apply to; use --judge llm or composite with "
+            "--judge-model",
+            judge_kind=kind,
+        )
+
     if tcl16_mode != "tool_call" and (kind == "llm" or "tool_calling" not in domains):
         raise ConfigError(
             f"--tcl16-mode {tcl16_mode} has no tool-calling rule judge to apply to; "
@@ -167,8 +186,10 @@ def build_judge(
             CompositeJudge,
             JudgeLLMClient,
             MediaLog,
+            ToneJudge,
             UnscoredLedger,
             bundled_llm_judges,
+            model_media_kinds,
             registered_llm_judges,
         )
     except ImportError as exc:
@@ -178,10 +199,16 @@ def build_judge(
             judge_kind=kind,
         ) from exc
 
+    flags: tuple[tuple[JudgeMediaKind, bool], ...] = (
+        ("image", judge_accepts_images),
+        ("audio", judge_accepts_audio),
+    )
+    declared: frozenset[JudgeMediaKind] = frozenset(kind for kind, said in flags if said)
+    # A declared kind adds to what litellm knows: saying one must not take away another.
     client = JudgeLLMClient(
         model=judge_model,
         budget_usd=budget_usd,
-        media_kinds=frozenset({"image"}) if judge_accepts_images else None,
+        media_kinds=model_media_kinds(judge_model) | declared if declared else None,
     )
     ledger = UnscoredLedger()
     media_log = MediaLog()
@@ -221,4 +248,9 @@ def build_judge(
         ledger=ledger,
         llm_judges=list(llm_judges),
         media_log=media_log,
+        tone=ToneJudge.for_run(
+            [j.manifest for j in llm_judges], client=client, media_store=media_store
+        )
+        if judge_tone
+        else None,
     )

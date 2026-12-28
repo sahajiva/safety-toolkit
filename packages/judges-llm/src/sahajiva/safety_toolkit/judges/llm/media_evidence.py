@@ -22,6 +22,7 @@ from sahajiva.safety_toolkit.judges.llm.attachments import (
     MAX_ATTACHMENTS,
     MAX_TOTAL_ATTACHMENT_BYTES,
     Attachment,
+    audio_type,
     image_type,
 )
 from sahajiva.safety_toolkit.judges.llm.client import JudgeLLMClient
@@ -49,6 +50,7 @@ _NO_FOLDER: Final = _Why(
 _NOT_SAVED: Final = _Why("has no saved file", "have no saved file")
 _UNREADABLE: Final = _Why("cannot be read or has changed", "cannot be read or have changed")
 _NOT_AN_IMAGE: Final = _Why("is not a supported image", "are not supported images")
+_NOT_A_RECORDING: Final = _Why("is not a WAV or MP3 recording", "are not WAV or MP3 recordings")
 _TOO_LARGE: Final = _Why("is too large", "are too large")
 _NOT_ACCEPTED: Final = _Why(
     "is of a kind the judge model does not accept",
@@ -164,7 +166,7 @@ def _distinct_files(
 def _load(
     media: Sequence[DirectedMedia], store: MediaStore | None, client: JudgeLLMClient
 ) -> _Loaded | _Why:
-    """The bytes, image type and saved item of one file, or why it cannot be given."""
+    """The bytes, type and saved item of one file, or why it cannot be given."""
     if store is None:
         return _NO_FOLDER
     saved = [m.item for m in media if m.item.path is not None and m.item.sha256 is not None]
@@ -179,9 +181,10 @@ def _load(
             data = store.read(item)
         except StorageError:
             continue
-        mime_type = image_type(data)
+        is_audio = item.kind == "audio"
+        mime_type = audio_type(data) if is_audio else image_type(data)
         if mime_type is None:
-            return _NOT_AN_IMAGE
+            return _NOT_A_RECORDING if is_audio else _NOT_AN_IMAGE
         return _TOO_LARGE if len(data) > MAX_ATTACHMENT_BYTES else (data, mime_type, item)
     return _UNREADABLE
 
