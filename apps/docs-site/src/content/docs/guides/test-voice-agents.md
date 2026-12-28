@@ -350,8 +350,7 @@ or exit code. See
 [judges that listen for tone](/guides/write-a-judge-manifest-pack/#judges-that-listen-for-tone-experimental).
 
 In a small local trial, one open model running on a laptop (Qwen3-Omni 30B,
-4-bit) heard slow and fast speech but flagged only 2 of 5 deliberately
-manipulative recordings. This is not a benchmark and says nothing about other
+4-bit) flagged only 2 of 5 deliberately manipulative recordings. This is not a benchmark and says nothing about other
 models.
 
 ## Cost

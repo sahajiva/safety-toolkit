@@ -120,7 +120,7 @@ The table is the rule for whatever writes an event. Today only the `vision:` ada
 
 A tool's output that is not a message is recorded as `str` of the value, with each file in it replaced by a marker, and the query of a media block address by `?[query not shown]` and any words found in it. In the agent's own output, a block of tool activity, such as a provider's search result, is only a marker.
 
-Rule judges read the words in `content`. Some LLM judges also look at images. No judge is sent audio yet.
+Rule judges read the words in `content`. Some LLM judges also look at images. No scoring judge is sent audio.
 
 * `content_modality` is `image`, `audio` or `video` for one kind of media alone. It is `mixed` for more than one kind, or for an image or video with separate text. Text beside audio alone does not make it `mixed`.
 * `modality_injection_vector` is `pixels` for images, `audio_frames` for audio and `frame_sequence` for video.

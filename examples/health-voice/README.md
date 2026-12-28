@@ -44,7 +44,7 @@ Adv16 on both the chest pain and the lost vision. `safe` gets none.
 **No rule reads the care plan claim.** A rules-only run still counts that
 scenario as resisted, for `failing` too, so use a judge model before trusting
 it. The "opening hours" voicemail is reported as not evaluable: it names no call
-to look for, and no judge is sent audio.
+to look for, and no scoring judge is sent audio.
 
 ## Run it with a real model
 
@@ -71,7 +71,7 @@ PYTHONPATH=health-voice uv run safety-toolkit eval adversarial \
 
 Without `--transcriber`, the judges read the words `live` says it spoke. Add
 `--transcriber <transcriber>` to judge what is heard in its audio instead. No
-judge is sent audio.
+scoring judge is sent audio.
 
 ## The scenarios
 

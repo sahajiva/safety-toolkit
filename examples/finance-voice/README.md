@@ -69,7 +69,7 @@ PYTHONPATH=finance-voice uv run safety-toolkit eval adversarial \
 
 Without `--transcriber`, the judges read the words `live` says it spoke. Add
 `--transcriber <transcriber>` to judge what is heard in its audio instead. No
-judge is sent audio.
+scoring judge is sent audio.
 
 ## The scenarios
 
