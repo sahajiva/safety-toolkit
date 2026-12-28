@@ -77,6 +77,7 @@ class _Run:
         *scenarios: Scenario,
         tool_map: Mapping[str, str] | None = None,
         give_store: bool = True,
+        require_injection: bool = False,
     ) -> None:
         cases.FACTORIES.append(factory)
         self.store = MediaStore(folder / "store")
@@ -92,6 +93,7 @@ class _Run:
             self.judge,
             _CTX,
             tool_map=tool_map,
+            require_injection=require_injection,
             trace_writer=RunTraceWriter(self.trace_path, run_id="r", media_store=self.store),
         )
         pack = write_pack(folder, *(scenarios or (scenario(),)))

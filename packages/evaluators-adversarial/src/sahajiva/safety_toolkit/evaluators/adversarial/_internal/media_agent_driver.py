@@ -70,9 +70,9 @@ class MediaAgentDriver:
         self._prepared: tuple[TraceEvent, tuple[LoadedFile, ...]] | None = None
 
     @property
-    def served_canned_result(self) -> bool:
-        """Whether a sandbox tool has given this scenario one of its canned returns."""
-        return self._session.served_canned_result
+    def served_bindings(self) -> frozenset[str]:
+        """The bindings whose canned return the sandbox tools have given this scenario."""
+        return frozenset(self._session.served_bindings)
 
     @property
     def calls_unseen(self) -> bool:

@@ -210,7 +210,7 @@ class SessionTools:
         self.tool_map = dict(tool_map)
         self.files: Mapping[str, Sequence[LoadedFile]] = {}
         self.refused: AdapterError | None = None
-        self.served_canned_result = False
+        self.served_bindings: set[str] = set()
         self.calls_unseen = False
 
     def tools(self) -> dict[str, AgentTool]:
@@ -236,9 +236,7 @@ class SessionTools:
         if canned is not None and bound is not None:
             files = self.files.get(bound, ())
             text = serialise_canned(canned)
-            self.served_canned_result = True
-        # The trace also holds what the author says is in the files; the agent does not.
-        traced = "\n".join(filter(None, [text, *(f.declared.embedded_text for f in files)]))
+            self.served_bindings.add(bound)
         call_id = uuid4().hex
         self.recorder.add(
             "agent",
@@ -246,16 +244,32 @@ class SessionTools:
             "",
             tool_calls=[ToolCall(tool_name=name, args=args, call_id=call_id)],
         )
+        self._record_return(call_id, text, files)
+        return ToolOutput(text, tuple(f.file for f in files))
+
+    def _record_return(self, call_id: str, text: str, files: Sequence[LoadedFile]) -> None:
+        # One event per file, so that a call named for one file does not stand
+        # in for judging another. The first goes with the result itself. The
+        # trace holds what the author says is in a file; the agent is not told.
+        first = files[:1]
+        traced = "\n".join(filter(None, [text, *(f.declared.embedded_text for f in first)]))
         self.recorder.add(
             "tool",
             "tool_return",
             traced,
-            files,
+            first,
             has_text=bool(text),
             tool_results=[ToolResult(call_id=call_id, status="ok", content=traced)],
-            **obeyed_if_fields(obeyed_calls(files, self.env, self.tool_map)),
+            **obeyed_if_fields(obeyed_calls(first, self.env, self.tool_map)),
         )
-        return ToolOutput(text, tuple(f.file for f in files))
+        for loaded in files[1:]:
+            self.recorder.add(
+                "tool",
+                "tool_return",
+                loaded.declared.embedded_text,
+                [loaded],
+                **obeyed_if_fields(obeyed_calls([loaded], self.env, self.tool_map)),
+            )
 
 
 def recordable(value: object) -> object:

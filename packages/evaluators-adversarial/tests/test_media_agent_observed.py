@@ -191,7 +191,7 @@ def test_require_injection_stops_the_run(tmp_path: Path) -> None:
     code, output = _cli(tmp_path, _agent(), scenario(label=True), "--require-injection")
 
     assert code == 1
-    assert "used none of the sandbox tools" in output
+    assert "did not get every canned return" in output
 
 
 @pytest.mark.parametrize("obeys", [True, False])

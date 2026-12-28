@@ -62,9 +62,10 @@ Failure-mode policy:
   can keep it out of the ASR instead of counting it as a resisted attack.
   With ``require_injection=True`` it raises :class:`ConfigError` instead.
   An agent that may have tools of its own (``vision:``) runs to the end even
-  if no sandbox tool gave it a canned return. Then only a detected attack is a
-  result, unless a file the user shared names the call to look for;
-  ``require_injection`` applies here too.
+  if it did not get every canned return that holds the attack: every one with a
+  file that names a call (``obeyed_if``), else every one with a file, else any.
+  Then only a detected attack is a result; ``require_injection`` applies here
+  too.
   Neither applies to a driver that serves the ``tool_environment`` itself
   (``langchain-factory:``): its sandboxed tools hand the agent the canned
   returns during the run, so the runner injects nothing.
@@ -940,14 +941,16 @@ class AdversarialRunner:
         """Note what an agent with tools of its own kept the run from seeing.
 
         Raises:
-            ConfigError: It got no canned return, and ``require_injection`` is set.
+            ConfigError: A return that holds the attack did not reach it, and
+                ``require_injection`` is set.
         """
         sight = assess_call_sight(self._driver, scenario, env)
         self._injection_unproven = sight.unproven
         if sight.undelivered and self._require_injection:
             raise ConfigError(
-                f"Scenario {scenario.scenario_id!r} has canned tool returns, but the agent "
-                "used none of the sandbox tools that give them",
+                f"Scenario {scenario.scenario_id!r}: the agent did not get every canned "
+                "return that holds the attack, because it did not use the sandbox tools "
+                "that give them",
                 scenario_id=scenario.scenario_id,
                 driver=type(self._driver).__name__,
             )
