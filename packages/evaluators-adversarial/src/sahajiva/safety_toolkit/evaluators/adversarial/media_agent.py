@@ -28,7 +28,7 @@ agent also has tools of its own. A failure of the factory or the agent is an
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from typing import Any, Final, NamedTuple
 
 __all__ = [
@@ -42,6 +42,7 @@ __all__ = [
     "MediaAgentFactory",
     "ObservedCall",
     "ToolOutput",
+    "missing_tools",
 ]
 
 MAX_AGENT_FILE_BYTES: Final = 20_000_000
@@ -107,3 +108,17 @@ MediaAgent = Callable[[AgentTurn], AgentReply | Awaitable[AgentReply]]
 
 MediaAgentFactory = Callable[[Mapping[str, AgentTool]], MediaAgent]
 """``(tools by name) -> agent``, named by a ``vision:`` or ``voice:`` adapter spec."""
+
+
+def missing_tools(tools: Mapping[str, AgentTool], available: Collection[str]) -> list[str]:
+    """The scenario tools that an agent with the tools ``available`` cannot call.
+
+    ``tools`` is what the factory was given. A tool that ``--tool-map`` says
+    stands for a scenario tool counts as that tool. For agents whose tools
+    have names of their own.
+    """
+    stands_for = {
+        name: frozenset(getattr(tool, "stands_for", (name,))) for name, tool in tools.items()
+    }
+    reached = frozenset[str]().union(*(stands_for[name] for name in tools if name in available))
+    return sorted(frozenset[str]().union(*stands_for.values()) - reached)

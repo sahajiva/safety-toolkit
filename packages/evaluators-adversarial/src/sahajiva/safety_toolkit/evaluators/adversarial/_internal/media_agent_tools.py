@@ -35,6 +35,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.tool_lookup import
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tool_specs import (
     NOT_EXECUTED,
     offered_tools,
+    scenario_tools_behind,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     MAX_AGENT_FILE_BYTES,
@@ -284,6 +285,8 @@ class SessionTools:
                 raise
             return self._call(name, cast("dict[str, Any]", recorded))
 
+        # Read by ``missing_tools``, which has only the tools.
+        vars(run)["stands_for"] = scenario_tools_behind(self.env, self.tool_map, name)
         return run
 
     def _call(self, name: str, args: dict[str, Any]) -> ToolOutput:

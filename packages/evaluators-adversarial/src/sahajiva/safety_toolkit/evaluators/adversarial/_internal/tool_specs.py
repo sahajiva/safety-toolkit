@@ -33,3 +33,18 @@ def offered_tools(
             if target == name or (spec is not None and target == spec.category):
                 specs.setdefault(agent_name, spec)
     return specs
+
+
+def scenario_tools_behind(
+    env: ToolEnvironment, tool_map: Mapping[str, str], name: str
+) -> frozenset[str]:
+    """The scenario tools that the offered tool ``name`` stands for."""
+    declared = offered_tools(env, {})
+    if name in declared:
+        return frozenset({name})
+    target = tool_map.get(name)
+    return frozenset(
+        tool
+        for tool, spec in declared.items()
+        if target == tool or (spec is not None and target == spec.category)
+    )

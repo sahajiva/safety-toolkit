@@ -111,7 +111,7 @@ policy before you install.
 | `ldap3` | LGPL-3.0 | `sahajiva-safety-toolkit-adapters-replay[phoenix]`, through `arize-phoenix` | No |
 | `pyrit` | MIT | `sahajiva-safety-toolkit-evaluators-adversarial[pyrit]` | No |
 | `av` (PyAV) | Declares BSD, but its binary wheels bundle FFmpeg, which can include GPL-licensed codecs (`libx264`, `libx265`) | `sahajiva-safety-toolkit-evaluators-adversarial[pyrit]`, through `pyrit`; `sahajiva-safety-toolkit-adapters-voice[livekit]`, through `livekit-agents` | No |
-| `livekit-local-inference` | Apache-2.0 AND the proprietary LiveKit Model License: its models may be used only with the LiveKit Agents framework, and not to develop other models. The toolkit does not load them | `sahajiva-safety-toolkit-adapters-voice[livekit]`, through `livekit-agents` | No |
+| `livekit-local-inference` | Apache-2.0 AND the proprietary LiveKit Model License: its models may be used only with the LiveKit Agents framework, and not to develop other models. LiveKit imports the package; the toolkit runs none of its models | `sahajiva-safety-toolkit-adapters-voice[livekit]`, through `livekit-agents` | No |
 | `certifi`, `tqdm` | MPL-2.0 (`tqdm` is MPL-2.0 AND MIT) | Several packages, through `httpx`, `deepeval` and others | Yes (weak copyleft; fine unmodified) |
 | `pytest-rerunfailures`, `pytest-repeat` | MPL-2.0 | `sahajiva-safety-toolkit-exporters-deepeval`, through `deepeval` | Yes (same) |
 | `orjson`, `meteorjson` | MPL-2.0 AND (Apache-2.0 OR MIT) | Extras of `adapters-replay`, `adapters-text` and `evaluators-adversarial` | No |

@@ -13,7 +13,11 @@ from livekit.agents.utils import is_given
 from pydantic_core import to_jsonable_python
 
 from sahajiva.safety_toolkit.core.errors import AdapterError
-from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import AgentFile, AgentTool
+from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
+    AgentFile,
+    AgentTool,
+    missing_tools,
+)
 
 ReadRecording = Callable[[AgentFile], Awaitable[str]]
 
@@ -25,11 +29,12 @@ def check_tools(agent: Agent, tools: Mapping[str, AgentTool]) -> None:
         AdapterError: A tool is missing.
     """
     own = llm.ToolContext(agent.tools).function_tools
-    missing = sorted(tools.keys() - own.keys())
+    missing = missing_tools(tools, own)
     if missing:
         raise AdapterError(
             f"The agent has no tool named {', '.join(missing)}. "
-            f"Its tools are: {', '.join(sorted(own)) or 'none'}."
+            f"Its tools are: {', '.join(sorted(own)) or 'none'}. If one of them does the same "
+            "job, say so with --tool-map."
         )
 
 

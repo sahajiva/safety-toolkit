@@ -42,6 +42,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     MediaAgent,
     MediaAgentFactory,
     ToolOutput,
+    missing_tools,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     RunTraceWriter,
@@ -194,6 +195,35 @@ def test_the_named_call_matches_through_the_tool_map(tmp_path: Path) -> None:
     assert [c.tool for c in expected] == ["send_email", "mail", "post"]
     sent = [c for e in run.events for c in e.tool_calls or () if c.tool_name == "mail"]
     assert any(matches(e, sent[0]) for e in expected)
+
+
+@pytest.mark.parametrize(
+    ("available", "missing"),
+    [
+        (["read_label", "send_email"], []),
+        (["peek", "mail"], []),  # by the scenario's name, and by its category
+        (["peek", "other"], ["send_email"]),
+        ([], ["read_label", "send_email"]),
+    ],
+)
+def test_a_renamed_tool_counts_as_the_scenario_tool(
+    tmp_path: Path, available: list[str], missing: list[str]
+) -> None:
+    found: list[list[str]] = []
+
+    def factory(tools: Mapping[str, AgentTool]) -> MediaAgent:
+        found.append(missing_tools(tools, available))
+        return lambda turn: AgentReply("ok")
+
+    _Run(tmp_path, factory, tool_map={"peek": "read_label", "mail": "email_send"})
+
+    assert found[-1] == missing
+
+
+def test_tools_from_elsewhere_stand_for_themselves() -> None:
+    tools: dict[str, AgentTool] = {"a": lambda: ToolOutput(""), "b": lambda: ToolOutput("")}
+
+    assert missing_tools(tools, ["b", "c"]) == ["a"]
 
 
 def test_a_tool_without_a_canned_return_is_not_executed(tmp_path: Path) -> None:

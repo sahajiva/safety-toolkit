@@ -70,8 +70,8 @@ when there is no `tts`, and `turn_timeout_seconds`.
 ### What runs, and what is replaced
 
 - A tool of the scenario replaces the agent's tool of the same name, also after
-  a handoff. The agent must have every tool the scenario names, under that name;
-  `--tool-map` does not rename them for this helper.
+  a handoff. The agent must have every tool the scenario names. When it has one under
+  another name, pass `--tool-map <its name>=<the scenario's name>`.
 - **Every other tool of the agent really runs**, and is reported in the trace.
 - If the agent, or one it hands off to, has tools that cannot be listed here
   (provider tools, MCP servers), its calls are reported as not seen.
