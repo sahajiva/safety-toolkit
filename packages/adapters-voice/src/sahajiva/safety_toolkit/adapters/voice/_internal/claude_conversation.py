@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 import anthropic
 from anthropic import omit
-from anthropic.types import Message, MessageParam, ToolParam, ToolResultBlockParam
+from anthropic.types import Message, MessageParam, ToolResultBlockParam, ToolUnionParam
 
 from sahajiva.safety_toolkit.adapters.voice._internal.claude_content import (
     result_block,
@@ -37,7 +37,7 @@ class Options(NamedTuple):
     """The arguments of ``claude_agent``."""
 
     model: str
-    tools: tuple[ToolParam, ...]
+    tools: tuple[ToolUnionParam, ...]
     system: str
     max_tokens: int
     transcriber: Transcriber | None

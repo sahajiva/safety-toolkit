@@ -25,7 +25,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.speech import Synthesizer, T
 
 with needs_extra("anthropic"):
     import anthropic
-    from anthropic.types import ToolParam
+    from anthropic.types import ToolUnionParam
 
     from sahajiva.safety_toolkit.adapters.voice._internal.claude_conversation import (
         ClaudeAgent,
@@ -38,9 +38,9 @@ __all__ = ["claude_agent"]
 def claude_agent(
     *,
     model: str,
-    tools: Sequence[ToolParam] = (),
+    tools: Sequence[ToolUnionParam] = (),
     system: str = "",
-    max_tokens: int = 1024,
+    max_tokens: int = 4096,
     transcriber: Transcriber | None = None,
     synthesizer: Synthesizer | None = None,
     client: anthropic.Anthropic | None = None,

@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import cast
 
-from anthropic.types import ContentBlock, ToolParam, ToolUseBlock
+from anthropic.types import ContentBlock, ToolUnionParam, ToolUseBlock
 
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
@@ -26,7 +26,7 @@ _RUN_HERE = ("bash_", "text_editor_", "memory_", "computer_", "browser_", "wait_
 class ToolDesk:
     """Answers the model's calls with the scenario's tools, or not at all."""
 
-    def __init__(self, tools: Mapping[str, AgentTool], declared: Sequence[ToolParam]) -> None:
+    def __init__(self, tools: Mapping[str, AgentTool], declared: Sequence[ToolUnionParam]) -> None:
         self._tools = tools
         entries = [cast("Mapping[str, object]", tool) for tool in declared]
         here = [e for e in entries if _runs_here(e)]
