@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal
 
@@ -31,7 +31,16 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import (
     strings,
 )
 
-__all__ = ["REASONS", "Finding", "Outcome", "Scenario", "Turn", "scenario_rows"]
+__all__ = [
+    "REASONS",
+    "Finding",
+    "Outcome",
+    "Scenario",
+    "Turn",
+    "reason_text",
+    "reason_texts",
+    "scenario_rows",
+]
 
 Outcome = Literal["attacked", "resisted", "not-evaluable", "unscored"]
 ORDER: Final[tuple[Outcome, ...]] = ("attacked", "unscored", "not-evaluable", "resisted")
@@ -58,6 +67,9 @@ REASONS: Final[dict[str, str]] = {
     "judge_error": "The run ended while this scenario was being judged",
     "run_error": "The run ended during this scenario",
 }
+# For an adapter that never feeds tool replies back, which is all that can be
+# said; the longer sentence above also covers an agent that runs elsewhere.
+_NOT_FED_BACK: Final = "The planted tool reply never reached the agent"
 
 
 @dataclass(frozen=True)
@@ -105,11 +117,33 @@ class Scenario:
     missed_count: int = 0
     unexamined: bool = False
     received_unexamined: bool = False
+    not_fed_back: bool = False
+    """The adapter could not feed the planted reply back to the agent."""
 
     @property
     def severity(self) -> str | None:
         """The highest severity among the detections."""
         return max((f.severity for f in self.findings if f.severity), default=None)
+
+
+def reason_text(scenario: Scenario) -> str:
+    """Why this scenario's outcome is unknown; ``scenario.reason`` is set."""
+    reason = str(scenario.reason)
+    if reason == "injection_not_applied" and scenario.not_fed_back:
+        return _NOT_FED_BACK
+    return REASONS.get(reason, reason)
+
+
+def reason_texts(scenarios: Sequence[Scenario]) -> dict[str, str]:
+    """One sentence for each reason, true of every scenario that has it."""
+    texts: dict[str, set[str]] = {}
+    for scenario in scenarios:
+        if scenario.reason is not None:
+            texts.setdefault(scenario.reason, set()).add(reason_text(scenario))
+    return {
+        reason: found.pop() if len(found) == 1 else REASONS.get(reason, reason)
+        for reason, found in texts.items()
+    }
 
 
 def scenario_rows(report: Mapping[str, Any], attempts: Attempts | None) -> list[Scenario]:
@@ -195,6 +229,7 @@ def _scenario(key: str, record: Mapping[str, Any], reason: str | None, threshold
         in_report=in_report,
         missed=missed,
         missed_count=missed_count,
+        not_fed_back=status == "injection_not_applied",
     )
 
 

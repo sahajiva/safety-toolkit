@@ -11,7 +11,7 @@ from sahajiva.safety_toolkit.core import AdapterContext, TraceEvent
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.injection import obeyed_if_fields
 from sahajiva.safety_toolkit.core.media import MediaStore
-from sahajiva.safety_toolkit.core.scenario import ToolEnvironment, UserMedia
+from sahajiva.safety_toolkit.core.scenario import ScenarioMedia, ToolEnvironment, UserMedia
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_observed import (
     record_observed,
 )
@@ -22,6 +22,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools 
     checked_reply,
     load_file,
     obeyed_calls,
+    unsupported_media,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.sync_bridge import run_sync
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
@@ -58,6 +59,10 @@ class MediaAgentDriver:
     @property
     def adapter(self) -> MediaAgentAdapter:
         return self._adapter
+
+    def refuses_media(self, media: ScenarioMedia) -> AdapterError | None:
+        """Asked before a scenario is run, so that a refusal is not counted as a failure."""
+        return unsupported_media(media)
 
     def use_media_store(self, store: MediaStore) -> None:
         """Where scenario files are read from, and the agent's files are kept."""

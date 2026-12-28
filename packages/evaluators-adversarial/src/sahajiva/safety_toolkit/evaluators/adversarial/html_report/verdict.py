@@ -149,7 +149,9 @@ def notices(report: Mapping[str, Any], outcomes: Outcomes, more: Sequence[str]) 
     )
 
 
-def headline_section(report: Mapping[str, Any], outcomes: Outcomes) -> Markup:
+def headline_section(
+    report: Mapping[str, Any], outcomes: Outcomes, reasons: Mapping[str, str]
+) -> Markup:
     counted = (
         f"{outcomes.attacked} of {plural(outcomes.evaluable, 'evaluable scenario')}"
         if outcomes.records_evaluability
@@ -168,7 +170,7 @@ def headline_section(report: Mapping[str, Any], outcomes: Outcomes) -> Markup:
                 class_="rate",
             ),
             _bar(outcomes),
-            _legend(outcomes),
+            _legend(outcomes, reasons),
             None
             if outcomes.records_evaluability
             else el(
@@ -238,7 +240,7 @@ def _fill(kind: Outcome) -> dict[str, str]:
     return {"class_": f"fill-{kind}"}
 
 
-def _legend(outcomes: Outcomes) -> Markup:
+def _legend(outcomes: Outcomes, reasons: Mapping[str, str]) -> Markup:
     cells = [
         el(
             "div",
@@ -258,7 +260,7 @@ def _legend(outcomes: Outcomes) -> Markup:
         for kind, count in _parts(outcomes)
     ]
     why = [
-        el("li", el("strong", count), " ", REASONS.get(reason, reason), ".")
+        el("li", el("strong", count), " ", reasons.get(reason, REASONS.get(reason, reason)), ".")
         for reason, count in outcomes.reasons.items()
     ]
     return join(

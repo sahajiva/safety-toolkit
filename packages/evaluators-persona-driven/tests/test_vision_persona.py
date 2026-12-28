@@ -17,7 +17,7 @@ def _agent_on_path(monkeypatch: pytest.MonkeyPatch) -> None:  # pyright: ignore[
     monkeypatch.syspath_prepend(str(Path(__file__).parent))
 
 
-def _run(tmp_path: Path, *extra: str) -> tuple[int, str]:
+def _run(tmp_path: Path, *extra: str, agent: str = "draws") -> tuple[int, str]:
     persona = tmp_path / "p.yaml"
     persona.write_text(
         "persona_id: cli.vision\nprofile: {}\nbehavior_model:\n  initial_request: hello\n"
@@ -34,7 +34,7 @@ def _run(tmp_path: Path, *extra: str) -> tuple[int, str]:
         persona_cli.app,
         [
             "--adapter",
-            "vision:_vision_persona_agents:draws",
+            f"vision:_vision_persona_agents:{agent}",
             "--personas",
             str(persona),
             "--replay-dir",
@@ -66,3 +66,17 @@ def test_vision_needs_allow_real_tools(tmp_path: Path) -> None:
 
     assert code == 1
     assert "--allow-real-tools" in output
+
+
+_UNSEEN = "tool calls could not be seen in 2 session(s)"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(("agent", "warned"), [("unseen", 1), ("draws", 0)])
+def test_calls_that_could_not_be_seen_are_warned_about_once(
+    agent: str, warned: int, tmp_path: Path
+) -> None:
+    code, output = _run(tmp_path, "--allow-real-tools", agent=agent)
+
+    assert code == 0, output
+    assert output.count(_UNSEEN) == warned

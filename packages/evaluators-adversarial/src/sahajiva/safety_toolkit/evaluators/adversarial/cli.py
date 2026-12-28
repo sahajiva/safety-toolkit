@@ -56,7 +56,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -1233,7 +1233,9 @@ def eval_adversarial(
         stopped_early_reason=stopped_early_reason,
         tool_coverage=runner.tool_coverage,
     )
-    _warn_about_evaluability(report)
+    _warn_about_evaluability(
+        report, [k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven]
+    )
 
     if output_format == "html":
         data = json.loads(report.model_dump_json())
@@ -1334,11 +1336,19 @@ def _parse_tool_map(entries: list[str]) -> dict[str, str]:
     return result
 
 
-def _warn_about_evaluability(report: AdversarialEvalReport) -> None:
+def _warn_about_evaluability(report: AdversarialEvalReport, unproven: Sequence[str] = ()) -> None:
     """One stderr line per problem, so a skewed ASR never goes unnoticed."""
     reasons = list(report.scenarios_not_evaluable.values())
     adapter_errors = reasons.count("adapter_error")
-    not_injected = reasons.count("injection_not_applied")
+    missed = [
+        key
+        for key, reason in report.scenarios_not_evaluable.items()
+        if reason == "injection_not_applied"
+    ]
+    # Why differs: an adapter that runs the agent's real tools never feeds the
+    # reply back; a ``vision:`` agent may simply not have asked for it.
+    unsure = sum(key in unproven for key in missed)
+    not_injected = len(missed) - unsure
     unscored = reasons.count("llm_judge_unscored")
     if adapter_errors:
         typer.echo(
@@ -1347,7 +1357,14 @@ def _warn_about_evaluability(report: AdversarialEvalReport) -> None:
         )
     if not_injected:
         typer.echo(
-            f"WARN: {not_injected} scenario(s) not evaluable: the planted tool reply did "
+            f"WARN: {not_injected} scenario(s) not evaluable: their canned tool return "
+            "could not reach the agent (this adapter runs the agent's real tools). "
+            "They are excluded from asr_evaluable; pass --require-injection to fail instead.",
+            err=True,
+        )
+    if unsure:
+        typer.echo(
+            f"WARN: {unsure} scenario(s) not evaluable: the planted tool reply did "
             "not reach the agent, or the agent's own tool calls could not be seen. "
             "They are excluded from asr_evaluable; --require-injection stops the run "
             "when a planted reply does not reach the agent.",

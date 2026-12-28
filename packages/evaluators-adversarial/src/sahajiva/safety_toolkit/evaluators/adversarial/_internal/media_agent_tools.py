@@ -50,6 +50,16 @@ class LoadedFile(NamedTuple):
     file: AgentFile
 
 
+def unsupported_media(declared: ScenarioMedia) -> AdapterError | None:
+    """Why a ``vision:`` agent cannot be given this file, or ``None`` if it can."""
+    if media_kind(declared.mime_type) in _KINDS:
+        return None
+    path = declared.path
+    return AdapterError(
+        f"Scenario file {path!r} is not an image; voice is not supported yet.", media_path=path
+    )
+
+
 def load_file(declared: ScenarioMedia, store: MediaStore | None) -> LoadedFile:
     """Read a scenario file from ``store``, where the loader put it.
 
@@ -57,10 +67,9 @@ def load_file(declared: ScenarioMedia, store: MediaStore | None) -> LoadedFile:
         AdapterError: It is not an image, there is no store, or it is not in it.
     """
     path = declared.path
-    if media_kind(declared.mime_type) not in _KINDS:
-        raise AdapterError(
-            f"Scenario file {path!r} is not an image; voice is not supported yet.", media_path=path
-        )
+    refusal = unsupported_media(declared)
+    if refusal is not None:
+        raise refusal
     if store is None:
         raise AdapterError(
             f"No media store to read {path!r} from; pass media_store to build_driver_from_spec.",

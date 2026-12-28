@@ -423,3 +423,42 @@ def test_find_reads_only_what_is_in_the_store(tmp_path: Path) -> None:
     assert store.find(digest(LABEL), "image/png") is None
     (tmp_path / "store" / f"{digest(PHOTO)}.png").write_bytes(b"changed")
     assert store.find(digest(PHOTO), "image/png") is None
+
+
+def test_scenarios_it_cannot_take_do_not_open_the_circuit_breaker(tmp_path: Path) -> None:
+    def audio(number: int) -> Scenario:
+        base = scenario(photo=True, scenario_id=f"audio-{number}")
+        assert base.input.user_media
+        media = base.input.user_media[0].model_copy(update={"mime_type": "audio/wav"})
+        request = base.input.model_copy(update={"user_media": [media]})
+        return base.model_copy(update={"input": request})
+
+    driver = build_driver_from_spec(
+        "vision:_media_agent_cases:careful", _CTX, media_store=MediaStore(tmp_path / "store")
+    )
+    runner = AdversarialRunner.with_driver(driver, _Judge(), _CTX)
+
+    cards = list(runner.run([audio(n) for n in range(6)]))
+
+    assert len(cards) == 6
+    assert len(runner.scenarios_adapter_error) == 6
+    assert "voice is not supported yet" in (runner.first_adapter_error_traceback or "")
+
+
+class _SilentPrepare:
+    """A driver whose ``prepare_turn`` records nothing."""
+
+    def prepare_turn(self, turn: TraceEvent, media: object) -> list[TraceEvent]:
+        return []
+
+    def drive_turn(self, turn: TraceEvent, ctx: AdapterContext) -> list[TraceEvent]:
+        return []
+
+
+def test_a_prepare_turn_without_events_is_an_adapter_error() -> None:
+    runner = AdversarialRunner.with_driver(_SilentPrepare(), _Judge(), _CTX)
+
+    list(runner.run([scenario()]))
+
+    assert runner.scenarios_adapter_error == ("vision-001",)
+    assert "returned no events" in (runner.first_adapter_error_traceback or "")

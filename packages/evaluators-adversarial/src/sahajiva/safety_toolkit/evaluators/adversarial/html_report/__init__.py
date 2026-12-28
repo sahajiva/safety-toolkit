@@ -38,7 +38,10 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.numbers import (
     percent,
     plural,
 )
-from sahajiva.safety_toolkit.evaluators.adversarial.html_report.scenarios import scenario_rows
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.scenarios import (
+    reason_texts,
+    scenario_rows,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import mapping
 
 __all__ = ["Attempts", "attempts_from_run", "load_attempts", "render_html"]
@@ -91,7 +94,7 @@ def render_html(
         el(
             "main",
             verdict.notices(report, outcomes, problems),
-            verdict.headline_section(report, outcomes),
+            verdict.headline_section(report, outcomes, reason_texts(scenarios)),
             page.actions_section(report, names, scenarios, outcomes, linked=listed),
             page.comparison_section(compare(report, baseline)) if baseline is not None else None,
             page.scenarios_section(scenarios, names, outcomes, listed=listed, traces=has_traces),

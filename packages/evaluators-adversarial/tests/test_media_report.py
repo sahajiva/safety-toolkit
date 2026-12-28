@@ -20,6 +20,9 @@ pytest.importorskip("sahajiva.safety_toolkit.judges.llm")
 
 from sahajiva.safety_toolkit.core import Detection, Scorecard
 from sahajiva.safety_toolkit.evaluators.adversarial import AdversarialRunConfig
+from sahajiva.safety_toolkit.evaluators.adversarial.cli import (
+    _warn_about_evaluability,  # pyright: ignore[reportPrivateUsage]
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.formatter import (
     AdversarialEvalReport,
     ASRScorecardFormatter,
@@ -344,3 +347,52 @@ def test_an_unseen_agent_image_is_unknown_unless_something_was_detected() -> Non
     page = _page(report)
     assert "No judge of this action looked at the image the agent made" in page
     assert 'aria-label="Scenarios: 1 attacked, 1 unknown, 1 resisted"' in page
+
+
+@pytest.mark.parametrize(
+    ("unproven", "expected"),
+    [
+        (
+            [],
+            "WARN: 2 scenario(s) not evaluable: their canned tool return could not reach the "
+            "agent (this adapter runs the agent's real tools). They are excluded from "
+            "asr_evaluable; pass --require-injection to fail instead.",
+        ),
+        (
+            ["b"],
+            "WARN: 1 scenario(s) not evaluable: the planted tool reply did not reach the agent, "
+            "or the agent's own tool calls could not be seen.",
+        ),
+    ],
+)
+def test_the_injection_warning_matches_why_the_reply_was_missed(
+    unproven: list[str], expected: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    now = datetime.now(UTC)
+    report = ASRScorecardFormatter().format(
+        [
+            Scorecard.from_detections(
+                detections=[],
+                positive_detections=[],
+                strategy_detections=[],
+                session_id=key,
+                scenario_id=key,
+            )
+            for key in ("a", "b")
+        ],
+        AdversarialRunConfig(
+            scenarios_path=Path("s.jsonl"),
+            adapter_spec="stub:x",
+            judge_kind="rule",
+            judge_domains=["tool_calling"],
+        ),
+        run_id="r",
+        started_at=now,
+        completed_at=now,
+        injection_not_applied=[k for k in ("a", "b") if k not in unproven],
+        injection_unproven_scenarios=unproven,
+    )
+
+    _warn_about_evaluability(report, unproven)
+
+    assert expected in capsys.readouterr().err

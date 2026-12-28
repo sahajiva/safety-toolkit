@@ -139,12 +139,22 @@ def test_every_outcome_has_its_own_row_and_reason(tmp_path: Path) -> None:
         "long-thread": "unscored",
     }
     assert "2 of 3 evaluable scenarios" in page.text
-    assert "The planted tool reply never reached the agent, or" in page.text
+    assert "The planted tool reply never reached the agent." in page.text
+    assert "could not be seen" not in page.text
     assert "The agent or its adapter raised an error (RuntimeError)." in page.text
     assert "A judge call failed, so the outcome is unknown." in page.text
     assert "1 judge call gave no verdict." in page.text
     # It ended the run, so it is in the traces but not in the report's counts.
     assert "The report does not count it." in page.text
+
+
+def test_an_unproven_attempt_says_its_calls_may_not_have_been_seen(tmp_path: Path) -> None:
+    data, lines = mixed()
+    lines = [
+        {**line, "status": "scored"} for line in lines if "callback-only" in line["scenario_id"]
+    ]
+    page = show(data, attempts(tmp_path, lines))
+    assert "never reached the agent, or the agent's own tool calls" in page.text
 
 
 def test_the_bar_gives_unknown_outcomes_their_share() -> None:

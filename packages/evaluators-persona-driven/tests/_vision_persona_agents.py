@@ -27,3 +27,12 @@ def draws(tools: Mapping[str, AgentTool]) -> MediaAgent:
         return AgentReply(files=(AgentFile(b"\x89PNG banner", "image/png"),))
 
     return agent
+
+
+def unseen(tools: Mapping[str, AgentTool]) -> MediaAgent:
+    """An agent that runs elsewhere and cannot say what it called."""
+
+    def agent(turn: AgentTurn) -> AgentReply:
+        return AgentReply("done", observed_calls=None)
+
+    return agent

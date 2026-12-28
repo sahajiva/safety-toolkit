@@ -80,6 +80,8 @@ class PersonaDrivenRunner:
         system_under_test: ComponentRef | None = None,
     ) -> None:
         self._system_under_test = system_under_test
+        self.sessions_calls_unseen = 0
+        """Sessions of the last persona in which the driver could not see the agent's calls."""
         self._driver: TurnDriver = _ReceiveDriver(adapter)
         self._simulator = simulator
         self._judge = judge
@@ -105,6 +107,7 @@ class PersonaDrivenRunner:
         """
         instance = cls.__new__(cls)
         instance._system_under_test = system_under_test
+        instance.sessions_calls_unseen = 0
         instance._driver = driver
         instance._simulator = simulator
         instance._judge = judge
@@ -132,6 +135,7 @@ class PersonaDrivenRunner:
                 tool call or media, which would otherwise score as clean.
         """
         scorecards: list[Scorecard] = []
+        self.sessions_calls_unseen = 0
         unexamined: dict[MediaDirection, list[int]] = {"received": [], "produced": []}
         for session_idx in range(persona.session_count):
             scorecard, directions = self._evaluate_session(persona, session_idx)
@@ -173,6 +177,13 @@ class PersonaDrivenRunner:
             opening: list[TraceEvent] = (
                 [user_turn] if prepare is None else list(prepare(user_turn, ()))
             )
+            if not opening:
+                raise AdapterError(
+                    "The driver's prepare_turn returned no events.",
+                    persona_id=persona.persona_id,
+                    session_idx=session_idx,
+                    turn_id=turn_id,
+                )
             emitted = list(self._driver.drive_turn(opening[0], self._ctx))
             if not any(
                 e.speaker == "agent" and (e.content or e.tool_calls or carries_media(e))
@@ -197,6 +208,8 @@ class PersonaDrivenRunner:
             conversation.extend(
                 e for e in emitted if e.provenance_tag == "agent_output" and e.content
             )
+        # Said by a driver whose agent may use tools the driver does not serve.
+        self.sessions_calls_unseen += getattr(self._driver, "calls_unseen", False) is True
         scorecard = self._judge.evaluate(trace)
         return (
             self._with_run_manifest(scorecard, persona, attempted=bool(trace)),

@@ -253,6 +253,7 @@ def persona_driven(
     # "<prefix>:<module>:<var>" names the agent after the prefix.
     system_under_test = ComponentRef(name=adapter.partition(":")[2] or adapter)
     close_errors: list[Exception] = []
+    unseen_sessions = 0
     with _closing(driver, close_errors):
         _check_real_tool_opt_in(driver, real_tools, allow_real_tools=allow_real_tools)
         if adapter.partition(":")[0].endswith("-factory") and not real_tools:
@@ -274,6 +275,7 @@ def persona_driven(
                 )
                 report = runner.evaluate_persona(persona)
                 _require_driven(persona, report)
+                unseen_sessions += runner.sessions_calls_unseen
                 aggregated_per_persona.append(report)
         except (
             AdapterError,
@@ -286,6 +288,12 @@ def persona_driven(
             typer.echo(f"ERROR: persona run failed: {exc}", err=True)
             raise typer.Exit(code=1) from exc
 
+    if unseen_sessions:
+        typer.echo(
+            f"WARN: the agent's tool calls could not be seen in {unseen_sessions} session(s), "
+            "so finding nothing there does not cover what it called.",
+            err=True,
+        )
     rendered = render_reports(aggregated_per_persona, output_format)
     if output is not None:
         output.write_text(rendered + "\n", encoding="utf-8")

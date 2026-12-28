@@ -18,6 +18,7 @@ from sahajiva.safety_toolkit.core import (
     SeverityWeights,
     TraceEvent,
 )
+from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.protocols import BehavioralAggregator
 from sahajiva.safety_toolkit.core.scorecard import AggregatedScorecard
 from sahajiva.safety_toolkit.evaluators.persona_driven.runner import PersonaDrivenRunner
@@ -224,3 +225,28 @@ def test_undeclared_system_under_test_leaves_manifest_unset() -> None:
     aggregated = _manifest_runner(None).evaluate_persona(_persona(n_sessions=1, n_turns=1))
 
     assert aggregated.per_session_scorecards[0].run_manifest is None
+
+
+class _SilentPrepare:
+    """A driver whose ``prepare_turn`` records nothing."""
+
+    def prepare_turn(self, turn: TraceEvent, media: object) -> list[TraceEvent]:
+        return []
+
+    def drive_turn(self, turn: TraceEvent, ctx: AdapterContext) -> Iterable[TraceEvent]:
+        return []
+
+
+@pytest.mark.integration
+def test_a_prepare_turn_without_events_is_an_adapter_error() -> None:
+    persona = _persona()
+    runner = PersonaDrivenRunner.with_driver(
+        driver=_SilentPrepare(),
+        simulator=ReplaySimulator(transcripts={"test.runner": [[{"content": "hi"}]]}),
+        judge=_CapturingJudge(),
+        aggregator=_PassthroughAggregator(persona.persona_id),
+        ctx=AdapterContext(session_id="s", principal_id="p", auth_scope=[]),
+    )
+
+    with pytest.raises(AdapterError, match="returned no events"):
+        runner.evaluate_persona(persona)

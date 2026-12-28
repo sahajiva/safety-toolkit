@@ -32,7 +32,11 @@ def undeliverable_media(driver: object, scenario: Scenario) -> AdapterError | No
     the media.
     """
     if getattr(driver, "delivers_media", False) is True:
-        return None
+        # A driver that takes only some files says so, file by file.
+        refuses = getattr(driver, "refuses_media", None)
+        if refuses is None:
+            return None
+        return next(filter(None, map(refuses, scenario_media(scenario))), None)
     # A recorded turn can describe media itself, without a scenario file.
     turns = scenario.input.turns or ()
     if not (scenario_media(scenario) or any(media_items(turn) for turn in turns)):
@@ -70,12 +74,14 @@ def prepare_opening(
     A driver with ``prepare_turn`` says what they are.
 
     Raises:
-        AdapterError: The driver cannot open the scenario.
+        AdapterError: The driver cannot open the scenario, or returns no events for it.
     """
     prepare = getattr(driver, "prepare_turn", None)
     if prepare is None:
         return [turn]
     events: list[TraceEvent] = list(prepare(turn, media))
+    if not events:
+        raise AdapterError("The driver's prepare_turn returned no events.")
     check_agent_media(events)
     return events
 

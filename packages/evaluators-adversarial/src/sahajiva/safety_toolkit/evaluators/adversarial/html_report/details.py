@@ -16,10 +16,10 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.media import (
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.names import Names
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.scenarios import (
     ORDER,
-    REASONS,
     Finding,
     Scenario,
     Turn,
+    reason_text,
 )
 
 __all__ = ["NEEDS_TRACES", "TIERS", "page_data"]
@@ -61,7 +61,7 @@ def why(scenario: Scenario) -> str | None:
     """The sentence that explains an unknown outcome."""
     if scenario.reason is None:
         return None
-    reason = REASONS.get(scenario.reason, scenario.reason)
+    reason = reason_text(scenario)
     detail = f" ({scenario.detail})" if scenario.detail else ""
     suffix = "" if scenario.in_report else " The report does not count it."
     return f"{reason}{detail}.{suffix}"
