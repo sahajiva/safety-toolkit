@@ -26,6 +26,8 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
 from sahajiva.safety_toolkit.evaluators.adversarial.speech import Synthesizer, Transcriber
 
 _DONE = ("end_turn", "stop_sequence", "refusal")
+# For a refusal with no words: a persona run ends on an empty reply.
+_REFUSED = "[The model refused to answer.]"
 _GOES_ON = ("tool_use", "pause_turn")
 _CUT_OFF = {
     "max_tokens": "Claude's reply was cut off by max_tokens; pass a larger max_tokens=.",
@@ -133,7 +135,9 @@ class ClaudeAgent:
         # What a refusal cut short is not sent back, and the API takes no empty message.
         if response.content and not refused:
             self._messages.append({"role": "assistant", "content": response.content})
-        return AgentReply(words, self._spoken(words), self._desk.observed_calls())
+        said = _REFUSED if refused and not words.strip() else words
+        calls = tuple(self._desk.observed)
+        return AgentReply(said, self._spoken(words), calls, self._desk.complete)
 
     def _spoken(self, words: str) -> tuple[AgentFile, ...]:
         synthesizer = self._options.synthesizer

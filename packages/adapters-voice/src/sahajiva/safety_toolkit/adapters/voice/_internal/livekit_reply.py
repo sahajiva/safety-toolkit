@@ -45,8 +45,8 @@ async def reply_of(
         except Exception as exc:
             # The type only: the message may hold the words or an API key.
             raise AdapterError(f"The synthesizer failed: {type(exc).__name__}") from None
-    observed = None if unlisted else _observed(items, replaced)
-    return AgentReply(text, () if audio is None else (audio,), observed)
+    files = () if audio is None else (audio,)
+    return AgentReply(text, files, _observed(items, replaced), not unlisted)
 
 
 def _observed(

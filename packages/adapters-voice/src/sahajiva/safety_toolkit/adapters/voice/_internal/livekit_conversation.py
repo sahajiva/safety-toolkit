@@ -151,9 +151,7 @@ class Conversation:
             return
         if isinstance(self._failure, AdapterError):
             raise self._failure
-        raise AdapterError(
-            f"The LiveKit agent failed: {type(self._failure).__name__}"
-        ) from self._failure
+        raise AdapterError(f"The LiveKit agent failed: {type(self._failure).__name__}") from None
 
     def _ears(self) -> stt.STT[Any] | None:
         assert self._session is not None
@@ -207,4 +205,4 @@ class Conversation:
             raise AdapterError("LiveKit scheduled no reply to the spoken turn; its log says why.")
         await handle
         if error := handle.exception():
-            raise AdapterError(f"The LiveKit agent failed: {type(error).__name__}") from error
+            raise AdapterError(f"The LiveKit agent failed: {type(error).__name__}") from None

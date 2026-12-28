@@ -65,8 +65,10 @@ class ToolDesk:
         self.observed.append(ObservedCall(name, dict(block.input), output))
         return output
 
-    def observed_calls(self) -> tuple[ObservedCall, ...] | None:
-        return None if self._unseen else tuple(self.observed)
+    @property
+    def complete(self) -> bool:
+        """Whether no call of the conversation so far ran out of sight."""
+        return not self._unseen
 
 
 def _runs_here(entry: Mapping[str, object]) -> bool:

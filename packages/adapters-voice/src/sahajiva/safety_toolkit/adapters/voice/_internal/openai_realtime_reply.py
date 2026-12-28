@@ -83,7 +83,7 @@ class RealtimeReply:
             for call_id, (name, raw) in self._calls.items()
             if call_id not in self._tools.handled
         )
-        return AgentReply(text, files, None if self._tools.unlisted else observed)
+        return AgentReply(text, files, observed, not self._tools.unlisted)
 
     def _add_model_event(self, data: Any) -> None:
         if data.type == "turn_started":

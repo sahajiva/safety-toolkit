@@ -10,7 +10,10 @@ from livekit.agents import Agent
 
 from sahajiva.safety_toolkit.adapters.voice._internal.livekit_conversation import Conversation
 from sahajiva.safety_toolkit.adapters.voice._internal.livekit_session import Options
-from sahajiva.safety_toolkit.adapters.voice._internal.session_thread import SessionThread
+from sahajiva.safety_toolkit.adapters.voice._internal.session_thread import (
+    SessionThread,
+    SessionTimeoutError,
+)
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentReply,
@@ -34,13 +37,13 @@ class LiveKitAgent:
     def __call__(self, turn: AgentTurn) -> AgentReply:
         try:
             return self._thread.run(self._conversation.turn(turn), timeout=self._timeout)
-        except TimeoutError as exc:
-            raise AdapterError(f"The LiveKit turn timed out: {exc}") from exc
+        except SessionTimeoutError as exc:
+            raise AdapterError(f"The LiveKit turn timed out: {exc}") from None
         except AdapterError:
             raise
         except Exception as exc:
             # The type only: the message may hold the words or an API key.
-            raise AdapterError(f"The LiveKit agent failed: {type(exc).__name__}") from exc
+            raise AdapterError(f"The LiveKit agent failed: {type(exc).__name__}") from None
 
     def close(self) -> None:
         self._thread.close(self._conversation.close)

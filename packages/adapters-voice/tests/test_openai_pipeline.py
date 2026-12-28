@@ -181,11 +181,11 @@ def test_a_missing_tool_names_the_ones_the_agent_has() -> None:
         _ask(agent, "go")
 
 
-def test_a_tool_run_at_openai_makes_the_calls_unseen() -> None:
+def test_a_tool_run_at_openai_makes_the_calls_incomplete() -> None:
     model = scripted("hi")
     build = lambda: assistant(model, tools=[*cases.TOOLS, WebSearchTool()])  # noqa: E731
 
-    assert _ask(_start(build), "hello").observed_calls is None
+    assert _ask(_start(build), "hello").calls_complete is False
 
 
 def test_recordings_reach_the_agent_as_words() -> None:

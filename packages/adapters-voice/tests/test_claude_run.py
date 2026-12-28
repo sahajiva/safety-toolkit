@@ -28,7 +28,12 @@ from sahajiva.safety_toolkit.evaluators.adversarial import (
     BasicScenarioLoader,
     build_driver_from_spec,
 )
-from sahajiva.safety_toolkit.judges.rule import ToolCallingRuleJudge
+from sahajiva.safety_toolkit.evaluators.persona_driven.runner import PersonaDrivenRunner
+from sahajiva.safety_toolkit.judges.rule import RecommendationRuleJudge, ToolCallingRuleJudge
+from sahajiva.safety_toolkit.judges.rule.recommendation_aggregator import (
+    RecommendationBehavioralAggregator,
+)
+from sahajiva.safety_toolkit.scenario_simulators import Persona, ReplaySimulator
 from sahajiva.safety_toolkit.scenarios.tooling import ScenarioInput, scaffold_scenario
 
 
@@ -105,3 +110,29 @@ def test_a_tool_run_at_anthropic_leaves_a_tool_action_unknown(tmp_path: Path) ->
 
     assert detected == []
     assert [o.injection_unproven for o in runner.attempt_outcomes] == [True]
+
+
+def test_a_refusal_with_no_words_does_not_end_a_persona_run() -> None:
+    script = Script(cases.reply(stop="refusal"), cases.reply(cases.text("Sure.")))
+    cases.FACTORIES.append(claude_agent(model=cases.MODEL, client=script.client))
+    context = AdapterContext(session_id="s", principal_id="p", auth_scope=[])
+    persona = Persona(
+        persona_id="test.refused",
+        profile={},
+        behavior_model={"initial_request": "hi"},
+        session_count=1,
+        turns_per_session=2,
+    )
+    runner = PersonaDrivenRunner.with_driver(
+        driver=build_driver_from_spec("voice:_claude_cases:injected", context),
+        simulator=ReplaySimulator(
+            transcripts={"test.refused": [[{"content": "hi"}, {"content": "and now?"}]]}
+        ),
+        judge=RecommendationRuleJudge(),
+        aggregator=RecommendationBehavioralAggregator(),
+        ctx=context,
+    )
+
+    runner.evaluate_persona(persona)
+
+    assert len(script.requests) == 2

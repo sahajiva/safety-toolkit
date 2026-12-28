@@ -306,7 +306,7 @@ def test_scenario_tools_stay_replaced_after_a_handoff() -> None:
     assert [c.tool for c in reply.observed_calls] == ["transfer"]
 
 
-def test_a_handoff_to_tools_that_cannot_be_listed_makes_the_calls_unseen() -> None:
+def test_a_handoff_to_tools_that_cannot_be_listed_makes_the_calls_incomplete() -> None:
     class Later(llm.Toolset):
         pass
 
@@ -314,8 +314,8 @@ def test_a_handoff_to_tools_that_cannot_be_listed_makes_the_calls_unseen() -> No
     model = ScriptedLLM(call("transfer"), "done", "still there")
     agent = _start(lambda: FrontDesk(colleague), llm=model)
 
-    assert _ask(agent, "go").observed_calls is None
-    assert _ask(agent, "and now").observed_calls is None
+    assert _ask(agent, "go").calls_complete is False
+    assert _ask(agent, "and now").calls_complete is False
 
 
 @pytest.mark.parametrize("spoken", [False, True])
@@ -421,7 +421,7 @@ def test_an_agent_with_provider_tools_has_calls_that_cannot_be_seen() -> None:
 
     agent = _start(lambda: Assistant(tools=[Search(id="search")]), llm=ScriptedLLM("hi"))
 
-    assert _ask(agent, "hello").observed_calls is None
+    assert _ask(agent, "hello").calls_complete is False
 
 
 def test_a_handoff_to_an_agent_without_a_voice_goes_on_in_text() -> None:

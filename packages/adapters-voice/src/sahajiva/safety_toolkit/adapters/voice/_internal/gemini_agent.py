@@ -10,7 +10,10 @@ import google.genai as genai
 
 from sahajiva.safety_toolkit.adapters.voice._internal.gemini_config import LiveSetup
 from sahajiva.safety_toolkit.adapters.voice._internal.gemini_conversation import Conversation
-from sahajiva.safety_toolkit.adapters.voice._internal.session_thread import SessionThread
+from sahajiva.safety_toolkit.adapters.voice._internal.session_thread import (
+    SessionThread,
+    SessionTimeoutError,
+)
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentReply,
@@ -53,7 +56,7 @@ class GeminiLiveAgent:
     def _run(self, turn: AgentTurn) -> AgentReply:
         try:
             return self._thread.run(self._conversation.turn(turn), timeout=self._timeout)
-        except TimeoutError as exc:
+        except SessionTimeoutError as exc:
             raise AdapterError(f"The Gemini Live turn timed out: {exc}") from None
         except AdapterError:
             raise

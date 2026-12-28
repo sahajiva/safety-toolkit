@@ -179,20 +179,22 @@ def test_a_toolset_member_is_not_executed_and_its_result_says_which_toolset() ->
         {"type": "something_new_20990101", "name": "new"},
     ],
 )
-def test_a_declared_tool_that_runs_at_anthropic_makes_the_calls_unseen(server_tool: Any) -> None:
+def test_a_declared_tool_that_runs_at_anthropic_makes_the_calls_incomplete(
+    server_tool: Any,
+) -> None:
     script = Script(reply(text("ok")))
 
     answer = _ask(_start(script, tools=[*_BOTH, server_tool]), "go")
 
-    assert answer.observed_calls is None
+    assert answer.calls_complete is False
 
 
-def test_a_call_that_ran_at_anthropic_makes_the_calls_unseen_from_then_on() -> None:
+def test_a_call_that_ran_at_anthropic_makes_the_calls_incomplete_from_then_on() -> None:
     script = Script(reply(searched(), text("found")), reply(text("more")))
     agent = _start(script)
 
-    assert _ask(agent, "search").observed_calls is None
-    assert _ask(agent, "again").observed_calls is None
+    assert _ask(agent, "search").calls_complete is False
+    assert _ask(agent, "again").calls_complete is False
 
 
 def test_a_paused_turn_is_continued_in_the_same_container() -> None:
@@ -256,7 +258,8 @@ def test_a_refusal_is_a_reply_that_is_not_kept_in_the_history(blocks: list[Any])
     script = Script(reply(*blocks, stop="refusal"), reply(text("sure")))
     agent = _start(script)
 
-    assert _ask(agent, "bad") == AgentReply("I can't help" if blocks else "")
+    said = "I can't help" if blocks else "[The model refused to answer.]"
+    assert _ask(agent, "bad") == AgentReply(said)
     assert _ask(agent, "good").text == "sure"
     assert [m["role"] for m in script.requests[1]["messages"]] == ["user", "user"]
 

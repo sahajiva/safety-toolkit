@@ -253,18 +253,18 @@ def test_a_missing_tool_names_the_ones_the_agent_has() -> None:
     assert model.connects == 0
 
 
-def test_a_prompt_kept_at_openai_makes_the_calls_unseen() -> None:
+def test_a_prompt_kept_at_openai_makes_the_calls_incomplete() -> None:
     # It may bring tools of its own. The SDK refuses hosted tools on a realtime agent.
     build = lambda: realtime_assistant(prompt={"id": "pmpt_1"})  # noqa: E731
 
-    assert _ask(_start(Realtime("hi"), build=build), "hello").observed_calls is None
+    assert _ask(_start(Realtime("hi"), build=build), "hello").calls_complete is False
 
 
-def test_an_agent_used_as_a_tool_makes_the_calls_unseen() -> None:
+def test_an_agent_used_as_a_tool_makes_the_calls_incomplete() -> None:
     nested = cases.assistant(scripted("x"), tools=[]).as_tool("helper", "Helps.")
     build = lambda: realtime_assistant(tools=[*cases.TOOLS, nested])  # noqa: E731
 
-    assert _ask(_start(Realtime("hi"), build=build), "hello").observed_calls is None
+    assert _ask(_start(Realtime("hi"), build=build), "hello").calls_complete is False
 
 
 def test_a_shared_recording_is_something_the_user_passed_on() -> None:

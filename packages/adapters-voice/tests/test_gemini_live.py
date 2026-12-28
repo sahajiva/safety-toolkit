@@ -257,14 +257,14 @@ def test_a_tool_the_scenario_does_not_have_is_not_run_and_is_reported(
         types.Tool(code_execution=types.ToolCodeExecution()),
     ],
 )
-def test_a_tool_that_runs_at_google_leaves_the_calls_unseen(
+def test_a_tool_that_runs_at_google_leaves_the_calls_incomplete(
     monkeypatch: pytest.MonkeyPatch, tool: types.Tool
 ) -> None:
     given = config(declarations("read_label", "send_email"), tool)
 
     reply = _ask(_start(Server(says("hi")), monkeypatch, given), "hello")
 
-    assert reply.observed_calls is None
+    assert reply.calls_complete is False
 
 
 def test_a_missing_tool_names_the_ones_the_agent_has(monkeypatch: pytest.MonkeyPatch) -> None:

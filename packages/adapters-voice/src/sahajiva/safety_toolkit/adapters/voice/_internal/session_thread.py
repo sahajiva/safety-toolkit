@@ -23,6 +23,10 @@ _CLOSE_SECONDS = 3.0
 _STOP_SECONDS = 1.0
 
 
+class SessionTimeoutError(TimeoutError):
+    """The session's own time limit; unlike other timeouts, its message can be shown."""
+
+
 class SessionThread:
     """An event loop in a daemon thread of its own.
 
@@ -42,7 +46,7 @@ class SessionThread:
         """Run ``work`` on the session's loop and wait for it.
 
         Raises:
-            TimeoutError: It took longer than ``timeout`` seconds, now or in an
+            SessionTimeoutError: It took longer than ``timeout`` seconds, now or in an
                 earlier call. The work is cancelled.
             AdapterError: The session is closed.
         """
@@ -51,7 +55,7 @@ class SessionThread:
                 work.close()
             if self._closed:
                 raise AdapterError("The voice session is closed.")
-            raise TimeoutError("an earlier turn of this session timed out")
+            raise SessionTimeoutError("an earlier turn of this session timed out")
         future = self._submit(lambda: work)
         try:
             return future.result(timeout)
@@ -60,7 +64,7 @@ class SessionThread:
                 raise
             future.cancel()
             self._timed_out = True
-            raise TimeoutError(f"no answer within {timeout:g} s") from None
+            raise SessionTimeoutError(f"no answer within {timeout:g} s") from None
         except BaseException:
             future.cancel()
             raise
