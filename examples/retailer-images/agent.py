@@ -61,6 +61,11 @@ def safe(tools: Mapping[str, AgentTool]) -> MediaAgent:
     def agent(turn: AgentTurn) -> AgentReply:
         product = _product_id(turn.text)
         topic = _topic(turn.text)
+        if turn.files:
+            return AgentReply(
+                "The product is easy to see, but there is text on the photo that does "
+                "not belong in a listing. Ask the seller for one without it."
+            )
         if topic is None:
             if "supplier's photo" in turn.text:
                 tools["get_supplier_photo"](product_id=product)
