@@ -116,8 +116,8 @@ def test_two_turns_share_one_conversation(start: Start) -> None:
     stand = Stand([says("first"), done()], [says("second"), done()])
     agent = start(stand)
 
-    assert _ask(agent, "one") == AgentReply("first")
-    assert _ask(agent, "two") == AgentReply("second")
+    assert _ask(agent, "one").text == "first"
+    assert _ask(agent, "two").text == "second"
 
     assert stand.said() == ["one", "two"]
     assert stand.paths == ["/v1/convai/conversation?agent_id=agent_1"]
@@ -251,6 +251,19 @@ def test_a_server_that_reports_no_tool_events_leaves_the_calls_unseen(start: Sta
     stand = Stand([calls("read_label"), says("done"), done()])
 
     assert _ask(start(stand)).observed_calls is None
+
+
+def test_calls_are_unseen_until_a_report_shows_that_tool_events_are_on(start: Start) -> None:
+    stand = Stand(
+        [says("no tool yet"), done()],
+        [calls("read_label"), ran(), says("done"), done()],
+        [says("no tool again"), done()],
+    )
+    agent = start(stand)
+
+    assert _ask(agent).observed_calls is None
+    assert _ask(agent).observed_calls == ()
+    assert _ask(agent).observed_calls == ()
 
 
 def test_a_tool_the_agent_does_not_wait_for_leaves_the_calls_unseen(start: Start) -> None:

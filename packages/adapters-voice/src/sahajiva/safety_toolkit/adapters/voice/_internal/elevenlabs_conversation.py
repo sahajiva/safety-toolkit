@@ -77,7 +77,8 @@ class Conversation:
         # A server with tool events on reports client calls too. One it said nothing
         # about means that the agent's other tools would go unreported as well.
         self._unseen |= bool(self._client_calls - self._reported)
-        return heard.reply(self._format, unseen=self._unseen)
+        # Until one report arrives, nothing shows that tool events are on at all.
+        return heard.reply(self._format, unseen=self._unseen or not self._reported)
 
     async def close(self) -> None:
         if self._connection is not None:
