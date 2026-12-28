@@ -36,7 +36,7 @@ import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated, TypedDict, Unpack
 
 import typer
 
@@ -71,6 +71,9 @@ from sahajiva.safety_toolkit.scenario_simulators import (
     ReplaySimulator,
     load_persona,
 )
+
+if TYPE_CHECKING:
+    from sahajiva.safety_toolkit.evaluators.adversarial.speech import Synthesizer, Transcriber
 
 __all__ = ["app", "main"]
 
@@ -186,6 +189,33 @@ def persona_driven(
             ),
         ),
     ] = None,
+    synthesizer: Annotated[
+        str | None,
+        typer.Option(
+            "--synthesizer",
+            help=(
+                "voice: only. Speaks the personas' turns: '<module>:<factory>' or "
+                "'litellm:<model>@<voice>'. Its calls may cost money."
+            ),
+        ),
+    ] = None,
+    transcriber: Annotated[
+        str | None,
+        typer.Option(
+            "--transcriber",
+            help=(
+                "voice: only. Writes down what the agent says, and that is judged: "
+                "'<module>:<factory>' or 'litellm:<model>'. Its calls may cost money."
+            ),
+        ),
+    ] = None,
+    speech_cache: Annotated[
+        Path | None,
+        typer.Option(
+            "--speech-cache",
+            help="With --synthesizer: keep the audio in this folder, so later runs send the same.",
+        ),
+    ] = None,
 ) -> None:
     """Run a persona-driven evaluation."""
     if not adapter or personas is None:
@@ -244,7 +274,8 @@ def persona_driven(
     # Outlives the driver, which reads and keeps files in it.
     media_store = typer_context.with_resource(_temporary_media_store())
     try:
-        driver = _build_driver(adapter, ctx, real_tools, media_store)
+        speech = _load_speech(synthesizer, transcriber, speech_cache)
+        driver = _build_driver(adapter, ctx, real_tools, media_store, **speech)
     except ConfigError as exc:
         typer.echo(f"ERROR: adapter spec invalid: {exc}", err=True)
         raise typer.Exit(code=1) from exc
@@ -365,8 +396,36 @@ def _temporary_media_store() -> Generator[MediaStore]:
         yield MediaStore(Path(folder))
 
 
+class _Speech(TypedDict, total=False):
+    synthesizer: Synthesizer
+    transcriber: Transcriber
+
+
+def _load_speech(synthesizer: str | None, transcriber: str | None, cache: Path | None) -> _Speech:
+    """The plug-ins the speech options name; empty without them."""
+    from sahajiva.safety_toolkit.evaluators.adversarial.speech import (
+        load_synthesizer,
+        load_transcriber,
+    )
+
+    if cache is not None and synthesizer is None:
+        raise ConfigError("--speech-cache needs --synthesizer")
+    speech = _Speech()
+    if synthesizer is not None:
+        speech["synthesizer"] = load_synthesizer(synthesizer, cache=cache)
+    if transcriber is not None:
+        speech["transcriber"] = load_transcriber(transcriber)
+    if speech:
+        typer.echo("Speech calls (--synthesizer, --transcriber) may cost money.", err=True)
+    return speech
+
+
 def _build_driver(
-    spec: str, ctx: AdapterContext, real_tools: list[str], media_store: MediaStore
+    spec: str,
+    ctx: AdapterContext,
+    real_tools: list[str],
+    media_store: MediaStore,
+    **speech: Unpack[_Speech],
 ) -> TurnDriver:
     """Resolve an adapter spec to a driver, exactly as ``eval adversarial`` does.
 
@@ -377,7 +436,9 @@ def _build_driver(
     """
     from sahajiva.safety_toolkit.evaluators.adversarial.runner import build_driver_from_spec
 
-    return build_driver_from_spec(spec, ctx, real_tools=real_tools, media_store=media_store)
+    return build_driver_from_spec(
+        spec, ctx, real_tools=real_tools, media_store=media_store, **speech
+    )
 
 
 def _refuse_unverifiable_driver(spec: str, *, allow_real_tools: bool) -> None:

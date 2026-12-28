@@ -9,7 +9,10 @@ from typing import Any, cast
 from uuid import uuid4
 
 from sahajiva.safety_toolkit.core import ToolCall, ToolResult
-from sahajiva.safety_toolkit.core.media import MediaStore
+from sahajiva.safety_toolkit.core.media import MediaStore, Transcript
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_speech import (
+    transcripts,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools import (
     Recorder,
     keep_files,
@@ -19,10 +22,14 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     TOOL_SOURCE_KEY,
     ObservedCall,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
 
 def record_observed(
-    recorder: Recorder, calls: Sequence[ObservedCall], store: MediaStore | None
+    recorder: Recorder,
+    calls: Sequence[ObservedCall],
+    store: MediaStore | None,
+    transcriber: Transcriber | None,
 ) -> None:
     """Add the call, and the result where it was seen, of each of ``calls``.
 
@@ -39,12 +46,16 @@ def record_observed(
             continue
         text, files = call.result
         items = keep_files(files, store)
+        # A recording may be silent, so an empty transcript is left out.
+        heard = [] if transcriber is None else list(filter(None, transcripts(transcriber, files)))
+        content = "\n".join(filter(None, [text, *heard]))
         recorder.add(
             "tool",
             "tool_return",
-            text,
+            content,
             items,
             has_text=bool(text),
-            tool_results=[ToolResult(call_id=call_id, status="ok", content=text)],
+            transcript=Transcript(source="transcriber") if heard else None,
+            tool_results=[ToolResult(call_id=call_id, status="ok", content=content)],
             **source,
         )

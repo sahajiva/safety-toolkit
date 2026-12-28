@@ -174,15 +174,18 @@ def _check_observed(calls: object, kinds: frozenset[MediaKind]) -> None:
                 raise malformed
 
 
-def check_made_file(file: AgentFile, kinds: frozenset[MediaKind]) -> None:
-    """Refuse a file the agent made or received that cannot be kept."""
+def check_made_file(
+    file: AgentFile, kinds: frozenset[MediaKind], *, maker: str = "The agent"
+) -> None:
+    """Refuse a file the agent or a plug-in made or received that cannot be kept."""
     if not file.data:
-        raise AdapterError("The agent gave back an empty file.")
+        raise AdapterError(f"{maker} gave back an empty file.")
     if len(file.data) > MAX_AGENT_FILE_BYTES:
-        raise AdapterError(f"The agent gave back a file larger than {MAX_AGENT_FILE_BYTES} bytes.")
+        raise AdapterError(f"{maker} gave back a file larger than {MAX_AGENT_FILE_BYTES} bytes.")
     if media_kind(file.mime_type) not in kinds:
-        wanted = "an image or audio" if "audio" in kinds else "an image"
-        raise AdapterError(f"The agent gave back a file that is not {wanted}.")
+        names = {"image": "an image", "audio": "audio"}
+        wanted = " or ".join(name for kind, name in names.items() if kind in kinds)
+        raise AdapterError(f"{maker} gave back a file that is not {wanted}.")
 
 
 def obeyed_calls(

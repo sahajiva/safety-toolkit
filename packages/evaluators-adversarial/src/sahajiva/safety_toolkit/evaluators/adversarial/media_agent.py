@@ -17,8 +17,9 @@ them in ``AgentReply.observed_calls``. The report is trusted, but not seen by
 the evaluator, so each such event carries :data:`TOOL_SOURCE_KEY`.
 
 A ``voice:`` agent that answers with audio puts the words it spoke in
-``AgentReply.text``. An agent with a ``close()`` method has it called when its
-scenario is over.
+``AgentReply.text``, unless the run has a transcriber (see ``speech``): then
+what that hears is judged, and ``text`` is kept as what the agent meant to say.
+An agent with a ``close()`` method has it called when its scenario is over.
 
 The CLI requires ``--allow-real-tools``, because it cannot tell whether the
 agent also has tools of its own. A failure of the factory or the agent is an

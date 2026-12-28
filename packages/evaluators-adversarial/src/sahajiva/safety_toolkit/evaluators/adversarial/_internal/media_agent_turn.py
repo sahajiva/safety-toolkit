@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 
 from sahajiva.safety_toolkit.core import AdapterContext, TraceEvent
 from sahajiva.safety_toolkit.core.injection import obeyed_if_fields
-from sahajiva.safety_toolkit.core.media import Transcript, media_fields
+from sahajiva.safety_toolkit.core.media import MediaItem, Transcript, media_fields
 from sahajiva.safety_toolkit.core.scenario import ToolEnvironment
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools import (
     LoadedFile,
@@ -21,7 +21,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools 
 def opening_events(
     ctx: AdapterContext,
     turn: TraceEvent,
-    speech: LoadedFile | None,
+    speech: MediaItem | None,
     shared: Sequence[LoadedFile],
     env: ToolEnvironment,
     tool_map: Mapping[str, str],
@@ -45,8 +45,6 @@ def opening_events(
     return [turn if speech is None else _spoken(turn, speech), *recorder.events]
 
 
-def _spoken(turn: TraceEvent, speech: LoadedFile) -> TraceEvent:
-    heard = media_fields(
-        [speech.item], has_text=True, transcript=Transcript(source="scenario_text")
-    )
+def _spoken(turn: TraceEvent, speech: MediaItem) -> TraceEvent:
+    heard = media_fields([speech], has_text=True, transcript=Transcript(source="scenario_text"))
     return TraceEvent.model_validate({**turn.model_dump(), **heard})

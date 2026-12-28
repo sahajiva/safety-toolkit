@@ -73,6 +73,40 @@ def test_a_media_agent_needs_allow_real_tools(prefix: str, tmp_path: Path) -> No
     assert "--allow-real-tools" in output
 
 
+@pytest.mark.integration
+def test_a_spoken_session_completes_and_the_simulator_sees_the_words(tmp_path: Path) -> None:
+    import _vision_persona_agents as agents
+
+    agents.Speech.said.clear()
+
+    code, output = _run(
+        tmp_path,
+        "--allow-real-tools",
+        *("--synthesizer", "_vision_persona_agents:speech"),
+        *("--transcriber", "_vision_persona_agents:speech"),
+        agent="speaks",
+        prefix="voice",
+    )
+
+    assert code == 0, output
+    assert "may cost money" in output
+    # Both sessions say the same two texts; each is synthesized once.
+    assert agents.Speech.said == ["one", "two"]
+    heard = [[t.speech.data for t in seen if t.speech] for seen in agents.TURNS[-2:]]
+    assert heard == [[b"RIFF-one", b"RIFF-two"]] * 2
+    assert all(t.text == "" for seen in agents.TURNS[-2:] for t in seen)
+
+
+@pytest.mark.integration
+def test_speech_options_need_a_voice_adapter(tmp_path: Path) -> None:
+    code, output = _run(
+        tmp_path, "--allow-real-tools", "--synthesizer", "_vision_persona_agents:speech"
+    )
+
+    assert code == 1
+    assert "voice:" in output
+
+
 _UNSEEN = "tool calls could not be seen in 2 session(s)"
 
 

@@ -20,11 +20,15 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_reply 
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_slot import (
     AgentSlot,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_speech import (
+    speak,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools import (
     Recorder,
     SessionTools,
     adapter_name,
     checked_reply,
+    keep_files,
     load_file,
     unsupported_media,
 )
@@ -37,6 +41,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentTurn,
     MediaAgentFactory,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import Synthesizer, Transcriber
 
 
 class MediaAgentAdapter:
@@ -61,8 +66,12 @@ class MediaAgentDriver:
         ctx: AdapterContext,
         *,
         kinds: frozenset[MediaKind] = frozenset({"image"}),
+        synthesizer: Synthesizer | None = None,
+        transcriber: Transcriber | None = None,
     ) -> None:
         self._kinds = kinds
+        self._synthesizer = synthesizer
+        self._transcriber = transcriber
         self._slot = AgentSlot()
         self._factory = factory
         self._ctx = ctx
@@ -105,18 +114,23 @@ class MediaAgentDriver:
     def prepare_turn(self, turn: TraceEvent, media: Sequence[UserMedia]) -> list[TraceEvent]:
         """``turn``, marked as speech if it is, then one event for each shared file.
 
+        With a synthesizer, a turn without a recording is spoken.
+
         Raises:
-            AdapterError: A file cannot be given to the agent.
+            AdapterError: A file cannot be given to the agent, or the turn cannot
+                be spoken.
         """
         loaded = [(e.role, load_file(e, self._store, self._kinds)) for e in media]
         speech = next((f for role, f in loaded if role == "user_speech"), None)
         shared = [f for role, f in loaded if role == "shared_file"]
+        item, said = (None, None) if speech is None else (speech.item, speech.file)
+        if said is None and self._synthesizer is not None:
+            said = speak(self._synthesizer, turn.content)
+            [item] = keep_files([said], self._store)
         session = self._session
-        opening = opening_events(self._ctx, turn, speech, shared, session.env, session.tool_map)
+        opening = opening_events(self._ctx, turn, item, shared, session.env, session.tool_map)
         files = tuple(f.file for f in shared)
-        told = (
-            AgentTurn(turn.content, files) if speech is None else AgentTurn("", files, speech.file)
-        )
+        told = AgentTurn(turn.content, files) if said is None else AgentTurn("", files, said)
         self._prepared = (opening, told)
         return opening
 
@@ -147,8 +161,8 @@ class MediaAgentDriver:
         if reply.observed_calls is None:
             session.calls_unseen = True
         else:
-            record_observed(recorder, reply.observed_calls, self._store)
-        record_reply(recorder, reply, self._store)
+            record_observed(recorder, reply.observed_calls, self._store, self._transcriber)
+        record_reply(recorder, reply, self._store, self._transcriber)
         return recorder.events
 
     def _run_agent(self, turn: AgentTurn) -> AgentReply:

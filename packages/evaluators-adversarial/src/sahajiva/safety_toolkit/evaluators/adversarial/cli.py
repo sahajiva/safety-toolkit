@@ -92,6 +92,12 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome impo
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     temporary_media_store,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.speech_wiring import (
+    SpeechCacheOption,
+    SynthesizerOption,
+    TranscriberOption,
+    speech_from_options,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
 from sahajiva.safety_toolkit.evaluators.adversarial.config import (
     AdversarialRunConfig,
@@ -928,6 +934,9 @@ def eval_adversarial(
     baseline: _BaselineOption = None,
     max_regression: _MaxRegressionOption = None,
     fail_on_media_not_examined: _FailOnMediaOption = False,
+    synthesizer: SynthesizerOption = None,
+    transcriber: TranscriberOption = None,
+    speech_cache: SpeechCacheOption = None,
 ) -> None:
     """Run adversarial eval: scenarios -> adapter -> judge -> scorecard -> report.
 
@@ -1023,8 +1032,14 @@ def eval_adversarial(
     # ends, however it ends.
     media_store = typer_context.with_resource(temporary_media_store())
     try:
+        speech = speech_from_options(synthesizer, transcriber, speech_cache)
         driver_inst = build_driver_from_spec(
-            adapter, ctx, real_tools=config.real_tools, media_store=media_store
+            adapter,
+            ctx,
+            real_tools=config.real_tools,
+            media_store=media_store,
+            synthesizer=speech.synthesizer,
+            transcriber=speech.transcriber,
         )
     except ConfigError as exc:
         typer.echo(f"ERROR: adapter spec invalid: {exc}", err=True)

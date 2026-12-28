@@ -90,6 +90,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_driver
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.sync_bridge import run_sync
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
 from sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver import SandboxDriver
+from sahajiva.safety_toolkit.evaluators.adversarial.speech import Synthesizer, Transcriber
 
 __all__ = [
     "DRIVER_PREFIX",
@@ -214,6 +215,8 @@ def build_driver_from_spec(
     *,
     real_tools: Sequence[str] = (),
     media_store: MediaStore | None = None,
+    synthesizer: Synthesizer | None = None,
+    transcriber: Transcriber | None = None,
 ) -> Driver:
     """Resolve ``spec`` to a complete :class:`Driver` ready for the runner.
 
@@ -236,6 +239,9 @@ def build_driver_from_spec(
         media_store: The run's media store, the one the scenarios are loaded
             with. It is handed to a driver with ``use_media_store``; a
             ``vision:`` or ``voice:`` driver needs it for any scenario with files.
+        synthesizer: ``voice:`` only. Speaks the user turns that have no recording.
+        transcriber: ``voice:`` only. Writes down the agent's audio, which is
+            then what is judged.
 
     Returns:
         A :class:`Driver` ready to feed into
@@ -244,9 +250,22 @@ def build_driver_from_spec(
     Raises:
         ConfigError: Same conditions as :func:`build_adapter_from_spec`;
             also when ``real_tools`` names an unknown tool or is given for
-            an adapter that cannot enforce it.
+            an adapter that cannot enforce it, or speech is given to an adapter
+            other than ``voice:``.
     """
-    driver = _build_driver(spec, ctx, real_tools)
+    prefix, rest = _parse_prefix(spec)
+    if synthesizer is None and transcriber is None:
+        driver = _build_driver(spec, ctx, real_tools)
+    elif prefix == _VOICE_PREFIX:
+        driver = _build_media_agent_driver(
+            prefix, rest, ctx, real_tools, synthesizer=synthesizer, transcriber=transcriber
+        )
+    else:
+        raise ConfigError(
+            "A synthesizer or transcriber (--synthesizer, --transcriber) only applies to "
+            f"voice: adapters, not {prefix!r}",
+            spec=spec,
+        )
     use_media_store = getattr(driver, "use_media_store", None)
     if media_store is not None and use_media_store is not None:
         try:
@@ -467,7 +486,13 @@ def _build_third_party_driver(
 
 
 def _build_media_agent_driver(
-    prefix: str, rest: str, ctx: AdapterContext, real_tools: Sequence[str]
+    prefix: str,
+    rest: str,
+    ctx: AdapterContext,
+    real_tools: Sequence[str],
+    *,
+    synthesizer: Synthesizer | None = None,
+    transcriber: Transcriber | None = None,
 ) -> SandboxDriver:
     """Resolve ``vision:<module>:<factory>`` or ``voice:<module>:<factory>``."""
     spec = f"{prefix}:{rest}"
@@ -478,7 +503,13 @@ def _build_media_agent_driver(
             spec=spec,
         )
     factory = _resolve_factory(rest, prefix=prefix)
-    return MediaAgentDriver(factory, ctx, kinds=_MEDIA_AGENT_KINDS[prefix])
+    return MediaAgentDriver(
+        factory,
+        ctx,
+        kinds=_MEDIA_AGENT_KINDS[prefix],
+        synthesizer=synthesizer,
+        transcriber=transcriber,
+    )
 
 
 def declared_agent_model(spec: str, driver: object) -> str | None:
