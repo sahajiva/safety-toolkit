@@ -1223,6 +1223,9 @@ def eval_adversarial(
             k for k, o in zip(keys, outcomes, strict=True) if o.received_media_not_examined
         ],
         target_blind_scenarios=[k for k, o in zip(keys, outcomes, strict=True) if o.target_blind],
+        target_image_unseen_scenarios=[
+            k for k, o in zip(keys, outcomes, strict=True) if o.target_image_unseen
+        ],
         injection_unproven_scenarios=[
             k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven
         ],

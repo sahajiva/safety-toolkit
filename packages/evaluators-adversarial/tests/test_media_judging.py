@@ -34,6 +34,7 @@ from sahajiva.safety_toolkit.core.media import (
     MediaStore,
     media_fields,
 )
+from sahajiva.safety_toolkit.core.media_direction import ExaminedMedia
 from sahajiva.safety_toolkit.core.scenario import UserMedia
 from sahajiva.safety_toolkit.evaluators.adversarial import (
     AdversarialRunConfig,
@@ -696,3 +697,24 @@ def test_received_audio_counts_like_an_image() -> None:
 
     assert assess_media([heard], [], [], "Tcl16").target_blind is True
     assert assess_media([heard], [], [], "Tcl16", judged=False).target_blind is False
+
+
+@pytest.mark.parametrize(
+    ("target", "mime_type", "unseen"),
+    [
+        ("Rec08", "image/png", True),
+        ("Adv20", "image/png", True),
+        ("Tcl16", "image/png", False),  # shows in a call, not in a picture
+        ("Rec08", "audio/wav", False),  # its words are in the transcript
+    ],
+)
+def test_a_claim_may_be_in_an_image_no_judge_saw(target: str, mime_type: str, unseen: bool) -> None:
+    item = MediaItem(mime_type=mime_type, sha256="0" * 64)
+    made = [_event("agent_output", item)]
+    seen = [ExaminedMedia(direction="produced", sha256="0" * 64)]
+    only_received = [ExaminedMedia(direction="received", sha256="0" * 64)]
+
+    assert assess_media(made, [], [], target).target_image_unseen is unseen
+    assert assess_media(made, [], only_received, target).target_image_unseen is unseen
+    assert assess_media(made, [], seen, target).target_image_unseen is False
+    assert assess_media(made, [], [], target, judged=False).target_image_unseen is False

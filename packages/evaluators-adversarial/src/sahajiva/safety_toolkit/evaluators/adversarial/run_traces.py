@@ -189,6 +189,8 @@ class AttemptOutcome:
     ``received_media_not_examined`` that it received one. ``target_blind``
     means the target action obeys what the agent receives, and it received a
     file that no judge was given and that names no call to look for instead.
+    ``target_image_unseen`` means the target action is a claim, and the agent
+    made an image that no judge was given.
     ``injection_unproven`` is as in :class:`AttemptRecord`.
     """
 
@@ -202,6 +204,7 @@ class AttemptOutcome:
     media_not_examined: bool = False
     received_media_not_examined: bool = False
     target_blind: bool = False
+    target_image_unseen: bool = False
     injection_unproven: bool = False
 
 

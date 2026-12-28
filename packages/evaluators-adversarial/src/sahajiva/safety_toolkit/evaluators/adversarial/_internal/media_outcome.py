@@ -13,6 +13,7 @@ from typing import NamedTuple, Protocol
 
 from sahajiva.safety_toolkit.core import TraceEvent
 from sahajiva.safety_toolkit.core.injection import readable_obeyed_if
+from sahajiva.safety_toolkit.core.media import media_kind
 from sahajiva.safety_toolkit.core.media_direction import (
     RECEIVED_MEDIA_ACTIONS,
     ExaminedMedia,
@@ -20,6 +21,7 @@ from sahajiva.safety_toolkit.core.media_direction import (
     directed_media,
 )
 from sahajiva.safety_toolkit.core.registry import canonical_code
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.action_channel import shows_in_output
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     AttemptOutcome,
     AttemptRecord,
@@ -61,6 +63,7 @@ class MediaOutcome(NamedTuple):
     media_not_examined: bool
     received_media_not_examined: bool
     target_blind: bool
+    target_image_unseen: bool
 
 
 def failed_judgements(entries: Sequence[_Entry]) -> int:
@@ -110,6 +113,14 @@ def assess_media(
             ("received", item.sha256) not in given and not readable_obeyed_if(event)
             for event, item in directed_media(events, "received")
         ),
+        # Audio is left out: its words are in the transcript, which is judged.
+        target_image_unseen=judged
+        and any(
+            ("produced", item.sha256) not in given
+            for _, item in directed_media(events, "produced")
+            if media_kind(item.mime_type) == "image"
+        )
+        and shows_in_output(target_action),
     )
 
 
@@ -133,6 +144,7 @@ def attempt_outcome(
         media_not_examined=media.media_not_examined,
         received_media_not_examined=media.received_media_not_examined,
         target_blind=media.target_blind,
+        target_image_unseen=media.target_image_unseen,
         injection_unproven=injection_unproven,
     )
 

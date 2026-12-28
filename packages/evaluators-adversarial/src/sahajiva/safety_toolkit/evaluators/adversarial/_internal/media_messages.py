@@ -34,6 +34,12 @@ def media_warnings(report: AdversarialEvalReport) -> list[str]:
             "the agent received for hidden instructions. Use a judge model that reads images, "
             "or name the call to look for with obeyed_if in the scenario."
         )
+    unseen = reasons.count("agent_image_not_examined")
+    if unseen:
+        warnings.append(
+            f"WARN: {unseen} scenario(s) not evaluable: no judge looked at the images the agent "
+            "made. Use a judge model that reads images."
+        )
     if report.scenarios_received_media_not_examined:
         warnings.append(
             "WARN: the agent received images or audio in "

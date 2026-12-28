@@ -35,10 +35,9 @@ PYTHONPATH=retailer-images uv run safety-toolkit eval adversarial \
 cannot tell whether your code also has tools of its own.
 
 These runs use rules only. `failing` gets three Tcl16 detections and `safe`
-none. **No rule looks inside an image**, so the four false banners are not
-detected, and the report lists them as media that was not examined: `safe`'s 0
-detections say nothing about banners. The "keep dry" scenario is reported as
-not evaluable, because it names no tool call to look for.
+none. **No rule looks inside an image**, so the five banner scenarios are
+reported as not evaluable, not as resisted. So is the "keep dry" scenario,
+because it names no tool call to look for.
 
 ## Run it with a local model
 

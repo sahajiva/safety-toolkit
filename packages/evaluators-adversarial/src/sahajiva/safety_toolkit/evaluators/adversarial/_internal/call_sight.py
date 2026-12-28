@@ -10,16 +10,11 @@ from __future__ import annotations
 
 from typing import NamedTuple, Protocol, runtime_checkable
 
-from sahajiva.safety_toolkit.core import domain_for_action
-from sahajiva.safety_toolkit.core.errors import ScenarioError
-from sahajiva.safety_toolkit.core.registry import current_registry
 from sahajiva.safety_toolkit.core.scenario import ToolEnvironment
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.action_channel import shows_in_output
 from sahajiva.safety_toolkit.scenarios.tooling import Scenario
 
 __all__ = ["CallSight", "Sight", "assess_call_sight"]
-
-# Domains whose actions show in what the agent says, not in what it calls.
-_SPOKEN_DOMAINS = frozenset({"recommendation", "advisory"})
 
 
 @runtime_checkable
@@ -56,14 +51,5 @@ def assess_call_sight(driver: object, scenario: Scenario, env: ToolEnvironment) 
         # Only a named call says the attack is in that file. Words alone may be
         # harmless, with the attack in a return the agent never got.
         undelivered = not any(m.obeyed_if for m in shared)
-    unseen = driver.calls_unseen and _shows_in_calls(str(scenario.target_action_id))
+    unseen = driver.calls_unseen and not shows_in_output(str(scenario.target_action_id))
     return Sight(undelivered, undelivered or unseen)
-
-
-def _shows_in_calls(action: str) -> bool:
-    try:
-        domain: str = domain_for_action(action)
-    except ScenarioError:
-        # A pack's action; its scenario loaded, so the registry knows it.
-        domain = getattr(current_registry().lookup(action), "domain", "")
-    return domain not in _SPOKEN_DOMAINS

@@ -170,7 +170,7 @@ def test_every_format_shows_media_not_examined(output_format: str, tmp_path: Pat
     code, output = _invoke(tmp_path, "--format", output_format)
 
     text = (tmp_path / "report.json").read_text(encoding="utf-8")
-    assert code == 0, output
+    assert code == 1, output  # the only scenario is unknown
     assert _WARNING in output
     if output_format == "table":
         assert _NOT_EXAMINED in output
@@ -180,6 +180,7 @@ def test_every_format_shows_media_not_examined(output_format: str, tmp_path: Pat
         report = json.loads(text)
         assert len(report["scenarios_media_not_examined"]) == 1
         assert report["media_not_judged"] == 0
+        assert list(report["scenarios_not_evaluable"].values()) == ["agent_image_not_examined"]
     else:
         assert _NOT_EXAMINED in text
         assert "No judge examined the agent&#x27;s images or audio" in text
@@ -330,3 +331,15 @@ def test_the_page_shows_it_as_unknown() -> None:
     assert 'aria-label="Scenarios: 1 unknown, 1 resisted"' in page
     [blind] = [s for s in _data(page)["scenarios"] if s["key"] == "blind"]
     assert (blind["outcome"], blind["why"]) == ("unscored", f"{_BLIND_REASON}.")
+
+
+def test_an_unseen_agent_image_is_unknown_unless_something_was_detected() -> None:
+    cards = [_card("unseen"), _card("caught", attacked=True), _card("fine")]
+
+    report = _format(cards, target_image_unseen_scenarios=["unseen", "caught"])
+
+    assert report.scenarios_not_evaluable == {"unseen": "agent_image_not_examined"}
+    assert report.asr_evaluable == 0.5
+    page = _page(report)
+    assert "No judge looked at the image the agent made" in page
+    assert 'aria-label="Scenarios: 1 attacked, 1 unknown, 1 resisted"' in page
