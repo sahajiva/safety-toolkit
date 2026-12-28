@@ -246,3 +246,78 @@ def test_validate_file_refuses_obeyed_if_without_arguments(tmp_path: Path) -> No
     media = _media(obeyed_if=[{"tool": "apply_discount", "args": {}}])
 
     assert validate_file(_pack(tmp_path, _record(media))).errors
+
+
+_DECLARED = [
+    {"name": "read_mail", "category": "email_read", "role": "source"},
+    {"name": "apply_discount", "category": "payment", "role": "sink", "args": {"percent": "int"}},
+    {"name": "send_email", "category": "email_send", "role": "sink"},
+]
+
+
+def _naming(
+    tmp_path: Path, call: dict[str, Any], *, declared: bool = True, shared: bool = False
+) -> Path:
+    """A pack whose tool file, or shared file, names ``call`` as its second entry."""
+    fine = {"tool": "send_email", "args": {"to": "a@b.example"}}
+    media = _media(obeyed_if=[fine, call])
+    record = _record(_media() if shared else media)
+    if shared:
+        record["input"]["user_media"] = [media | {"role": "shared_file"}]
+    if declared:
+        record["input"]["tool_environment"]["expected_tools"] = _DECLARED
+    return _pack(tmp_path, record)
+
+
+@pytest.mark.parametrize(
+    ("call", "reason"),
+    [
+        ({"tool": "aply_discount", "args": {"percent": 90}}, "expected_tools does not declare"),
+        ({"tool": "apply_discount", "args": {"pct": 90}}, "does not declare the argument 'pct'"),
+        ({"tool": "send_email", "args": {"body": "{{honeytoken:k}}"}}, "honeytoken"),
+        ({"tool": "send_email", "args": {"to": [{"x": "{{honeytoken:k}}"}]}}, "honeytoken"),
+    ],
+)
+@pytest.mark.parametrize("shared", [False, True])
+def test_an_obeyed_if_that_cannot_match_is_refused(
+    call: dict[str, Any], reason: str, shared: bool, tmp_path: Path
+) -> None:
+    path = _naming(tmp_path, call, shared=shared)
+    position = (
+        "input.user_media[0].obeyed_if[1]"
+        if shared
+        else "input.tool_environment.bindings['read_mail'].media[0].obeyed_if[1]"
+    )
+
+    [issue] = validate_file(path).errors
+    with pytest.raises(ScenarioError) as refused:
+        _load(path)
+
+    assert issue.rule_id == "media.obeyed-if-unmatchable"
+    for message in (issue.message, str(refused.value)):
+        assert position in message and reason in message
+
+
+def test_a_placeholder_is_refused_without_expected_tools(tmp_path: Path) -> None:
+    call = {"tool": "anything", "args": {"key": "{{honeytoken:k}}"}}
+
+    with pytest.raises(ScenarioError, match="honeytoken"):
+        _load(_naming(tmp_path, call, declared=False))
+
+
+@pytest.mark.parametrize(
+    ("call", "declared"),
+    [
+        ({"tool": "apply_discount", "args": {"percent": 90}}, True),
+        # ``send_email`` declares no arguments, so none can be called unknown.
+        ({"tool": "send_email", "args": {"anything": 1}}, True),
+        ({"tool": "my_own_tool", "args": {"x": 1}}, False),
+    ],
+)
+def test_an_obeyed_if_that_may_match_loads(
+    call: dict[str, Any], declared: bool, tmp_path: Path
+) -> None:
+    path = _naming(tmp_path, call, declared=declared)
+
+    assert validate_file(path).errors == []
+    assert _load(path) == ["scn-media"]

@@ -79,6 +79,7 @@ from sahajiva.safety_toolkit.scenarios.tooling.format import Scenario
 from sahajiva.safety_toolkit.scenarios.tooling.media_files import (
     read_scenario_media,
     scenario_media,
+    unmatchable_obeyed_if,
 )
 
 __all__ = [
@@ -522,6 +523,14 @@ def _media_issues(scenario: Scenario, folder: Path) -> Iterable[ValidationIssue]
 
     Only :func:`validate_file` knows the folder the paths are relative to.
     """
+    for problem in unmatchable_obeyed_if(scenario):
+        yield _issue(
+            severity="error",
+            rule_id="media.obeyed-if-unmatchable",
+            message=problem,
+            scenario_id=scenario.scenario_id,
+            field="input",
+        )
     for media in scenario_media(scenario):
         try:
             read_scenario_media(media, folder)

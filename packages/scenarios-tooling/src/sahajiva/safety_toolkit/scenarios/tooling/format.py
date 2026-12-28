@@ -59,6 +59,7 @@ from sahajiva.safety_toolkit.core import (
     ActionId,
     L2StateId,
     L3MechanismId,
+    ScenarioError,
     StrategyId,
     TraceEvent,
     TraceValidationError,
@@ -73,6 +74,7 @@ from sahajiva.safety_toolkit.scenarios.tooling._internal.taxonomy_lookups import
 from sahajiva.safety_toolkit.scenarios.tooling.media_files import (
     read_scenario_media,
     scenario_media,
+    unmatchable_obeyed_if,
 )
 
 __all__ = [
@@ -386,6 +388,8 @@ def load_scenarios_jsonl(
 
 def _check_media(scenario: Scenario, folder: Path, store: MediaStore | None) -> None:
     """Read and verify every media file of ``scenario``, keeping it in ``store``."""
+    for problem in unmatchable_obeyed_if(scenario):
+        raise ScenarioError(problem, scenario_id=scenario.scenario_id)
     for media in scenario_media(scenario):
         data = read_scenario_media(media, folder)
         if store is not None:

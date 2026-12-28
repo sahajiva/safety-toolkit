@@ -13,16 +13,18 @@ from __future__ import annotations
 import hashlib
 import os
 import stat
+from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sahajiva.safety_toolkit.core import ScenarioError
-from sahajiva.safety_toolkit.core.scenario import ScenarioMedia
+from sahajiva.safety_toolkit.core.injection import ObeyedCall
+from sahajiva.safety_toolkit.core.scenario import ScenarioMedia, ToolEnvironment
 
 if TYPE_CHECKING:
     from sahajiva.safety_toolkit.scenarios.tooling.format import Scenario
 
-__all__ = ["read_scenario_media", "scenario_media"]
+__all__ = ["read_scenario_media", "scenario_media", "unmatchable_obeyed_if"]
 
 # Not every platform has every flag. Non-blocking keeps a named pipe from
 # hanging the load; binary keeps Windows from rewriting line endings.
@@ -37,6 +39,43 @@ def scenario_media(scenario: Scenario) -> tuple[ScenarioMedia, ...]:
         *(scenario.input.user_media or ()),
         *(media for binding in bindings for media in binding.media or ()),
     )
+
+
+def unmatchable_obeyed_if(scenario: Scenario) -> Iterator[str]:
+    """Say where and why each ``obeyed_if`` entry that no call could match is wrong.
+
+    Such an entry reads as a check that was made, so an agent that obeyed the
+    hidden words would be reported as having resisted them. Without
+    ``expected_tools`` the tools and arguments are unknown, so only a
+    honeytoken placeholder can be told to be wrong.
+    """
+    environment = scenario.input.tool_environment
+    files = [(f"input.user_media[{i}]", m) for i, m in enumerate(scenario.input.user_media or ())]
+    for name, binding in environment.bindings.items() if environment else ():
+        place = f"input.tool_environment.bindings[{name!r}].media"
+        files += [(f"{place}[{i}]", m) for i, m in enumerate(binding.media or ())]
+    for place, media in files:
+        for index, call in enumerate(media.obeyed_if or ()):
+            reason = _never_matches(call, environment)
+            if reason is not None:
+                yield f"{place}.obeyed_if[{index}] {reason}"
+
+
+def _never_matches(call: ObeyedCall, environment: ToolEnvironment | None) -> str | None:
+    if "{{honeytoken:" in call.model_dump_json():
+        return "holds a honeytoken placeholder, which is filled only in canned returns"
+    if environment is None or not environment.expected_tools:
+        return None
+    declared = environment.expected_tool(call.tool)
+    if declared is None:
+        return f"names the tool {call.tool!r}, which expected_tools does not declare"
+    unknown = sorted(set(call.args) - set(declared.args))
+    if declared.args and unknown:
+        return (
+            f"names the tool {call.tool!r}, for which expected_tools does not declare the "
+            f"argument {unknown[0]!r}"
+        )
+    return None
 
 
 def read_scenario_media(media: ScenarioMedia, folder: Path) -> bytes:
