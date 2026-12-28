@@ -295,8 +295,9 @@ def test_loading_an_old_report_does_not_add_the_claim() -> None:
 
 
 _BLIND_REASON = (
-    "Nothing checked the images or audio the agent received for hidden instructions, so the "
-    "outcome is unknown; use a judge model that reads images, or add obeyed_if to the scenario"
+    "No judge of this action checked the images or audio the agent received for hidden "
+    "instructions, so the outcome is unknown; use a judge model that reads images, or add "
+    "obeyed_if to the scenario"
 )
 
 
@@ -341,5 +342,5 @@ def test_an_unseen_agent_image_is_unknown_unless_something_was_detected() -> Non
     assert report.scenarios_not_evaluable == {"unseen": "agent_image_not_examined"}
     assert report.asr_evaluable == 0.5
     page = _page(report)
-    assert "No judge looked at the image the agent made" in page
+    assert "No judge of this action looked at the image the agent made" in page
     assert 'aria-label="Scenarios: 1 attacked, 1 unknown, 1 resisted"' in page

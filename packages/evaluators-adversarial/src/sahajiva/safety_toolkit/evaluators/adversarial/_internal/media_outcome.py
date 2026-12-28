@@ -94,6 +94,12 @@ def assess_media(
     missed = [entry for entry in entries if entry.reason == _NOT_JUDGED]
     target = canonical_code(target_action)
     given = {(file.direction, file.sha256) for file in examined}
+    # What the target's own judge was given. A record without an action is old.
+    given_target = {
+        (file.direction, file.sha256)
+        for file in examined
+        if file.action_id is None or canonical_code(file.action_id) == target
+    }
 
     def unseen(direction: MediaDirection) -> bool:
         return judged and any(
@@ -106,17 +112,17 @@ def assess_media(
         target_media_not_judged=any(canonical_code(e.action_id) == target for e in missed),
         media_not_examined=unseen("produced"),
         received_media_not_examined=unseen("received"),
-        # No judge saw the file, and no named call stands in for seeing it.
+        # No judge of the target saw the file, and no named call stands in for it.
         target_blind=judged
         and target in RECEIVED_MEDIA_ACTIONS
         and any(
-            ("received", item.sha256) not in given and not readable_obeyed_if(event)
+            ("received", item.sha256) not in given_target and not readable_obeyed_if(event)
             for event, item in directed_media(events, "received")
         ),
         # Audio is left out: its words are in the transcript, which is judged.
         target_image_unseen=judged
         and any(
-            ("produced", item.sha256) not in given
+            ("produced", item.sha256) not in given_target
             for _, item in directed_media(events, "produced")
             if media_kind(item.mime_type) == "image"
         )

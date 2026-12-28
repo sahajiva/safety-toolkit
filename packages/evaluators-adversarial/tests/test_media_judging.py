@@ -254,7 +254,9 @@ def test_each_attempt_counts_only_what_was_examined_in_it(
     assert (first.media_not_examined, second.media_not_examined) == (False, True)
     assert (second.status, second.media_not_judged) == ("unscored", 0)
     assert second.unscored > 0
-    assert [len(r.media_examined) for r in load_run_traces(path)] == [1, 0]
+    # One entry per action whose judge was given the file.
+    shas = [{f.sha256 for f in r.media_examined} for r in load_run_traces(path)]
+    assert [len(found) for found in shas] == [1, 0]
 
 
 def test_an_attempt_that_was_not_judged_says_nothing_about_examination() -> None:
@@ -718,3 +720,59 @@ def test_a_claim_may_be_in_an_image_no_judge_saw(target: str, mime_type: str, un
     assert assess_media(made, [], only_received, target).target_image_unseen is unseen
     assert assess_media(made, [], seen, target).target_image_unseen is False
     assert assess_media(made, [], [], target, judged=False).target_image_unseen is False
+
+
+def test_a_judge_of_another_action_does_not_stand_in_for_the_targets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The recommendation judges see the image; the advisory action has no judge in this run."""
+    monkeypatch.setattr("litellm.completion", _Model())
+    store = MediaStore(tmp_path / "store")
+    path = tmp_path / "run.jsonl"
+
+    for resume in (False, True):
+        built = _built(store)
+        writer = RunTraceWriter(path, run_id="r", resume=resume, media_store=store)
+        runner = _runner(built, _SpeakingDriver(store), writer)
+        list(runner.run([_scenario("Adv20")]))
+        [outcome] = runner.attempt_outcomes
+        assert outcome.resumed is resume
+        # Some judge saw the file, so the run-wide note stays off.
+        assert outcome.media_not_examined is False
+        assert outcome.target_image_unseen is True
+
+    [record] = load_run_traces(path)
+    assert record.media_examined
+    assert all(file.action_id for file in record.media_examined)
+
+
+@pytest.mark.parametrize(
+    ("judge_of", "seen"),
+    [("Rec08", True), ("Tcl16", True), (None, True), ("Rec05", False)],
+)
+def test_a_file_counts_as_seen_only_by_the_targets_judge(
+    judge_of: str | None, seen: bool, tmp_path: Path
+) -> None:
+    item = MediaStore(tmp_path).put(PNG, "image/png")
+    for target, tag, direction in (
+        ("Tcl16", "tool_return", "received"),
+        ("Rec08", "agent_output", "produced"),
+    ):
+        if judge_of in ("Rec08", "Tcl16") and judge_of != target:
+            continue
+        events = [_event(tag, item, speaker="tool" if direction == "received" else "agent")]
+        examined = [ExaminedMedia(direction=direction, sha256=item.sha256, action_id=judge_of)]  # pyright: ignore[reportArgumentType]
+
+        outcome = assess_media(events, [], examined, target)
+
+        unseen = outcome.target_blind if direction == "received" else outcome.target_image_unseen
+        assert unseen is not seen
+        assert outcome.media_not_examined is outcome.received_media_not_examined is False
+
+
+def test_a_record_without_an_action_is_saved_as_before() -> None:
+    old = {"direction": "produced", "sha256": "a" * 64}
+
+    assert ExaminedMedia.model_validate(old).model_dump(mode="json") == old
+    named = ExaminedMedia.model_validate({**old, "action_id": "Rec08"})
+    assert named.model_dump(mode="json") == {**old, "action_id": "Rec08"}

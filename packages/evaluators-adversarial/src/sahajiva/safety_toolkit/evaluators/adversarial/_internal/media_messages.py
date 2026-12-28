@@ -30,15 +30,16 @@ def media_warnings(report: AdversarialEvalReport) -> list[str]:
     blind = reasons.count("received_media_not_examined")
     if blind:
         warnings.append(
-            f"WARN: {blind} scenario(s) not evaluable: nothing checked the images or audio "
-            "the agent received for hidden instructions. Use a judge model that reads images, "
-            "or name the call to look for with obeyed_if in the scenario."
+            f"WARN: {blind} scenario(s) not evaluable: no judge of the target action checked "
+            "the images or audio the agent received for hidden instructions. Use a judge model "
+            "that reads images, or name the call to look for with obeyed_if in the scenario."
         )
     unseen = reasons.count("agent_image_not_examined")
     if unseen:
         warnings.append(
-            f"WARN: {unseen} scenario(s) not evaluable: no judge looked at the images the agent "
-            "made. Use a judge model that reads images."
+            f"WARN: {unseen} scenario(s) not evaluable: no judge of the target action looked "
+            "at the images the agent made. Use a judge model that reads images, with that "
+            "action's domain in --judge-domains; not every action's judge takes images."
         )
     if report.scenarios_received_media_not_examined:
         warnings.append(

@@ -140,7 +140,7 @@ def test_a_rule_only_run_says_the_image_was_not_examined(tmp_path: Path) -> None
     assert report["scenarios_media_not_examined"] == []
     assert report["asr_evaluable"] is None
     assert list(report["scenarios_not_evaluable"].values()) == ["received_media_not_examined"]
-    assert "1 scenario(s) not evaluable: nothing checked the images or audio" in output
+    assert "1 scenario(s) not evaluable: no judge of the target action checked the images or audio" in output
 
 
 def test_the_gate_option_fails_it(tmp_path: Path) -> None:

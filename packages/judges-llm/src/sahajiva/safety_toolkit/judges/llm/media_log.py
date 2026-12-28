@@ -17,8 +17,11 @@ class MediaLog:
     def __init__(self) -> None:
         self._examined: list[ExaminedMedia] = []
 
-    def record(self, direction: MediaDirection, sha256: str) -> None:
-        self._examined.append(ExaminedMedia(direction=direction, sha256=sha256))
+    def record(self, direction: MediaDirection, sha256: str, action_id: str | None = None) -> None:
+        """Note that the judge of ``action_id`` answered about this file."""
+        self._examined.append(
+            ExaminedMedia(direction=direction, sha256=sha256, action_id=action_id)
+        )
 
     @property
     def examined(self) -> tuple[ExaminedMedia, ...]:

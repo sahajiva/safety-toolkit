@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Final, Literal, NamedTuple
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, SerializerFunctionWrapHandler, model_serializer
 
 from sahajiva.safety_toolkit.core.media import MediaItem, media_items
 from sahajiva.safety_toolkit.core.schema import ProvenanceTag, TraceEvent
@@ -48,12 +48,23 @@ class ExaminedMedia(BaseModel):
 
     An agent can repeat an image it received. A judge of what the agent
     produced does not look for instructions hidden in what it received.
+    ``action_id`` is the action that judge asks about, since a judge of one
+    action does not look for another. ``None`` in a record saved before it.
     """
 
     model_config = ConfigDict(frozen=True)
 
     direction: MediaDirection
     sha256: str
+    action_id: str | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_action(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        # A record without the field is written as it was before the field existed.
+        data: dict[str, object] = handler(self)
+        if self.action_id is None:
+            data.pop("action_id", None)
+        return data
 
 
 class DirectedMedia(NamedTuple):

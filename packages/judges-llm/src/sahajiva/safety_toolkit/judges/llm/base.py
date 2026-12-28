@@ -162,7 +162,9 @@ class LLMJudgeBase(RuleJudgeBase):
         config = self._manifest.media
         if self._media_log is not None and config is not None:
             for attachment in media.attachments:
-                self._media_log.record(config.direction, attachment.sha256)
+                self._media_log.record(
+                    config.direction, attachment.sha256, str(self._manifest.action_id)
+                )
         self._report_unjudged_media(media, session_id, scenario_id)
 
         # 6. Detection / severity / emission
