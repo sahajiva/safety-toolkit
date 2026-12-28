@@ -320,6 +320,41 @@ class TestResume:
         with pytest.raises(ConfigError, match="adapter"):
             _writer(path, adapter_spec="stub:m:other", resume=True)
 
+    @pytest.mark.parametrize("option", ["synthesizer", "transcriber"])
+    @pytest.mark.parametrize(
+        ("saved", "current"), [(None, "m:one"), ("m:one", None), ("m:one", "m:two")]
+    )
+    def test_other_speech_plug_ins_cannot_resume(
+        self, tmp_path: Path, option: str, saved: str | None, current: str | None
+    ) -> None:
+        path = tmp_path / "t.jsonl"
+        list(_runner(_writer(path, **{option: saved})).run(_scenarios(1)))
+
+        with pytest.raises(ConfigError, match=option):
+            _writer(path, resume=True, **{option: current})
+
+    def test_the_same_speech_plug_ins_resume(self, tmp_path: Path) -> None:
+        path = tmp_path / "t.jsonl"
+        speech = {"synthesizer": "m:voice", "transcriber": "litellm:ears"}
+        list(_runner(_writer(path, **speech)).run(_scenarios(1)))
+
+        runner = _runner(_writer(path, resume=True, **speech))
+        list(runner.run(_scenarios(1)))
+
+        assert [o.resumed for o in runner.attempt_outcomes] == [True]
+        [record] = load_run_traces(path)
+        assert (record.synthesizer, record.transcriber) == ("m:voice", "litellm:ears")
+
+    def test_a_run_without_speech_is_saved_and_resumed_as_before(self, tmp_path: Path) -> None:
+        path = tmp_path / "t.jsonl"
+        list(_runner(_writer(path)).run(_scenarios(1)))
+
+        # So a line written before the fields existed looks like this one.
+        assert not {"synthesizer", "transcriber"} & json.loads(path.read_text("utf-8")).keys()
+        runner = _runner(_writer(path, resume=True))
+        list(runner.run(_scenarios(1)))
+        assert [o.resumed for o in runner.attempt_outcomes] == [True]
+
     def test_different_judges_cannot_resume(self, tmp_path: Path) -> None:
         class _Other(_Judge):
             judge_name = "test.other"

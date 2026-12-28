@@ -382,3 +382,18 @@ def test_a_speech_cache_alone_is_refused(tmp_path: Path) -> None:
 
     assert code == 1
     assert "--synthesizer" in output
+
+
+def test_a_text_run_cannot_be_resumed_as_a_spoken_one(tmp_path: Path) -> None:
+    adapter = "voice:_media_agent_cases:careful"
+    saved = ("--save-traces", str(tmp_path / "t.jsonl"))
+    assert _cli(tmp_path, adapter, *saved)[0] == 0
+    speech_cases.SPOKEN_TEXTS.clear()
+
+    code, output = _cli(
+        tmp_path, adapter, *saved, "--resume", "--synthesizer", "_speech_cases:synthesizer"
+    )
+
+    assert code == 1
+    assert "Cannot resume" in output and "synthesizer" in output
+    assert speech_cases.SPOKEN_TEXTS == []

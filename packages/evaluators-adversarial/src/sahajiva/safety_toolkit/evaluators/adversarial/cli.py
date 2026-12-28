@@ -1165,6 +1165,8 @@ def eval_adversarial(
                     adapter_spec=adapter,
                     judge_model=config.judge_model,
                     agent_model=agent_model or declared,
+                    synthesizer=synthesizer,
+                    transcriber=transcriber,
                     resume=resume,
                     media_store=media_store,
                 )

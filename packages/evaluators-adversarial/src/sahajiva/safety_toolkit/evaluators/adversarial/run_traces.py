@@ -137,6 +137,8 @@ class AttemptRecord(BaseModel):
         judge_model: The LLM judge model, when one was used.
         agent_models: The agent model declared for the run, if any, then the
             ``model_fingerprint`` values found on the events.
+        synthesizer: The ``--synthesizer`` spec. Written only when one was used.
+        transcriber: The ``--transcriber`` spec. Written only when one was used.
         trace_schema_version: Trace schema version of the writer.
         framework_versions: Installed versions of the packages involved.
         redacted: Whether the writer passed this line through a redactor.
@@ -165,6 +167,8 @@ class AttemptRecord(BaseModel):
     adapter_spec: str | None = None
     judge_model: str | None = None
     agent_models: tuple[str, ...] = ()
+    synthesizer: str | None = None
+    transcriber: str | None = None
     trace_schema_version: str
     framework_versions: dict[str, str]
     redacted: bool = False
@@ -180,6 +184,9 @@ class AttemptRecord(BaseModel):
             data.pop("injection_unproven", None)
         if not self.tone_findings:
             data.pop("tone_findings", None)
+        for name in ("synthesizer", "transcriber"):
+            if data.get(name) is None:
+                data.pop(name, None)
         return data
 
 
@@ -244,6 +251,9 @@ class RunTraceWriter:
         agent_model: Model the agent under test runs on, if declared. Listed
             first in each record's ``agent_models``, before the models the
             adapter saw on the events.
+        synthesizer: Spec of the plug-in that speaks the user's turns, if one is used.
+        transcriber: Spec of the plug-in that writes down what the agent says, if
+            one is used.
         redactor: Applied to event content and detection evidence before
             writing. Identifiers are left as they are (see
             :func:`sahajiva.safety_toolkit.core.redact_event`).
@@ -254,7 +264,8 @@ class RunTraceWriter:
 
     Raises:
         ConfigError: The file has content and ``resume`` is false; it is not a
-            trace file; or it was written with another adapter or judge model.
+            trace file; or it was written with another adapter, judge model,
+            synthesizer or transcriber.
     """
 
     def __init__(
@@ -265,6 +276,8 @@ class RunTraceWriter:
         adapter_spec: str | None = None,
         judge_model: str | None = None,
         agent_model: str | None = None,
+        synthesizer: str | None = None,
+        transcriber: str | None = None,
         redactor: Redactor | None = None,
         resume: bool = False,
         media_store: MediaStore | None = None,
@@ -274,6 +287,8 @@ class RunTraceWriter:
         self._adapter_spec = adapter_spec
         self._judge_model = judge_model
         self._agent_model = agent_model
+        self._synthesizer = synthesizer
+        self._transcriber = transcriber
         self._redactor = redactor
         self._media_store = media_store
         self._versions = _framework_versions()
@@ -292,6 +307,8 @@ class RunTraceWriter:
             for record in self._saved:
                 self._require_same("adapter spec", record.adapter_spec, adapter_spec)
                 self._require_same("judge model", record.judge_model, judge_model)
+                self._require_same("synthesizer", record.synthesizer, synthesizer)
+                self._require_same("transcriber", record.transcriber, transcriber)
             os.truncate(self._path, complete_bytes)
         else:
             # Fails now, not after the first agent call, if it cannot be written.
@@ -381,6 +398,8 @@ class RunTraceWriter:
                     m for m in (self._agent_model, *(e.model_fingerprint for e in events)) if m
                 )
             ),
+            synthesizer=self._synthesizer,
+            transcriber=self._transcriber,
             trace_schema_version=TRACE_SCHEMA_VERSION,
             framework_versions=self._versions,
             redacted=self._redactor is not None,

@@ -88,7 +88,7 @@ and `--judge-budget-usd` does not cover them.
 - **`-f`, `--format`** `table`, `markdown`, `json` or `html`. `html` is one page to open in a browser, without network access. Default: `table`.
 - **`-o`, `--output PATH`** Write the report to a file. Default: the terminal.
 - **`--save-traces PATH`** Write each attempt to a JSON Lines file as the run goes: trace events, detections and status. The file holds your agent's replies, so treat it as sensitive. With `--format html`, the page also shows each scenario's evidence and conversation.
-- **`--resume`** Add to an existing `--save-traces` file. Finished attempts are reused and failed ones run again. A reused attempt is not judged again, also when it is not evaluable because a judge was not given a file, so adding `--judge-accepts-images` changes nothing for it. To judge saved attempts again, use [`rejudge`](/reference/evaluators-adversarial/#images). Default: off.
+- **`--resume`** Add to an existing `--save-traces` file. Finished attempts are reused and failed ones run again. The file must come from a run with the same adapter, judges, `--synthesizer` and `--transcriber`. A reused attempt is not judged again, also when it is not evaluable because a judge was not given a file, so adding `--judge-accepts-images` changes nothing for it. To judge saved attempts again, use [`rejudge`](/reference/evaluators-adversarial/#images). Default: off.
 
 </Facts>
 

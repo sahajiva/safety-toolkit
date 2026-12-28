@@ -338,6 +338,9 @@ Where these differ from the sections above, these hold. The plan is
 4. **Audio and judges.** No scoring judge is sent audio. Section 4's audio
    entries became an optional `tone` field in manifests, asked only with
    `--judge-tone`, with optional `tone_findings` in reports and saved attempts.
+5. **Speech plug-ins in saved attempts.** Two optional fields, `synthesizer` and
+   `transcriber`, hold the specs a run used and are left out when it used none.
+   `--resume` refuses a file made with other ones. Older files load as before.
 
 ## Left to the builder
 

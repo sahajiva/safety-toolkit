@@ -32,6 +32,9 @@ Voice (alpha, additive):
 - `--judge-tone` (experimental, never scored) and `--judge-accepts-audio`, with
   `build_judge(judge_tone=, judge_accepts_audio=)`, which returns `tone`.
   Reports and saved attempt records have an optional `tone_findings`.
+- Saved attempt records name the `synthesizer` and `transcriber` of the run, when
+  it had one. `--resume` refuses a file made with other ones, so that a text run
+  cannot be finished as a spoken one. Older files load and resume as before.
 - A recording the agent received counts as examined when the `Tcl16` judge model
   read its words. Audio the agent produced always counts as not examined.
 

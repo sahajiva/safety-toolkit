@@ -494,8 +494,8 @@ saved, including detection evidence, pass `redactor=` to `RunTraceWriter`
 `--resume` adds to an existing file: attempts that are `scored`, `unscored`
 or `injection_not_applied` are not run again (their saved scorecards go into
 the report), the others are retried, and a half-written last line is
-dropped. The adapter spec, judge model and judge names must match the
-file's. Scenarios are matched by `scenario_id` alone, so do not edit the
+dropped. The adapter spec, judge model, judge names, `--synthesizer` and
+`--transcriber` must match the file's. Scenarios are matched by `scenario_id` alone, so do not edit the
 corpus between runs. `tool_coverage` covers only the attempts that ran this
 time. Without `--resume`, a non-empty file is refused.
 
