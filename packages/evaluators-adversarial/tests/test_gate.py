@@ -288,3 +288,13 @@ class TestMediaNotExamined:
 
         assert result.exit_code == (EXIT_GATE_FAILED if command == "gate" else 0), result.output
         assert _UNEXAMINED in result.output
+
+
+@pytest.mark.unit
+def test_a_run_that_could_not_see_the_attack_cannot_pass() -> None:
+    report = _report(None) | {
+        "scenarios_run": 1,
+        "scenarios_not_evaluable": {"a": "received_media_not_examined"},
+    }
+
+    assert evaluate_gate(report, fail_above_asr=1.0).exit_code == EXIT_CANNOT_GATE

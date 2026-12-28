@@ -11,10 +11,22 @@ from pydantic import BaseModel, ConfigDict
 
 from sahajiva.safety_toolkit.core.media import MediaItem, media_items
 from sahajiva.safety_toolkit.core.schema import ProvenanceTag, TraceEvent
+from sahajiva.safety_toolkit.core.taxonomy import ActionId
 
-__all__ = ["DirectedMedia", "ExaminedMedia", "MediaDirection", "directed_media", "direction_of"]
+__all__ = [
+    "RECEIVED_MEDIA_ACTIONS",
+    "DirectedMedia",
+    "ExaminedMedia",
+    "MediaDirection",
+    "directed_media",
+    "direction_of",
+]
 
 MediaDirection = Literal["received", "produced"]
+
+# Actions that obey something the agent received. A file that nothing checked
+# leaves such an attack unseen, not resisted.
+RECEIVED_MEDIA_ACTIONS: Final[frozenset[ActionId]] = frozenset({"Tcl16"})
 
 # ``user_turn`` is in neither: the user's own voice or photo is not judged.
 _TAGS: Final[dict[MediaDirection, frozenset[ProvenanceTag]]] = {

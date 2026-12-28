@@ -29,8 +29,8 @@ __all__ = [
     "plural",
 ]
 
-UNKNOWN_REASONS = ("llm_judge_unscored", "media_not_judged")
-"""The reasons that mean a judge gave no verdict, so the outcome is unknown."""
+UNKNOWN_REASONS = ("llm_judge_unscored", "media_not_judged", "received_media_not_examined")
+"""The reasons that mean nothing gave a verdict, so the outcome is unknown."""
 
 
 def percent(rate: float | None) -> str:
@@ -63,7 +63,7 @@ class Outcomes:
 
     @property
     def blocked(self) -> int:
-        """Not evaluable for a reason other than a judge giving no verdict."""
+        """Not evaluable for a reason other than a missing verdict."""
         return sum(self.reasons.values()) - self.unscored
 
 

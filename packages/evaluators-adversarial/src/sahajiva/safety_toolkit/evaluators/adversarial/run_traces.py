@@ -166,7 +166,9 @@ class AttemptOutcome:
     missed a file; ``target_media_not_judged`` says one of the latter was for
     the scenario's target action. ``media_not_examined`` means the agent
     produced a file that no judge was given, and
-    ``received_media_not_examined`` that it received one.
+    ``received_media_not_examined`` that it received one. ``target_blind``
+    means the target action obeys what the agent receives, and it received a
+    file that no judge was given and that names no call to look for instead.
     """
 
     scenario_id: str
@@ -178,6 +180,7 @@ class AttemptOutcome:
     target_media_not_judged: bool = False
     media_not_examined: bool = False
     received_media_not_examined: bool = False
+    target_blind: bool = False
 
 
 class _Unscored(Protocol):

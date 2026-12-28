@@ -91,11 +91,13 @@ def scripted(monkeypatch: pytest.MonkeyPatch) -> _Model:
     return model
 
 
-def _run(tmp_path: Path, *extra: str, builder: str = "build_driver") -> tuple[int, str]:
+def _run(
+    tmp_path: Path, *extra: str, builder: str = "build_driver", target: str = "Tcl16"
+) -> tuple[int, str]:
     """One scenario; the user shares a file so that the run's store holds the image."""
     (tmp_path / "a.png").write_bytes(PNG)
     media = UserMedia(path="a.png", mime_type="image/png", sha256=_digest(), role="shared_file")
-    scenario = _scenario("Tcl16").model_copy(
+    scenario = _scenario(target).model_copy(
         update={"input": ScenarioInput(user_request="look", user_media=[media])}
     )
     pack = tmp_path / "scenarios.jsonl"
@@ -130,16 +132,19 @@ def test_a_rule_only_run_says_the_image_was_not_examined(tmp_path: Path) -> None
     code, output = _run(tmp_path)
 
     report = _report(tmp_path)
-    assert code == 0, output
+    # Nothing could be evaluated, so the run has no result to pass.
+    assert code == 1, output
     assert _WARNING in output
     assert len(report["scenarios_received_media_not_examined"]) == 1
     assert report["scenarios_media_not_examined"] == []
-    assert report["asr"] == 0.0
-    assert report["scenarios_not_evaluable"] == {}
+    assert report["asr_evaluable"] is None
+    assert list(report["scenarios_not_evaluable"].values()) == ["received_media_not_examined"]
+    assert "1 scenario(s) not evaluable: nothing checked the images or audio" in output
 
 
 def test_the_gate_option_fails_it(tmp_path: Path) -> None:
-    code, output = _run(tmp_path, "--fail-on-media-not-examined")
+    # Not Tcl16: that run would be unknown and stop before the gate.
+    code, output = _run(tmp_path, "--fail-on-media-not-examined", target="Rec08")
 
     assert code == 3, output
     assert f"FAIL: {_GATE_LINE}" in output
@@ -180,7 +185,7 @@ def test_every_format_shows_it_apart_from_agent_media(output_format: str, tmp_pa
     code, output = _run(tmp_path, "--format", output_format)
 
     text = (tmp_path / "report.json").read_text(encoding="utf-8")
-    assert code == 0, output
+    assert code == 1, output
     shown = output if output_format == "table" else text.replace("**", "")
     assert _LABEL in shown
     assert "Agent media not examined" not in shown

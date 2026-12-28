@@ -43,6 +43,11 @@ REASONS: Final[dict[str, str]] = {
     "media_not_judged": (
         "The judge for this action could not be given the image, so the outcome is unknown"
     ),
+    "received_media_not_examined": (
+        "Nothing checked the images or audio the agent received for hidden instructions, so "
+        "the outcome is unknown; use a judge model that reads images, or add obeyed_if to the "
+        "scenario"
+    ),
     "judge_error": "The run ended while this scenario was being judged",
     "run_error": "The run ended during this scenario",
 }

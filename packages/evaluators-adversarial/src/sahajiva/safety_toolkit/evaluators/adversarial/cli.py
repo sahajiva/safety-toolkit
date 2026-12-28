@@ -1218,6 +1218,7 @@ def eval_adversarial(
         received_media_not_examined=[
             k for k, o in zip(keys, outcomes, strict=True) if o.received_media_not_examined
         ],
+        target_blind_scenarios=[k for k, o in zip(keys, outcomes, strict=True) if o.target_blind],
         judges_used=built.identities,
         stopped_early_reason=stopped_early_reason,
         tool_coverage=runner.tool_coverage,

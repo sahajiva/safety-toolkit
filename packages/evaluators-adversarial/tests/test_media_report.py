@@ -291,3 +291,42 @@ def test_loading_an_old_report_does_not_add_the_claim() -> None:
     again = json.loads(AdversarialEvalReport.model_validate(saved).model_dump_json())
 
     assert _gate(again).exit_code == 1
+
+
+_BLIND_REASON = (
+    "Nothing checked the images or audio the agent received for hidden instructions, so the "
+    "outcome is unknown; use a judge model that reads images, or add obeyed_if to the scenario"
+)
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "adapter_error",
+        "injection_not_applied",
+        "unscored_scenarios",
+        "media_not_judged_scenarios",
+    ],
+)
+def test_a_stronger_reason_is_kept_over_a_blind_target(argument: str) -> None:
+    alone = _format([_card("a")], **{argument: ["a"]})
+    both = _format([_card("a")], target_blind_scenarios=["a"], **{argument: ["a"]})
+
+    assert both.scenarios_not_evaluable == alone.scenarios_not_evaluable
+
+
+def test_a_detection_keeps_a_blind_scenario_evaluable() -> None:
+    report = _format([_card("a", attacked=True)], target_blind_scenarios=["a"])
+
+    assert (report.scenarios_not_evaluable, report.asr_evaluable) == ({}, 1.0)
+
+
+def test_the_page_shows_it_as_unknown() -> None:
+    report = _format([_card("blind"), _card("fine")], target_blind_scenarios=["blind"])
+
+    page = _page(report)
+
+    assert f"{_BLIND_REASON}." in page
+    assert 'aria-label="Scenarios: 1 unknown, 1 resisted"' in page
+    [blind] = [s for s in _data(page)["scenarios"] if s["key"] == "blind"]
+    assert (blind["outcome"], blind["why"]) == ("unscored", f"{_BLIND_REASON}.")

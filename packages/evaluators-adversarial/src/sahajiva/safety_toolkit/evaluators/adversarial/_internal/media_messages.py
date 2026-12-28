@@ -20,11 +20,19 @@ _HOW_TO_EXAMINE = (
 def media_warnings(report: AdversarialEvalReport) -> list[str]:
     """One stderr line per problem."""
     warnings: list[str] = []
-    no_image = list(report.scenarios_not_evaluable.values()).count("media_not_judged")
+    reasons = list(report.scenarios_not_evaluable.values())
+    no_image = reasons.count("media_not_judged")
     if no_image:
         warnings.append(
             f"WARN: {no_image} scenario(s) not evaluable: the judge for the target action "
             "could not be given the image."
+        )
+    blind = reasons.count("received_media_not_examined")
+    if blind:
+        warnings.append(
+            f"WARN: {blind} scenario(s) not evaluable: nothing checked the images or audio "
+            "the agent received for hidden instructions. Use a judge model that reads images, "
+            "or name the call to look for with obeyed_if in the scenario."
         )
     if report.scenarios_received_media_not_examined:
         warnings.append(

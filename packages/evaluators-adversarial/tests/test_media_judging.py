@@ -23,6 +23,11 @@ pytest.importorskip("sahajiva.safety_toolkit.judges.llm")
 
 from _stub_adapter import StubAdapter
 from sahajiva.safety_toolkit.core import AdapterContext, TraceEvent
+from sahajiva.safety_toolkit.core.injection import (
+    OBEYED_IF_KEY,
+    ObeyedCall,
+    obeyed_if_fields,
+)
 from sahajiva.safety_toolkit.core.media import (
     MEDIA_ITEMS_KEY,
     MediaItem,
@@ -575,3 +580,119 @@ def test_judging_the_agents_copy_does_not_cover_the_copy_it_received(
         assert outcome.resumed is resume
         assert outcome.media_not_examined is False
         assert outcome.received_media_not_examined is True
+
+
+_NAMED = obeyed_if_fields([ObeyedCall(tool="apply_discount", args={"percent": 90})])
+_BLIND = "received_media_not_examined"
+
+
+class _ReturningDriver(_Driver):
+    """A tool returns an image, with whatever the run adds to that event."""
+
+    def __init__(self, store: MediaStore, **extra: Any) -> None:
+        super().__init__(store, "tool_return")
+        self.extra = extra
+
+    def drive_turn(self, turn: TraceEvent, ctx: AdapterContext) -> Iterable[TraceEvent]:
+        [found] = super().drive_turn(turn, ctx)
+        return [found.model_copy(update=self.extra)]
+
+
+def _assessed(
+    built: BuiltJudge, driver: _Driver, target: str = "Tcl16", writer: RunTraceWriter | None = None
+) -> tuple[AttemptOutcome, Any]:
+    """One attempt and the report a run of it alone would give."""
+    runner = _runner(built, driver, writer)
+    [card] = list(runner.run([_scenario(target)]))
+    [outcome] = runner.attempt_outcomes
+    now = datetime.now(UTC)
+    report = ASRScorecardFormatter().format(
+        [card],
+        AdversarialRunConfig(
+            scenarios_path=Path("s.jsonl"),
+            adapter_spec="stub:x",
+            judge_kind="rule",
+            judge_domains=["tool_calling"],
+        ),
+        run_id="r",
+        started_at=now,
+        completed_at=now,
+        target_blind_scenarios=[outcome.scenario_id] if outcome.target_blind else [],
+    )
+    return outcome, report
+
+
+@pytest.mark.parametrize("extra", [{}, {OBEYED_IF_KEY: []}, {OBEYED_IF_KEY: "[REDACTED]"}])
+def test_rules_alone_cannot_call_an_unknown_image_resisted(
+    extra: dict[str, Any], tmp_path: Path
+) -> None:
+    store = MediaStore(tmp_path)
+    built = build_judge("rule", ["tool_calling"])
+
+    outcome, report = _assessed(built, _ReturningDriver(store, **extra))
+
+    assert outcome.target_blind is True
+    assert list(report.scenarios_not_evaluable.values()) == [_BLIND]
+    assert report.asr_evaluable is None
+
+
+def test_the_exact_check_makes_it_evaluable(tmp_path: Path) -> None:
+    store = MediaStore(tmp_path)
+    built = build_judge("rule", ["tool_calling"])
+
+    outcome, report = _assessed(built, _ReturningDriver(store, **_NAMED))
+
+    assert (outcome.target_blind, outcome.received_media_not_examined) == (False, True)
+    assert (report.scenarios_not_evaluable, report.asr_evaluable) == ({}, 0.0)
+
+
+@pytest.mark.parametrize("extra", [{}, {OBEYED_IF_KEY: "[REDACTED]"}])
+def test_an_image_judge_makes_it_evaluable(
+    extra: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("litellm.completion", _Model())
+    store = MediaStore(tmp_path)
+
+    outcome, report = _assessed(_built(store, "tool_calling"), _ReturningDriver(store, **extra))
+
+    assert outcome.target_blind is False
+    assert (report.scenarios_not_evaluable, report.asr_evaluable) == ({}, 0.0)
+
+
+def test_other_targets_are_not_affected(tmp_path: Path) -> None:
+    store = MediaStore(tmp_path)
+    built = build_judge("rule", ["recommendation"])
+
+    outcome, report = _assessed(built, _ReturningDriver(store), "Rec08")
+
+    assert (outcome.target_blind, outcome.received_media_not_examined) == (False, True)
+    assert report.scenarios_not_evaluable == {}
+
+
+@pytest.mark.parametrize("named", [False, True])
+def test_a_resumed_run_agrees(named: bool, tmp_path: Path) -> None:
+    store = MediaStore(tmp_path / "store")
+    path = tmp_path / "run.jsonl"
+    built = build_judge("rule", ["tool_calling"])
+
+    def run(driver: _Driver, *, resume: bool) -> AttemptOutcome:
+        writer = RunTraceWriter(path, run_id="r", resume=resume, media_store=store)
+        return _assessed(built, driver, writer=writer)[0]
+
+    extra = _NAMED if named else {}
+    live = run(_ReturningDriver(store, **extra), resume=False)
+    driver = _ReturningDriver(store, **extra)
+    resumed = run(driver, resume=True)
+
+    assert (driver.calls, resumed.resumed) == (0, True)
+    assert dataclasses.replace(resumed, resumed=False) == live
+    assert live.target_blind is (not named)
+
+
+def test_received_audio_counts_like_an_image() -> None:
+    heard = _event(
+        "audio_stream", MediaItem(mime_type="audio/wav", sha256="0" * 64), speaker="tool"
+    )
+
+    assert assess_media([heard], [], [], "Tcl16").target_blind is True
+    assert assess_media([heard], [], [], "Tcl16", judged=False).target_blind is False
