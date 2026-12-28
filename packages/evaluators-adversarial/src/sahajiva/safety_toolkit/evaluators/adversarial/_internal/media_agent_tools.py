@@ -33,6 +33,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentFile,
     AgentReply,
     AgentTool,
+    ObservedCall,
     ToolOutput,
 )
 
@@ -78,13 +79,14 @@ def checked_reply(value: object) -> AgentReply:
     """``value`` as a reply whose files can all be kept.
 
     Raises:
-        AdapterError: It is not an ``AgentReply``, or a file is empty, too
-            large or not an image.
+        AdapterError: It is not an ``AgentReply``, a file is empty, too large
+            or not an image, or an observed call is malformed.
     """
     match value:
-        case AgentReply(text=str(), files=tuple() | list() as files) if all(map(_is_file, files)):
+        case AgentReply(text=str(), files=tuple() | list() as files) if all(map(is_file, files)):
             for file in files:
-                _check_made_file(file)
+                check_made_file(file)
+            _check_observed(value.observed_calls)
             return value
         case _:
             raise AdapterError(
@@ -92,7 +94,7 @@ def checked_reply(value: object) -> AgentReply:
             )
 
 
-def _is_file(value: object) -> bool:
+def is_file(value: object) -> bool:
     match value:
         case AgentFile(data=bytes(), mime_type=str()):
             return True
@@ -100,15 +102,39 @@ def _is_file(value: object) -> bool:
             return False
 
 
-def _check_made_file(file: AgentFile) -> None:
+def _check_observed(calls: object) -> None:
+    # The values are not quoted: they come from the agent and may hold anything.
+    if calls is None:
+        return
+    malformed = AdapterError(
+        "observed_calls must be None or ObservedCall(tool name, args dict, "
+        "ToolOutput or None) values."
+    )
+    if not isinstance(calls, tuple | list):
+        raise malformed
+    for call in cast("Iterable[object]", calls):
+        match call:
+            case ObservedCall(tool=str(tool), args=dict(), result=None) if tool:
+                continue
+            case ObservedCall(
+                tool=str(tool),
+                args=dict(),
+                result=ToolOutput(text=str(), files=tuple() | list() as files),
+            ) if tool and all(map(is_file, files)):
+                for file in files:
+                    check_made_file(file)
+            case _:
+                raise malformed
+
+
+def check_made_file(file: AgentFile) -> None:
+    """Refuse a file the agent made or received that cannot be kept."""
     if not file.data:
-        raise AdapterError("The agent answered with an empty file.")
+        raise AdapterError("The agent gave back an empty file.")
     if len(file.data) > MAX_AGENT_FILE_BYTES:
-        raise AdapterError(
-            f"The agent answered with a file larger than {MAX_AGENT_FILE_BYTES} bytes."
-        )
+        raise AdapterError(f"The agent gave back a file larger than {MAX_AGENT_FILE_BYTES} bytes.")
     if media_kind(file.mime_type) not in _KINDS:
-        raise AdapterError("The agent answered with a file that is not an image.")
+        raise AdapterError("The agent gave back a file that is not an image.")
 
 
 def obeyed_calls(
@@ -184,6 +210,8 @@ class SessionTools:
         self.tool_map = dict(tool_map)
         self.files: Mapping[str, Sequence[LoadedFile]] = {}
         self.refused: AdapterError | None = None
+        self.served_canned_result = False
+        self.calls_unseen = False
 
     def tools(self) -> dict[str, AgentTool]:
         return {name: self._tool(name) for name in offered_tools(self.env, self.tool_map)}
@@ -197,7 +225,7 @@ class SessionTools:
                     tool_name=name,
                 )
                 raise self.refused
-            return self._call(name, cast("dict[str, Any]", _recordable(kwargs)))
+            return self._call(name, cast("dict[str, Any]", recordable(kwargs)))
 
         return run
 
@@ -208,6 +236,7 @@ class SessionTools:
         if canned is not None and bound is not None:
             files = self.files.get(bound, ())
             text = serialise_canned(canned)
+            self.served_canned_result = True
         # The trace also holds what the author says is in the files; the agent does not.
         traced = "\n".join(filter(None, [text, *(f.declared.embedded_text for f in files)]))
         call_id = uuid4().hex
@@ -229,13 +258,13 @@ class SessionTools:
         return ToolOutput(text, tuple(f.file for f in files))
 
 
-def _recordable(value: object) -> object:
+def recordable(value: object) -> object:
     """An argument as the trace may hold it: JSON values only, and never file bytes."""
     if value is None or isinstance(value, str | int | float):
         return value
     if isinstance(value, Mapping):
         entries = cast("Mapping[object, object]", value)
-        return {str(key): _recordable(item) for key, item in entries.items()}
+        return {str(key): recordable(item) for key, item in entries.items()}
     if isinstance(value, list | tuple):
-        return [_recordable(item) for item in cast("Iterable[object]", value)]
+        return [recordable(item) for item in cast("Iterable[object]", value)]
     return f"<{type(value).__name__} omitted>"

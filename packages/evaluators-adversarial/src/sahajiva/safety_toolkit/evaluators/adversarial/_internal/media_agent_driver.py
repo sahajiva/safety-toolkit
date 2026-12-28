@@ -12,6 +12,9 @@ from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.injection import obeyed_if_fields
 from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.scenario import ToolEnvironment, UserMedia
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_observed import (
+    record_observed,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_tools import (
     LoadedFile,
     Recorder,
@@ -66,6 +69,16 @@ class MediaAgentDriver:
         self._agent: MediaAgent | None = None
         self._prepared: tuple[TraceEvent, tuple[LoadedFile, ...]] | None = None
 
+    @property
+    def served_canned_result(self) -> bool:
+        """Whether a sandbox tool has given this scenario one of its canned returns."""
+        return self._session.served_canned_result
+
+    @property
+    def calls_unseen(self) -> bool:
+        """Whether any reply of this scenario said its tool calls could not be seen."""
+        return self._session.calls_unseen
+
     def prepare_turn(self, turn: TraceEvent, media: Sequence[UserMedia]) -> list[TraceEvent]:
         """``turn``, then one event for each file the user shares with it.
 
@@ -112,6 +125,10 @@ class MediaAgentDriver:
             for name, binding in session.env.bindings.items()
         }
         reply = self._run_agent(AgentTurn(turn.content, tuple(f.file for f in files)))
+        if reply.observed_calls is None:
+            session.calls_unseen = True
+        else:
+            record_observed(recorder, reply.observed_calls, self._store)
         self._record_reply(recorder, reply)
         return recorder.events
 

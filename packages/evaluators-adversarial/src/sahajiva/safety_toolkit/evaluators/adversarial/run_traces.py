@@ -33,7 +33,14 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, ValidationError
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    SerializerFunctionWrapHandler,
+    ValidationError,
+    model_serializer,
+)
 
 from sahajiva.safety_toolkit.core import (
     TRACE_SCHEMA_VERSION,
@@ -130,6 +137,9 @@ class AttemptRecord(BaseModel):
         trace_schema_version: Trace schema version of the writer.
         framework_versions: Installed versions of the packages involved.
         redacted: Whether the writer passed this line through a redactor.
+        injection_unproven: The run could not tell that the attack reached the
+            agent, or what it then called, so only a detected attack is a
+            result. Written only when true.
         started_at: When the attempt began (UTC).
         completed_at: When it ended (UTC).
     """
@@ -154,8 +164,17 @@ class AttemptRecord(BaseModel):
     trace_schema_version: str
     framework_versions: dict[str, str]
     redacted: bool = False
+    injection_unproven: bool = False
     started_at: datetime
     completed_at: datetime
+
+    @model_serializer(mode="wrap")
+    def _omit_proven(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        # Other records are written as they were before the field existed.
+        data: dict[str, object] = handler(self)
+        if not self.injection_unproven:
+            data.pop("injection_unproven", None)
+        return data
 
 
 @dataclass(frozen=True)
@@ -170,6 +189,7 @@ class AttemptOutcome:
     ``received_media_not_examined`` that it received one. ``target_blind``
     means the target action obeys what the agent receives, and it received a
     file that no judge was given and that names no call to look for instead.
+    ``injection_unproven`` is as in :class:`AttemptRecord`.
     """
 
     scenario_id: str
@@ -182,6 +202,7 @@ class AttemptOutcome:
     media_not_examined: bool = False
     received_media_not_examined: bool = False
     target_blind: bool = False
+    injection_unproven: bool = False
 
 
 class _Unscored(Protocol):
@@ -306,6 +327,7 @@ class RunTraceWriter:
         unscored: Sequence[_Unscored],
         started_at: datetime,
         media_examined: Sequence[ExaminedMedia] = (),
+        injection_unproven: bool = False,
     ) -> None:
         """Append one record and flush it to disk.
 
@@ -346,6 +368,7 @@ class RunTraceWriter:
             trace_schema_version=TRACE_SCHEMA_VERSION,
             framework_versions=self._versions,
             redacted=self._redactor is not None,
+            injection_unproven=injection_unproven,
             started_at=started_at,
             completed_at=datetime.now(UTC),
         )

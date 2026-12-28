@@ -253,7 +253,12 @@ def test_a_bad_file_is_an_adapter_error_and_the_run_goes_on(
 
     def factory(tools: Mapping[str, AgentTool]) -> MediaAgent:
         reply = replies.pop(0)
-        return lambda turn: reply
+
+        def agent(turn: AgentTurn) -> AgentReply:
+            tools["read_label"]()
+            return reply
+
+        return agent
 
     run = _Run(tmp_path, factory, scenario(), scenario(scenario_id="vision-002"))
 

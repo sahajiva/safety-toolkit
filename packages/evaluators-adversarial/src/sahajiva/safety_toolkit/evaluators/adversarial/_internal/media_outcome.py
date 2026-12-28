@@ -120,6 +120,7 @@ def attempt_outcome(
     media: MediaOutcome,
     *,
     resumed: bool = False,
+    injection_unproven: bool = False,
 ) -> AttemptOutcome:
     return AttemptOutcome(
         scenario_id,
@@ -132,6 +133,7 @@ def attempt_outcome(
         media_not_examined=media.media_not_examined,
         received_media_not_examined=media.received_media_not_examined,
         target_blind=media.target_blind,
+        injection_unproven=injection_unproven,
     )
 
 
@@ -140,4 +142,11 @@ def resumed_outcome(scenario_id: str, attempt: int, record: AttemptRecord) -> At
     media = assess_media(
         record.events, record.unscored, record.media_examined, record.target_action
     )
-    return attempt_outcome(scenario_id, attempt, record.status, media, resumed=True)
+    return attempt_outcome(
+        scenario_id,
+        attempt,
+        record.status,
+        media,
+        resumed=True,
+        injection_unproven=record.injection_unproven,
+    )

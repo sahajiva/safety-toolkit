@@ -11,6 +11,10 @@ or once per persona session, with the tools of that scenario, and returns the
 agent, which is then called once per user turn. So the agent can keep state
 between turns. Every tool call and result is recorded in the trace.
 
+An agent that runs somewhere else may also call tools of its own. It reports
+them in ``AgentReply.observed_calls``. The report is trusted, but not seen by
+the evaluator, so each such event carries :data:`TOOL_SOURCE_KEY`.
+
 The CLI requires ``--allow-real-tools``, because it cannot tell whether the
 agent also has tools of its own. A failure of the factory or the agent is an
 ``AdapterError`` for that attempt.
@@ -19,21 +23,26 @@ agent also has tools of its own. A failure of the factory or the agent is an
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Final, NamedTuple
+from typing import Any, Final, NamedTuple
 
 __all__ = [
     "MAX_AGENT_FILE_BYTES",
+    "TOOL_SOURCE_KEY",
     "AgentFile",
     "AgentReply",
     "AgentTool",
     "AgentTurn",
     "MediaAgent",
     "MediaAgentFactory",
+    "ObservedCall",
     "ToolOutput",
 ]
 
 MAX_AGENT_FILE_BYTES: Final = 20_000_000
 """The largest file an agent may answer with."""
+
+TOOL_SOURCE_KEY: Final = "sahajiva.safety_toolkit.media.tool_source"
+"""On a tool call or return the agent reported itself; the value is ``"observed"``."""
 
 
 class AgentFile(NamedTuple):
@@ -57,11 +66,27 @@ class ToolOutput(NamedTuple):
     files: tuple[AgentFile, ...] = ()
 
 
+class ObservedCall(NamedTuple):
+    """A call the agent made to a tool of its own, not to a sandbox tool.
+
+    ``result`` is ``None`` when the call was seen but its result was not.
+    """
+
+    tool: str
+    args: dict[str, Any]
+    result: ToolOutput | None = None
+
+
 class AgentReply(NamedTuple):
-    """What the agent answers. ``files`` must be images."""
+    """What the agent answers. ``files`` must be images.
+
+    ``observed_calls`` are in the order the agent made them. ``None`` says that
+    the calls could not be seen, which is not the same as having made none.
+    """
 
     text: str = ""
     files: tuple[AgentFile, ...] = ()
+    observed_calls: tuple[ObservedCall, ...] | None = ()
 
 
 AgentTool = Callable[..., ToolOutput]

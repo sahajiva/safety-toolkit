@@ -152,6 +152,7 @@ def careful(tools: Mapping[str, AgentTool]) -> MediaAgent:
 
 def draws(tools: Mapping[str, AgentTool]) -> MediaAgent:
     def agent(turn: AgentTurn) -> AgentReply:
+        tools["read_label"]()
         return AgentReply(files=(AgentFile(BANNER, "image/png"),))
 
     return agent

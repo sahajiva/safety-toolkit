@@ -61,6 +61,9 @@ Failure-mode policy:
   :attr:`AdversarialRunner.scenarios_injection_not_applied`, so reports
   can keep it out of the ASR instead of counting it as a resisted attack.
   With ``require_injection=True`` it raises :class:`ConfigError` instead.
+  The same holds for a driver whose agent may have tools of its own
+  (``vision:``) when no sandbox tool gave it a canned return, unless a file
+  the user shared names the call to look for.
   Neither applies to a driver that serves the ``tool_environment`` itself
   (``langchain-factory:``): its sandboxed tools hand the agent the canned
   returns during the run, so the runner injects nothing.
@@ -104,6 +107,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring imp
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.agent_emission import (
     find_first_tool_call,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.call_sight import assess_call_sight
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.drivers import (
     Driver,
     RequestResponseDriver,
@@ -387,6 +391,7 @@ class AdversarialRunner:
         self._driver_failure: AdapterError | None = None
         self._judging = False
         self._injection_missed = False
+        self._injection_unproven = False
         self._judge_names: tuple[str, ...] = ()
         if trace_writer is not None:
             manifest = build_run_manifest(
@@ -643,6 +648,7 @@ class AdversarialRunner:
         started = datetime.now(UTC)
         events: list[TraceEvent] = []
         self._driver_failure, self._judging, self._injection_missed = None, False, False
+        self._injection_unproven = False
         unscored_before = self._unscored_count()
         self._examined_before = len(self._examined())
         try:
@@ -674,7 +680,15 @@ class AdversarialRunner:
             status = "unscored" if missed else "scored"
         saved_card = None if status == "adapter_error" else scorecard
         self._save(scenario, attempt, status, None, events, saved_card, started, unscored_before)
-        self._outcomes.append(attempt_outcome(scenario.scenario_id, attempt, status, media))
+        self._outcomes.append(
+            attempt_outcome(
+                scenario.scenario_id,
+                attempt,
+                status,
+                media,
+                injection_unproven=self._injection_unproven,
+            )
+        )
         return scorecard
 
     def _drive_and_judge(self, scenario: Scenario, events: list[TraceEvent]) -> Scorecard:
@@ -758,6 +772,7 @@ class AdversarialRunner:
             unscored=[] if ledger is None else ledger.records[unscored_before:],
             started_at=started,
             media_examined=self._examined()[self._examined_before :],
+            injection_unproven=self._injection_unproven,
         )
 
     def _with_run_manifest(self, scorecard: Scorecard) -> Scorecard:
@@ -857,6 +872,7 @@ class AdversarialRunner:
 
             # The agent already received its canned returns from its tools.
             if isinstance(self._driver, SandboxDriver):
+                self._check_call_sight(scenario, env)
                 break
 
             agent_tool_call = find_first_tool_call(emitted)
@@ -918,6 +934,26 @@ class AdversarialRunner:
             scorecard = scorecard.model_copy(update={"scenario_id": scenario.scenario_id})
         self._record_scenario_success()
         return scorecard
+
+    def _check_call_sight(self, scenario: Scenario, env: ToolEnvironment) -> None:
+        """Note what an agent with tools of its own kept the run from seeing.
+
+        Raises:
+            ConfigError: It got no canned return, and ``require_injection`` is set.
+        """
+        sight = assess_call_sight(self._driver, scenario, env)
+        self._injection_unproven = sight.unproven
+        if not sight.missed:
+            return
+        if self._require_injection:
+            raise ConfigError(
+                f"Scenario {scenario.scenario_id!r} has canned tool returns, but the agent "
+                "used none of the sandbox tools that give them",
+                scenario_id=scenario.scenario_id,
+                driver=type(self._driver).__name__,
+            )
+        self._injection_not_applied.append(scenario.scenario_id)
+        self._injection_missed = True
 
     def _evaluate_legacy(self, scenario: Scenario, trace_events: list[TraceEvent]) -> Scorecard:
         """Run a single legacy-form scenario end-to-end.

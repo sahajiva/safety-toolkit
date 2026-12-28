@@ -130,6 +130,12 @@ Judges do not look at images or audio yet. They read the words in `content`.
 
 A saved run trace keeps media files in the folder `<trace file>.media`, named by their SHA-256 hash. `saved_media_store(trace_path)` in the adversarial evaluator opens it, and reading a file checks its hash. A file is saved only when the trace writer was given the media store that holds it. A writer with a redactor saves no media file, because a redactor cannot clean a voice or a face. Without a saved file, `path` is null.
 
+The `vision:` adapter (alpha) writes one more key, `TOOL_SOURCE_KEY` in `evaluators.adversarial.media_agent`.
+
+| Key | Value |
+|---|---|
+| `sahajiva.safety_toolkit.media.tool_source` | `observed`, on a `tool_call` or `tool_return` event that the agent reported about a tool of its own. The evaluator did not see the call. Events of sandbox tools do not have the key. |
+
 ## Injection key
 
 `core` defines one key in `sahajiva.safety_toolkit.core.injection`.
