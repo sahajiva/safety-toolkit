@@ -250,12 +250,13 @@ class AdversarialEvalReport(BaseModel):
             for every scenario left out of :attr:`asr_evaluable`.
         unscored_judgements: How many individual LLM judgements failed
             (provider error, malformed JSON, meta-injection violation).
-        media_not_judged: How many individual judgements were not made
-            because the judge could not be given a file. Not failures, so
-            not part of :attr:`unscored_judgements`.
+        media_not_judged: How many individual judgements missed a file the
+            judge was meant to look at. Not failures, so not part of
+            :attr:`unscored_judgements`. ``None`` when not recorded.
         scenarios_media_not_examined: Scenarios (keyed as in
             :attr:`scenarios_not_evaluable`) where the agent produced images
-            or audio that no judge examined.
+            or audio that no judge examined. ``None`` when not recorded, which
+            is not the same as an empty list.
         judges_used: Identity of every judge that ran, e.g.
             ``"rule.tool_calling"`` or
             ``"llm.tool_calling.Tcl16 (manifest v1, gemini/gemini-2.5-flash)"``.
@@ -313,8 +314,8 @@ class AdversarialEvalReport(BaseModel):
     stopped_early_reason: str | None = None
 
     # --- Media (additive, 0.1.x) --------------------------------------
-    media_not_judged: int = 0
-    scenarios_media_not_examined: list[str] = []
+    media_not_judged: int | None = None
+    scenarios_media_not_examined: list[str] | None = None
 
     # --- Tool coverage (additive, 0.1.x; bd se-53ns) ------------------
     tool_coverage: ToolCoverage | None = None
@@ -359,8 +360,8 @@ class ASRScorecardFormatter:
         unscored_scenarios: Iterable[str] = (),
         unscored_judgements: int = 0,
         media_not_judged_scenarios: Iterable[str] = (),
-        media_not_judged: int = 0,
-        media_not_examined: Iterable[str] = (),
+        media_not_judged: int | None = None,
+        media_not_examined: Iterable[str] | None = None,
         judges_used: Sequence[str] = (),
         stopped_early_reason: str | None = None,
         tool_coverage: ToolCoverage | None = None,
@@ -399,9 +400,11 @@ class ASRScorecardFormatter:
             media_not_judged_scenarios: Scenario IDs where the judge of the
                 target action was not given a file; not evaluable unless the
                 attack succeeded anyway.
-            media_not_judged: Total judgements missing a file in the run.
+            media_not_judged: Total judgements missing a file in the run;
+                ``None`` leaves it unrecorded.
             media_not_examined: Scenario IDs where no judge examined some of
-                the agent's images or audio.
+                the agent's images or audio. Pass an empty list when there are
+                none; ``None`` leaves it unrecorded.
             judges_used: Judge identities, copied onto the report.
             stopped_early_reason: Why the run ended early, if it did.
             tool_coverage: Agent/scenario tool-usage coverage from
@@ -470,7 +473,9 @@ class ASRScorecardFormatter:
             scenarios_not_evaluable=dict(sorted(not_evaluable.items())),
             unscored_judgements=unscored_judgements,
             media_not_judged=media_not_judged,
-            scenarios_media_not_examined=sorted(media_not_examined),
+            scenarios_media_not_examined=(
+                None if media_not_examined is None else sorted(media_not_examined)
+            ),
             judges_used=list(judges_used),
             stopped_early_reason=stopped_early_reason,
             tool_coverage=tool_coverage,

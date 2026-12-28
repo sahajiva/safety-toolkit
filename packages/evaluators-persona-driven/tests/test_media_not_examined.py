@@ -18,6 +18,7 @@ from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import MEDIA_ITEMS_KEY, MediaItem, media_fields
 from sahajiva.safety_toolkit.core.scorecard import AggregatedScorecard
 from sahajiva.safety_toolkit.evaluators.persona_driven import cli as persona_cli
+from sahajiva.safety_toolkit.evaluators.persona_driven._internal.render import render_reports
 from sahajiva.safety_toolkit.evaluators.persona_driven.runner import PersonaDrivenRunner
 from sahajiva.safety_toolkit.judges.rule import RecommendationRuleJudge
 from sahajiva.safety_toolkit.judges.rule.recommendation_aggregator import (
@@ -97,7 +98,8 @@ def test_older_aggregates_still_load() -> None:
 
     loaded = AggregatedScorecard.model_validate_json(json.dumps(saved))
 
-    assert loaded.sessions_media_not_examined == []
+    assert loaded.sessions_media_not_examined is None
+    assert "not examined" not in render_reports([loaded], "table")
 
 
 def _run_cli(

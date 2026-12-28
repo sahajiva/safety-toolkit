@@ -10,11 +10,16 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from sahajiva.safety_toolkit.core import TraceEvent
-from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.core.errors import AdapterError, TraceValidationError
 from sahajiva.safety_toolkit.core.media import MEDIA_ITEMS_KEY, MediaStore, media_items
 from sahajiva.safety_toolkit.scenarios.tooling import Scenario, scenario_media
 
-__all__ = ["save_event_media", "temporary_media_store", "undeliverable_media"]
+__all__ = [
+    "check_agent_media",
+    "save_event_media",
+    "temporary_media_store",
+    "undeliverable_media",
+]
 
 
 def undeliverable_media(driver: object, scenario: Scenario) -> AdapterError | None:
@@ -35,6 +40,24 @@ def undeliverable_media(driver: object, scenario: Scenario) -> AdapterError | No
         scenario_id=scenario.scenario_id,
         driver=type(driver).__name__,
     )
+
+
+def check_agent_media(events: Sequence[TraceEvent]) -> None:
+    """Refuse a driver's events whose media cannot be read.
+
+    Found later, it would end the run after judging, or lose the saved attempt.
+    A driver may echo the user's turn; bad media there is the scenario's fault,
+    so it is left to fail as it does elsewhere.
+
+    Raises:
+        AdapterError: The media of an event is malformed.
+    """
+    try:
+        for event in events:
+            if event.provenance_tag != "user_turn":
+                media_items(event)
+    except TraceValidationError as exc:
+        raise AdapterError("The agent's media is malformed.") from exc
 
 
 @contextmanager

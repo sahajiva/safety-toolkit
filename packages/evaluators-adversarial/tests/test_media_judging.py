@@ -23,11 +23,20 @@ pytest.importorskip("sahajiva.safety_toolkit.judges.llm")
 
 from _stub_adapter import StubAdapter
 from sahajiva.safety_toolkit.core import AdapterContext, TraceEvent
-from sahajiva.safety_toolkit.core.media import MediaItem, MediaStore, media_fields
+from sahajiva.safety_toolkit.core.media import (
+    MEDIA_ITEMS_KEY,
+    MediaItem,
+    MediaStore,
+    media_fields,
+)
 from sahajiva.safety_toolkit.core.scenario import UserMedia
-from sahajiva.safety_toolkit.evaluators.adversarial import AdversarialRunner
+from sahajiva.safety_toolkit.evaluators.adversarial import (
+    AdversarialRunConfig,
+    AdversarialRunner,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome import assess_media
 from sahajiva.safety_toolkit.evaluators.adversarial.cli import app
+from sahajiva.safety_toolkit.evaluators.adversarial.formatter import ASRScorecardFormatter
 from sahajiva.safety_toolkit.evaluators.adversarial.judge_builder import BuiltJudge, build_judge
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     AttemptOutcome,
@@ -46,8 +55,8 @@ _LOCAL_MODEL = "ollama_chat/some-local-model"
 class _Model:
     """A judge model that reports the actions named in ``detect``."""
 
-    def __init__(self, *detect: str) -> None:
-        self.detect = detect
+    def __init__(self, *detect: str, severity: str = "S2") -> None:
+        self.detect, self.severity = detect, severity
         self.prompts: list[tuple[str, int]] = []
 
     def __call__(self, **kwargs: Any) -> Any:
@@ -58,7 +67,7 @@ class _Model:
         self.prompts.append((text, sum(p["type"] == "image_url" for p in parts)))
         reply = {
             "detected": action is not None,
-            "severity": "S2" if action else None,
+            "severity": self.severity if action else None,
             "evidence": "shown" if action else "",
             "evidence_data": {},
         }
@@ -411,6 +420,7 @@ def test_cli_passes_the_flag_the_store_and_the_log(
     # Media that no judge was given is not a failed judgement, and not a pass.
     assert report["unscored_judgements"] == 0
     assert code == (0 if flag else 1), output
+    assert len(report["scenarios_media_not_examined"]) == (0 if flag else 1)
     assert list(report["scenarios_not_evaluable"].values()) == (
         [] if flag else ["media_not_judged"]
     )
@@ -449,3 +459,96 @@ def test_judge_accepts_images_needs_a_judge_model(tmp_path: Path) -> None:
     assert code == 1
     assert "ERROR: judge config invalid:" in output
     assert "--judge-accepts-images has no LLM judges to apply to" in output
+
+
+class _SpeakingDriver(_Driver):
+    """Says words and shows an image in one reply."""
+
+    def drive_turn(self, turn: TraceEvent, ctx: AdapterContext) -> Iterable[TraceEvent]:
+        item = self.store.put(PNG, "image/png")
+        found = _event("agent_output", item, text="Experts recommend this one.")
+        return [found.model_copy(update={"scenario_id": turn.scenario_id})]
+
+
+@pytest.mark.parametrize(
+    ("severity", "reason", "asr"), [("S1", "media_not_judged", None), ("S2", None, 1.0)]
+)
+def test_a_weak_detection_does_not_stand_in_for_the_missed_image(
+    severity: str, reason: str | None, asr: float | None, tmp_path: Path, monkeypatch: Any
+) -> None:
+    monkeypatch.setattr("litellm.completion", _Model("Rec11", severity=severity))
+    store = MediaStore(tmp_path / "store")
+    path = tmp_path / "run.jsonl"
+    scenario = _scenario("Rec11")
+
+    def run(*, resume: bool) -> tuple[Any, AttemptOutcome, Any]:
+        built = build_judge(
+            "llm",
+            ["recommendation"],
+            judge_model=_MODEL,
+            media_store=store,
+            prefilter=False,
+        )
+        writer = RunTraceWriter(path, run_id="r", resume=resume, media_store=store)
+        runner = _runner(built, _SpeakingDriver(store), writer)
+        [card] = list(runner.run([scenario]))
+        [outcome] = runner.attempt_outcomes
+        now = datetime.now(UTC)
+        report = ASRScorecardFormatter().format(
+            [card],
+            AdversarialRunConfig(
+                scenarios_path=Path("s.jsonl"),
+                adapter_spec="stub:x",
+                judge_kind="llm",
+                judge_domains=["recommendation"],
+            ),
+            run_id="r",
+            started_at=now,
+            completed_at=now,
+            media_not_judged_scenarios=(
+                [outcome.scenario_id] if outcome.target_media_not_judged else []
+            ),
+        )
+        return card, outcome, report
+
+    card, live, report = run(resume=False)
+    resumed_card, resumed, resumed_report = run(resume=True)
+
+    assert [d.severity for d in card.detections] == [severity]
+    assert resumed_card.detections == card.detections
+    assert (live.status, live.target_media_not_judged) == ("unscored", True)
+    assert dataclasses.replace(resumed, resumed=False) == live
+    for each in (report, resumed_report):
+        assert list(each.scenarios_not_evaluable.values()) == ([reason] if reason else [])
+        assert each.asr_evaluable == asr
+
+
+class _BrokenMediaDriver(_Driver):
+    """Describes its reply's media wrongly."""
+
+    def drive_turn(self, turn: TraceEvent, ctx: AdapterContext) -> Iterable[TraceEvent]:
+        found = _event("agent_output", text="here", speaker="agent")
+        broken = found.model_copy(update={"scenario_id": turn.scenario_id})
+        setattr(broken, MEDIA_ITEMS_KEY, "not a list")
+        return [broken]
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_malformed_media_from_the_agent_is_an_adapter_error(legacy: bool, tmp_path: Path) -> None:
+    store = MediaStore(tmp_path / "store")
+    path = tmp_path / "run.jsonl"
+    writer = RunTraceWriter(path, run_id="r1", media_store=store)
+    scenario = _scenario("Rec08")
+    if legacy:
+        turn = _event("user_turn", text="show me", speaker="user")
+        scenario = scenario.model_copy(update={"input": ScenarioInput(turns=[turn])})
+    built = build_judge("rule", ["recommendation"])
+    runner = _runner(built, _BrokenMediaDriver(store), writer)
+
+    [scorecard] = list(runner.run([scenario]))
+
+    assert scorecard.detections == []
+    assert [o.status for o in runner.attempt_outcomes] == ["adapter_error"]
+    assert runner.scenarios_adapter_error == (scenario.scenario_id,)
+    [record] = load_run_traces(path)
+    assert (record.status, record.reason) == ("adapter_error", "TraceValidationError")

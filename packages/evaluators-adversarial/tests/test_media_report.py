@@ -24,7 +24,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.formatter import (
     AdversarialEvalReport,
     ASRScorecardFormatter,
 )
-from sahajiva.safety_toolkit.evaluators.adversarial.gate import GateResult
+from sahajiva.safety_toolkit.evaluators.adversarial.gate import GateResult, evaluate_gate
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report import (
     Attempts,
     render_html,
@@ -257,3 +257,33 @@ def test_missing_media_for_another_action_does_not_change_the_outcome(
     assert scenario["unscored"] == []
     assert scenario["gaps"]
     assert re.search(r"\d judgements? missing a file\.", page)
+
+
+def _gate(report: dict[str, Any]) -> GateResult:
+    return evaluate_gate(report, fail_on_media_not_examined=True)
+
+
+def test_a_caller_that_says_nothing_about_media_records_nothing() -> None:
+    report = _format([_card("a")])
+
+    assert report.scenarios_media_not_examined is None
+    assert report.media_not_judged is None
+    result = _gate(json.loads(report.model_dump_json()))
+    assert result.exit_code == 1
+    assert "does not record" in result.lines[0]
+
+
+def test_a_caller_that_says_no_media_was_missed_records_that() -> None:
+    report = _format([_card("a")], media_not_examined=[], media_not_judged=0)
+
+    assert (report.scenarios_media_not_examined, report.media_not_judged) == ([], 0)
+    assert _gate(json.loads(report.model_dump_json())).exit_code == 0
+
+
+def test_loading_an_old_report_does_not_add_the_claim() -> None:
+    saved = json.loads(_format([_card("a")]).model_dump_json())
+    del saved["scenarios_media_not_examined"], saved["media_not_judged"]
+
+    again = json.loads(AdversarialEvalReport.model_validate(saved).model_dump_json())
+
+    assert _gate(again).exit_code == 1

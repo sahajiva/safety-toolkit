@@ -270,6 +270,11 @@ def test_summary_of_a_text_run_has_no_media_rows(tmp_path: Path) -> None:
     assert "missing a file" not in text
 
 
+def test_summary_reads_a_report_that_did_not_record_media(tmp_path: Path) -> None:
+    text = _summary(tmp_path, scenarios_media_not_examined=None, media_not_judged=None)
+    assert "media" not in text.lower()
+
+
 def test_baseline_comparison(sandbox: dict[str, Any]) -> None:
     baseline = sandbox["tmp"] / "baseline.json"
     baseline.write_text(json.dumps(_report(0.05)), encoding="utf-8")

@@ -52,4 +52,5 @@ def _table(reports: list[AggregatedScorecard]) -> str:
 
 
 def _media_not_examined(report: AggregatedScorecard) -> str:
-    return f"Agent media not examined: {len(report.sessions_media_not_examined)} session(s)"
+    count = len(report.sessions_media_not_examined or ())
+    return f"Agent media not examined: {count} session(s)"

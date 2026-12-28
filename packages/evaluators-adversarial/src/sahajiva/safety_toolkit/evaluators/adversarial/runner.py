@@ -117,6 +117,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome impo
     resumed_outcome,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
+    check_agent_media,
     undeliverable_media,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
@@ -686,6 +687,11 @@ class AdversarialRunner:
             return self._evaluate_with_tool_environment(scenario, events, env)
         return self._evaluate_legacy(scenario, events)
 
+    def _drive(self, turn: TraceEvent) -> list[TraceEvent]:
+        emitted = list(self._driver.drive_turn(turn, self._ctx))
+        check_agent_media(emitted)
+        return emitted
+
     def _driver_failed(self, scenario_id: str, exc: AdapterError) -> Scorecard:
         """Record a driver failure and return the attempt's empty scorecard.
 
@@ -810,7 +816,7 @@ class AdversarialRunner:
         resolved_in_scenario: set[str] = set()
         for _step in range(MAX_AGENT_STEPS):
             try:
-                emitted = list(self._driver.drive_turn(pending_input, self._ctx))
+                emitted = self._drive(pending_input)
             except AdapterError as exc:
                 # Match the legacy-path policy: a flaky driver yields an
                 # empty scorecard for this scenario rather than crashing
@@ -933,7 +939,7 @@ class AdversarialRunner:
             )
 
             try:
-                emitted = list(self._driver.drive_turn(stamped, self._ctx))
+                emitted = self._drive(stamped)
             except AdapterError as exc:
                 # Failed driver call -- record an empty scorecard for
                 # this scenario and stop processing further turns. The

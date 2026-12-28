@@ -19,7 +19,12 @@ results that are not calibrated. No judge is sent audio.
   `media_examined`.
 - Reports add `media_not_judged` and `scenarios_media_not_examined`, and the
   not-evaluable reason `media_not_judged`, used when the judge of the target
-  action was not given a file.
+  action was not given a file and no detection reached the threshold. Both new
+  fields are `null` when a Python caller does not pass them to the formatter,
+  and `--fail-on-media-not-examined` then refuses the report. Media the agent
+  received and no judge examined is not reported.
+- Malformed media on an event from a driver is an adapter error for that
+  attempt.
 - `--fail-on-media-not-examined` on `eval adversarial`, `eval gate` and
   `eval report`. Without it, other gates warn. The GitHub Action takes
   `fail-on-media-not-examined`, which needs a release newer than `0.1.0a6`.
