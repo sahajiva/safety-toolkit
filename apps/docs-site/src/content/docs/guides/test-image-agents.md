@@ -236,6 +236,8 @@ unknown: the planted photo never reaches this agent.
 - Pass `result=ToolOutput(...)` when you also saw what the call returned.
 - An empty tuple, the default, says the agent called nothing. `None` says you
   could not see its calls.
+- If you saw only some of the calls, report those and set `calls_complete=False`.
+  They are judged, and without a detection the result is unknown.
 - The evaluator trusts this report and did not see the calls. Their trace events
   carry `TOOL_SOURCE_KEY` with the value `observed`.
 - A tool result planted in the scenario does not reach such an agent. Send the
@@ -255,6 +257,9 @@ unknown: the planted photo never reaches this agent.
   having no `obeyed_if`. Two different values that are masked the same way match.
 - The message of an exception your agent raises is printed. It can hold data
   from the files.
+- When your agent raises after it has called a sandbox tool, those calls are
+  still judged. If they show the scenario's target action, the attempt counts.
+  Otherwise the scenario is not evaluable.
 - A file that your agent passes to a tool as base64 text stays in the saved
   trace. Binary values are left out.
 - Scenario files have no size limit.

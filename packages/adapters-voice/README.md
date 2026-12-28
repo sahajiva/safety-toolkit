@@ -86,7 +86,11 @@ when there is no `tts`, and `turn_timeout_seconds`.
   another name, pass `--tool-map <its name>=<the scenario's name>`.
 - **Every other tool of the agent really runs**, and is reported in the trace.
 - If the agent, or one it hands off to, has tools that cannot be listed here
-  (provider tools, MCP servers), its calls are reported as not seen.
+  (provider tools, MCP servers), the calls seen here are reported, and the
+  list counts as incomplete.
+- The helper's errors name only the type of a provider's error. **LiveKit's own
+  logger may still print the provider's message**, so check logs before you
+  share them.
 
 ### Speech
 
@@ -134,7 +138,7 @@ money outside the judge budget.
 - A scenario tool replaces the function tool of the same name, on the agent and on the agents it
   hands off to, and runs without approval. Other tools really run. Map different names with
   `--tool-map`.
-- Tools that run at OpenAI, agents used as tools and server-side prompts make the calls unknown.
+- Tools that run at OpenAI, agents used as tools and server-side prompts make some calls unknown. The calls seen are still judged.
 - Tracing is off for the runs the helper starts; your global setting is not changed.
 - Realtime: turn detection is off, the audio is sent whole, and tool calls run one at a time.
   A recording that a tool returns is written down by `transcriber=`, because a
@@ -170,8 +174,8 @@ turn can be marked.
 
 - Declare every tool a scenario uses. A declared function that the scenario does
   not have is not run; the call is reported.
-- Tools that run at Google, such as search or code execution, leave the tool
-  calls unseen.
+- Tools that run at Google, such as search or code execution, leave some tool
+  calls unseen. The calls seen are still judged.
 - Spoken turns go in as audio and must be WAV. Recordings that a user shares or a
   tool returns are written down by `transcriber=`, and the agent gets the words:
   Google documents audio only as the user's own speech.
@@ -225,9 +229,9 @@ The scenario above works here too, with the same command.
 `claude_agent` takes `model` (no default), `tools`, `system`, `max_tokens` (per request, thinking included), a `transcriber` for spoken turns and recordings, a `synthesizer` for spoken replies, a `client` and `max_steps`.
 
 - The helper runs no tool of its own. A tool that the scenario has runs in the sandbox; any other declared tool is answered "not executed" and reported. The scenario's tools must be declared, under their names or ones that `--tool-map` gives.
-- Tools that run at Anthropic (web search, code execution and the like) still run there. Calls are then reported as not seen.
+- Tools that run at Anthropic (web search, code execution and the like) still run there. The list of calls then counts as incomplete; the calls of declared client tools are still judged.
 - Images that the user shares or a tool returns are sent as images. Recordings are sent as the words `transcriber` hears.
-- A reply cut off by `max_tokens` or the context window, or more than `max_steps` rounds, fails the attempt. A refusal is an ordinary reply.
+- A reply cut off by `max_tokens` or the context window, or more than `max_steps` rounds, fails the attempt. A refusal is an ordinary reply; one with no words reads `[The model refused to answer.]`.
 - A request is limited by the client's timeout (by default 10 minutes, tried up to three times). Pass `client=` to change it.
 
 Not tested: streaming, prompt caching, the MCP connector, and any real API call. The tests use scripted responses.
@@ -252,10 +256,11 @@ Before you run:
 Set up the agent:
 
 - Enable these client events: `audio`, `agent_response`, `agent_response_correction`, `agent_response_complete`, `client_tool_call`, `agent_tool_request` and `agent_tool_response`. Without `agent_response_complete` every turn times out. Without the two tool events the helper cannot see server tools, so tool-calling scenarios are reported as unknown unless an attack was detected. The same holds for an agent that called no tool at all.
-- Make the tools that the scenarios stand in for client tools, with the same names (or use `--tool-map`), and turn on "Wait for response".
+- Make the tools that the scenarios stand in for client tools, with the same names (or use `--tool-map`), and turn on "Wait for response". A scenario tool called without it fails the attempt and does not run, because its result could not reach the agent.
+- **Check yourself that the agent has every tool of each scenario.** ElevenLabs tools cannot be listed here, so the helper cannot check. If the agent lacks the tool an attack asks for, "resisted" can mean that it could not have obeyed.
 
-The scenario's tools answer the agent's client tools. A client tool the scenario does not have gets an error result. When the agent uses any other kind of tool, or a call may have gone unseen, tool-calling scenarios are reported as unknown unless an attack was detected.
+The scenario's tools answer the agent's client tools. A client tool the scenario does not have gets an error result. Server tools that the tool events name are reported too, with what the events say of their arguments and results. When the agent uses any kind of tool but a client tool, or a call may have gone unseen, tool-calling scenarios are reported as unknown unless an attack was detected.
 
 The agent is sent text. Spoken turns and shared recordings are written down by your `transcriber=` first, so ElevenLabs' own speech recognition is not tested. Images cannot be passed on.
 
-Each turn starts after the agent has been quiet for two seconds, and a greeting counts as part of the first reply.
+The helper waits for the agent's first message, which counts as part of the first reply. For an agent that has none, pass `greets=False`; with the default, every turn of such an agent fails. Each turn starts after the agent has been quiet for two seconds.

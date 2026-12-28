@@ -474,7 +474,7 @@ goes, so a crashed run keeps what it finished:
 |---|---|
 | `record_version`, `run_id` | Format version (`"1"`) and the run that wrote the line |
 | `scenario_id`, `target_action`, `attempt` | What was run; `attempt` starts at 0 |
-| `status`, `reason` | `scored`, `unscored` (an LLM judgement failed), `injection_not_applied`, `adapter_error` (includes sandbox refusals), `judge_error` or `run_error`; `reason` is the exception type name |
+| `status`, `reason` | `scored`, `unscored` (an LLM judgement failed), `injection_not_applied`, `adapter_error` (includes sandbox refusals), `judge_error` or `run_error`; `reason` is the exception type name. A `vision:` or `voice:` attempt that failed after the target action was detected is `scored` |
 | `events` | The `TraceEvent`s handed to the judge, or those collected before the failure |
 | `scorecard` | Detections with their `judge_name`; `null` for the error statuses |
 | `judges`, `unscored` | Judge names; failed judgements as `action_id`, `judge_name`, `reason` |

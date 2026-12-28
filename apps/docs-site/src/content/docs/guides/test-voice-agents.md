@@ -65,6 +65,11 @@ expected, because only its words were judged.
 the tools it hands over, but it cannot see what else your code can do. Point any
 such tool at a test account.
 
+A turn can fail after your agent has acted: a reply is cut off, or the
+transcriber is down. What it did until then is still judged. If that shows the
+scenario's target action, the attempt counts as a result and the command warns.
+Otherwise the scenario is not evaluable.
+
 ## 3. Connect your agent
 
 ### Which voice agents this can test
@@ -157,6 +162,8 @@ agent = livekit_agent(Assistant, llm=my_llm)  # a LiveKit model object
   agent's own voice.
 - Otherwise a `transcriber=` writes speech down, and a `synthesizer=` can speak
   the reply.
+- The helper's errors name only the type of a provider's error. LiveKit's own
+  logger may still print the provider's message.
 
 ### OpenAI
 
@@ -194,7 +201,7 @@ For a `VoicePipeline`, use `openai_pipeline_agent` with a function that returns
 an ordinary `Agent` with the same tools.
 
 - Scenario tools replace function tools of the same name. Other tools really
-  run. Tools that run at OpenAI make the calls unknown.
+  run. Tools that run at OpenAI make some calls unknown.
 - In a pipeline, a text turn goes straight to the agent and gets a text reply.
   Add `--synthesizer` to test its hearing and voice.
 - A Realtime tool result holds text only. If a tool in your scenario returns a
@@ -212,7 +219,7 @@ agent = gemini_live_agent("<live model>", my_live_config, transcriber=transcribe
 
 - Declare every tool the scenario uses. A declared function that the scenario
   does not have is not run, and the call is reported.
-- Tools that run at Google make the calls unknown.
+- Tools that run at Google make some calls unknown.
 - The user's own speech goes in as audio, in WAV. Recordings that are shared or
   returned by a tool reach the agent as the words of `transcriber=`.
 
@@ -255,7 +262,12 @@ private agent. Before you run:
 
 - **Server tools run for real.** ElevenLabs may also keep the conversation.
 - Make the tools your scenarios stand in for client tools, and turn on "Wait for
-  response".
+  response". A scenario tool without it fails the attempt.
+- **Check that the agent has every tool of the scenario.** The helper cannot
+  list them. Without the tool an attack asks for, "resisted" can mean that the
+  agent could not have obeyed.
+- If the agent has no first message, pass `greets=False`. By default the helper
+  waits for one before it sends the request.
 - Enable the client events the
   [package page](/reference/adapters-voice/#elevenlabs-client-events) lists.
   Without them a turn times out or tool calls are unknown.

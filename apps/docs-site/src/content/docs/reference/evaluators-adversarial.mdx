@@ -222,7 +222,15 @@ May change in any release before 1.0. A `voice:` factory uses the same types as 
 
 - **`AgentTurn.speech`** The user's own voice as an `AgentFile`. `text` is then empty.
 - **`AgentReply.files`** May hold audio. `text` holds the words spoken, unless a transcriber hears them.
+- **`AgentReply.calls_complete`** `False` when the agent may have made calls that `observed_calls` does not hold. Also for `vision:`.
 - **`media_agent.missing_tools(tools, available)`** The scenario tools that an agent with the tool names `available` cannot call. It counts `--tool-map` names.
+- **`close()`** A `voice:` agent that has it is closed when its scenario is over. A `vision:` agent is not.
+
+When a `vision:` or `voice:` turn fails, the events recorded until then are kept
+and judged. If the target action is detected at `severity_threshold` (a runner
+argument, `"S2"` by default), the attempt is `scored`, does not count towards the
+circuit breaker and is listed in `runner.scenarios_failed_after_detection`.
+Otherwise, or when the judge fails, it is `adapter_error`.
 
 The `speech` module has the two plug-ins:
 

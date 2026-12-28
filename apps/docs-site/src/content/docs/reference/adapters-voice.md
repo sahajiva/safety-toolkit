@@ -31,7 +31,7 @@ from `sahajiva.safety_toolkit.adapters.voice.<module>`.
 - **`openai_agents.openai_pipeline_agent(build, *, config, stt_model, tts_model, turn_timeout_seconds=120)`** `build` returns an `Agent`.
 - **`gemini_live.gemini_live_agent(model, config, *, transcriber, client, turn_timeout_seconds=60)`** `config` is your `LiveConnectConfig` or a dict.
 - **`claude.claude_agent(*, model, tools, system, max_tokens=4096, transcriber, synthesizer, client, max_steps=10)`** A tool loop on the Messages API.
-- **`elevenlabs.elevenlabs_agent(agent_id, *, api_key_env="ELEVENLABS_API_KEY", transcriber, turn_timeout_seconds=60)`** An agent hosted at ElevenLabs.
+- **`elevenlabs.elevenlabs_agent(agent_id, *, api_key_env="ELEVENLABS_API_KEY", transcriber, turn_timeout_seconds=60, greets=True)`** An agent hosted at ElevenLabs. `greets=False` is for an agent with no first message.
 
 Arguments without a value shown are optional, except `build`, `model`, `config`
 and `agent_id`. A missing extra raises a `ConfigError` that names it.

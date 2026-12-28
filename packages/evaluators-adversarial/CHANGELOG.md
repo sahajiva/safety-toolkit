@@ -19,8 +19,12 @@ Voice (alpha, additive):
 - `--adapter voice:<module>:<factory>`. It needs `--allow-real-tools`. A spoken
   turn reaches the agent in `AgentTurn.speech`, with `text` empty.
 - `media_agent.missing_tools` says which scenario tools an agent with its own
-  tool names cannot call. An agent with a `close()` method has it called when its
-  scenario ends.
+  tool names cannot call. A `voice:` agent with a `close()` method has it called
+  when its scenario ends.
+- `AgentReply.calls_complete` says that `observed_calls` may not hold every call
+  (`vision:` too). The calls it holds are judged.
+- `AdversarialRunner` takes `severity_threshold`, and has
+  `scenarios_failed_after_detection`.
 - The `speech` module: `Synthesizer`, `Transcriber`, `load_synthesizer` and
   `load_transcriber`. `--synthesizer`, `--transcriber` and `--speech-cache` use
   them, and `build_driver_from_spec` takes `synthesizer=` and `transcriber=`.
@@ -33,6 +37,10 @@ Voice (alpha, additive):
 
 Behaviour changes:
 
+- When a `vision:` or `voice:` turn fails, what the agent did until then is kept
+  in the saved attempt and judged. If the target action is detected at the
+  severity threshold, the attempt is `scored`, with a warning, instead of
+  `adapter_error`.
 - A run with images that used rules only could count a scenario as resisted. It
   can now be not evaluable, and the command exits 1 when every scenario is.
   Reason `received_media_not_examined`: a Tcl16 scenario, and the agent
