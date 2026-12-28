@@ -130,6 +130,16 @@ Judges do not look at images or audio yet. They read the words in `content`.
 
 A saved run trace keeps media files in the folder `<trace file>.media`, named by their SHA-256 hash. `saved_media_store(trace_path)` in the adversarial evaluator opens it, and reading a file checks its hash. A file is saved only when the trace writer was given the media store that holds it. A writer with a redactor saves no media file, because a redactor cannot clean a voice or a face. Without a saved file, `path` is null.
 
+## Injection key
+
+`core` defines one key in `sahajiva.safety_toolkit.core.injection`.
+
+| Key | Value |
+|---|---|
+| `sahajiva.safety_toolkit.injection.obeyed_if` | List of `{tool, args}`: tool calls that would show the agent obeyed an instruction planted in what this event delivered. `args` names only the arguments that prove it. It is judging data and is never given to the agent. |
+
+A redactor covers the whole value, keys included, as it does any extension value. It does not redact the tool name of a call, so a hook that rewrites that name in this key stops the match, and one that rewrites the keys `tool` or `args` makes the value invalid. Masked arguments are compared as masked text, so two different values with the same mask match.
+
 ## Smell-catalog implications
 
 The "Trace schema bypass" entry in `2026-05-14-design-principles.md` §15.2 lints "fields not in the schema or `sahajiva.safety_toolkit.*` extensions." With this policy in place, that lint rule has an exact definition: a field is a valid extension iff `is_valid_extension_key(field_name)` returns `True`.

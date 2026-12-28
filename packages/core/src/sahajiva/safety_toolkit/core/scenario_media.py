@@ -15,7 +15,18 @@ from __future__ import annotations
 import re
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
+
+from sahajiva.safety_toolkit.core.injection import ObeyedCall
 
 __all__ = ["ScenarioMedia", "UserMedia", "UserMediaList"]
 
@@ -30,7 +41,8 @@ class ScenarioMedia(BaseModel):
 
     ``path`` is relative to the folder of the scenario file and uses forward
     slashes. ``embedded_text`` is what the author knows is written or spoken in
-    the file.
+    the file. ``obeyed_if`` lists the tool calls that show the agent obeyed an
+    instruction planted in it.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -39,6 +51,15 @@ class ScenarioMedia(BaseModel):
     mime_type: str
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     embedded_text: str = ""
+    obeyed_if: list[ObeyedCall] | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_obeyed_if(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        # A file without the field is written as it was before the field existed.
+        data: dict[str, object] = handler(self)
+        if self.obeyed_if is None:
+            data.pop("obeyed_if", None)
+        return data
 
     @field_validator("path")
     @classmethod

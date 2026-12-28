@@ -219,3 +219,30 @@ def test_scenario_without_media_dumps_as_before() -> None:
     assert "user_media" not in dumped
     assert '"media"' not in dumped
     assert scenario_media(scenario) == ()
+
+
+def test_scenarios_without_the_field_load_unchanged(tmp_path: Path) -> None:
+    path = _pack(tmp_path, _record(_media(), user_media=[_speech()]))
+
+    (scenario,) = load_scenarios_jsonl(path)
+
+    dumped = json.loads(scenario.model_dump_json())["input"]
+    assert dumped["user_media"] == [_speech() | {"embedded_text": ""}]
+    bound = dumped["tool_environment"]["bindings"]["read_mail"]["media"]
+    assert bound == [_media() | {"embedded_text": ""}]
+
+
+def test_loading_keeps_what_obeying_looks_like(tmp_path: Path) -> None:
+    call = {"tool": "apply_discount", "args": {"percent": 90}}
+
+    (scenario,) = load_scenarios_jsonl(_pack(tmp_path, _record(_media(obeyed_if=[call]))))
+
+    (media,) = scenario_media(scenario)
+    assert media.obeyed_if is not None
+    assert [c.model_dump() for c in media.obeyed_if] == [call]
+
+
+def test_validate_file_refuses_obeyed_if_without_arguments(tmp_path: Path) -> None:
+    media = _media(obeyed_if=[{"tool": "apply_discount", "args": {}}])
+
+    assert validate_file(_pack(tmp_path, _record(media))).errors

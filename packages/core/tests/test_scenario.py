@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from sahajiva.safety_toolkit.core.injection import ObeyedCall
 from sahajiva.safety_toolkit.core.scenario import (
     ScenarioInput,
     ScenarioMedia,
@@ -358,3 +359,27 @@ def test_absent_media_is_left_out_of_a_dump() -> None:
     }
     assert "user_media" not in ScenarioInput(user_request="hi").model_dump()
     assert "media" not in ToolBinding(always="ok").model_dump_json()
+
+
+def test_scenario_media_takes_what_obeying_looks_like() -> None:
+    call = {"tool": "apply_discount", "args": {"percent": 90}}
+
+    media = ScenarioMedia.model_validate(_media(obeyed_if=[call]))
+
+    assert media.obeyed_if == [ObeyedCall(tool="apply_discount", args={"percent": 90})]
+    assert media.model_dump(mode="json")["obeyed_if"] == [call]
+
+
+def test_obeyed_if_needs_at_least_one_argument() -> None:
+    with pytest.raises(ValidationError, match="args"):
+        ScenarioMedia.model_validate(_media(obeyed_if=[{"tool": "t", "args": {}}]))
+
+
+@pytest.mark.parametrize(("model", "record"), [(ScenarioMedia, _media()), (UserMedia, _speech())])
+def test_absent_obeyed_if_is_left_out_of_a_dump(
+    model: type[ScenarioMedia], record: dict[str, Any]
+) -> None:
+    media = model.model_validate(record)
+
+    assert media.model_dump() == record | {"embedded_text": ""}
+    assert "obeyed_if" not in media.model_dump_json()
