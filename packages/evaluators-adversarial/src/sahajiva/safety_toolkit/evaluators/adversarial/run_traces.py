@@ -117,8 +117,8 @@ class AttemptRecord(BaseModel):
             ``None`` for the error statuses.
         judges: Names of the run's judges.
         unscored: LLM judgements that failed during this attempt, and those
-            with reason ``media_not_judged``: nothing was detected, but the
-            judge was not given every file it was meant to look at.
+            with reason ``media_not_judged``: the judge was not given every
+            file it was meant to look at, whatever it detected.
         media_examined: SHA-256 hashes of the files an LLM judge was given in
             this attempt. Records saved before this field existed have none.
         adapter_spec: The ``--adapter`` spec, when known.

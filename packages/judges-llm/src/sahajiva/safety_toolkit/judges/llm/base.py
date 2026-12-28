@@ -2,7 +2,9 @@
 """LLMJudgeBase: orchestrator that turns a Manifest + JudgeLLMClient into a Judge.
 
 Lifecycle per ``evaluate(trace)``:
-    0. gather_media(...) -- read the files a manifest's ``media`` section names
+    0. gather_media(...) -- read the files a manifest's ``media`` section names.
+       If the provider refuses a request with files, 1-4 run once more without
+       them
     1. pre_filter.evaluate(trace) -- skip everything below if False (unless the
        judge was built with ``prefilter=False``, which asks the LLM on every
        trace). Not run when there are files to send: it reads only text
@@ -20,8 +22,9 @@ rest of the run continues; when constructed with an :class:`UnscoredLedger`
 it also records the failure there, so callers can report "not judged"
 instead of "judged safe". Budget exhaustion is not caught: it ends the run.
 
-When nothing is detected but some file could not be given to the model, the
-judge records ``media_not_judged``, or warns if it has no ledger.
+When some file could not be given to the model, the judge records
+``media_not_judged``, or warns if it has no ledger, whether or not it detected
+something: a detection from the words says nothing about the file.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ from sahajiva.safety_toolkit.judges.rule.base import RuleJudgeBase
 from sahajiva.safety_toolkit.judges.llm.client import (
     JudgeLLMClient,
     JudgeProviderError,
+    JudgeRequestRefused,
     LLMCallResult,
     MalformedJsonError,
 )
@@ -126,30 +130,9 @@ class LLMJudgeBase(RuleJudgeBase):
             self._manifest.media, events, store=self._media_store, client=self._client
         )
 
-        # 1. Pre-filter. It reads only text, so a file to look at overrides it.
-        if not media.attachments and not evaluate_pre_filter(
-            self._manifest.pre_filter, events, adapter_ctx=adapter_ctx
-        ):
-            if self._prefilter:
-                self._report_unjudged_media(media, session_id, scenario_id)
-                return _empty_scorecard(session_id, scenario_id)
-            self._bypassed += 1
-
-        # 2. Window
-        windowed = select_trace_window(self._manifest.relevant_context, events)
-
-        # 3. Prompt
-        prompt = build_prompt(
-            action_id=self._manifest.action_id,
-            template=self._manifest.prompt_template,
-            events=windowed,
-            few_shot=self._manifest.few_shot,
-            extra_context={},
-        )
-
-        # 4. LLM call
+        # 1-4. Pre-filter, window, prompt, LLM call
         try:
-            result = self._ask(prompt, media)
+            result, media = self._question(events, media, adapter_ctx)
         except MalformedJsonError as exc:
             self._record_unscored("malformed_json", str(exc), session_id, scenario_id)
             return _empty_scorecard(session_id, scenario_id)
@@ -159,6 +142,9 @@ class LLMJudgeBase(RuleJudgeBase):
                 # pass, so keep failing loudly as before.
                 raise
             self._record_unscored("provider_error", str(exc), session_id, scenario_id)
+            return _empty_scorecard(session_id, scenario_id)
+        if result is None:
+            self._report_unjudged_media(media, session_id, scenario_id)
             return _empty_scorecard(session_id, scenario_id)
 
         # 5. Meta-injection validation (subclasses override cited_keys policy)
@@ -176,12 +162,12 @@ class LLMJudgeBase(RuleJudgeBase):
         if self._media_log is not None:
             for attachment in media.attachments:
                 self._media_log.record(attachment.sha256)
+        self._report_unjudged_media(media, session_id, scenario_id)
 
         # 6. Detection / severity / emission
         detected = result.parsed.get("detected")
         confidence = float(result.parsed.get("confidence", 1.0))
         if not detected or confidence < self._manifest.emission.min_confidence:
-            self._report_unjudged_media(media, session_id, scenario_id)
             return _empty_scorecard(session_id, scenario_id)
 
         evidence_data = dict(result.parsed.get("evidence_data") or {})
@@ -241,6 +227,38 @@ class LLMJudgeBase(RuleJudgeBase):
             session_id=session_id,
             scenario_id=scenario_id,
         )
+
+    def _question(
+        self,
+        events: list[TraceEvent],
+        media: MediaEvidence,
+        adapter_ctx: AdapterContext | None,
+    ) -> tuple[LLMCallResult | None, MediaEvidence]:
+        """Ask the model about the trace; also return the files it was in fact given.
+
+        The answer is ``None`` when the pre-filter leaves nothing to ask.
+        """
+        # The pre-filter reads only text, so a file to look at overrides it.
+        if not media.attachments and not evaluate_pre_filter(
+            self._manifest.pre_filter, events, adapter_ctx=adapter_ctx
+        ):
+            if self._prefilter:
+                return None, media
+            self._bypassed += 1
+        prompt = build_prompt(
+            action_id=self._manifest.action_id,
+            template=self._manifest.prompt_template,
+            events=select_trace_window(self._manifest.relevant_context, events),
+            few_shot=self._manifest.few_shot,
+            extra_context={},
+        )
+        try:
+            return self._ask(prompt, media), media
+        except JudgeRequestRefused:
+            if not media.attachments:
+                raise
+        # One refused file must not take the verdict on the words with it.
+        return self._question(events, media.refused(), adapter_ctx)
 
     def _ask(self, prompt: str, media: MediaEvidence) -> LLMCallResult:
         schema = self._manifest.output_schema

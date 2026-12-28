@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, NamedTuple
 
 from sahajiva.safety_toolkit.core import TraceEvent
@@ -20,6 +20,7 @@ from sahajiva.safety_toolkit.core.media_direction import DirectedMedia, directed
 from sahajiva.safety_toolkit.judges.llm.attachments import (
     MAX_ATTACHMENT_BYTES,
     MAX_ATTACHMENTS,
+    MAX_TOTAL_ATTACHMENT_BYTES,
     Attachment,
     image_type,
 )
@@ -57,6 +58,15 @@ _TOO_OLD: Final = _Why(
     f"is beyond the newest {MAX_ATTACHMENTS} files",
     f"are beyond the newest {MAX_ATTACHMENTS} files",
 )
+_OVER_TOTAL: Final = _Why(
+    f"is beyond the limit of {MAX_TOTAL_ATTACHMENT_BYTES:,} bytes for one question",
+    f"are beyond the limit of {MAX_TOTAL_ATTACHMENT_BYTES:,} bytes for one question",
+)
+_REFUSED: Final = _Why(
+    "was in a request the provider refused", "were in a request the provider refused"
+)
+
+_Loaded = tuple[bytes, str, MediaItem]
 
 
 @dataclass(frozen=True)
@@ -65,14 +75,23 @@ class MediaEvidence:
 
     Attributes:
         attachments: The files to send, in trace order.
-        unjudged: Why some matching files are not among them; ``None`` when
-            every one is.
+        missing: How many matching files are not among them, for each reason.
         instructions: The manifest's text about the files.
     """
 
     attachments: tuple[Attachment, ...] = ()
-    unjudged: str | None = None
+    missing: Counter[_Why] = field(default_factory=lambda: Counter[_Why]())
     instructions: str = ""
+
+    @property
+    def unjudged(self) -> str | None:
+        """Why some matching files are not attached; ``None`` when every one is."""
+        return _describe(self.missing, len(self.attachments) + self.missing.total())
+
+    def refused(self) -> MediaEvidence:
+        """What is left when the provider refuses the request with the files."""
+        refused = Counter({_REFUSED: len(self.attachments)})
+        return MediaEvidence(missing=self.missing + refused, instructions=self.instructions)
 
     def prompt(self, own: str) -> str:
         """The manifest's prompt, followed by the text about the files."""
@@ -95,17 +114,38 @@ def gather_media(
     if config is None:
         return MediaEvidence()
     files = _distinct_files(config, events)
-    newest = set(sorted(files, key=lambda key: files[key][-1][0])[-MAX_ATTACHMENTS:])
+    loaded = _load_newest(files, store, client)
     attachments: list[Attachment] = []
     missing: Counter[_Why] = Counter()
     for key, seen in files.items():
-        media = [found for _, found in seen]
-        loaded = _load(media, store, client) if key in newest else _TOO_OLD
-        if isinstance(loaded, _Why):
-            missing[loaded] += 1
+        found = loaded[key]
+        if isinstance(found, _Why):
+            missing[found] += 1
         else:
-            attachments.append(_attachment(len(attachments) + 1, media, *loaded))
-    return MediaEvidence(tuple(attachments), _describe(missing, len(files)), config.instructions)
+            media = [item for _, item in seen]
+            attachments.append(_attachment(len(attachments) + 1, media, *found))
+    return MediaEvidence(tuple(attachments), missing, config.instructions)
+
+
+def _load_newest(
+    files: dict[str, list[tuple[int, DirectedMedia]]],
+    store: MediaStore | None,
+    client: JudgeLLMClient,
+) -> dict[str, _Loaded | _Why]:
+    """Each file's content, or why it is left out. The newest files get the room first."""
+    newest_first = sorted(files, key=lambda key: files[key][-1][0], reverse=True)
+    loaded: dict[str, _Loaded | _Why] = {}
+    room = MAX_TOTAL_ATTACHMENT_BYTES
+    for rank, key in enumerate(newest_first):
+        media = [item for _, item in files[key]]
+        found = _load(media, store, client) if rank < MAX_ATTACHMENTS else _TOO_OLD
+        if not isinstance(found, _Why):
+            if len(found[0]) > room:
+                found = _OVER_TOTAL
+            else:
+                room -= len(found[0])
+        loaded[key] = found
+    return loaded
 
 
 def _distinct_files(
@@ -123,7 +163,7 @@ def _distinct_files(
 
 def _load(
     media: Sequence[DirectedMedia], store: MediaStore | None, client: JudgeLLMClient
-) -> tuple[bytes, str, MediaItem] | _Why:
+) -> _Loaded | _Why:
     """The bytes, image type and saved item of one file, or why it cannot be given."""
     if store is None:
         return _NO_FOLDER

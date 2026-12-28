@@ -49,6 +49,7 @@ __all__ = [
     "JudgeBudgetExceeded",
     "JudgeLLMClient",
     "JudgeProviderError",
+    "JudgeRequestRefused",
     "LLMCallResult",
     "MalformedJsonError",
 ]
@@ -60,6 +61,10 @@ class MalformedJsonError(RuntimeError):
 
 class JudgeProviderError(JudgeError):
     """The completion call itself failed (provider, auth, network, rate limit)."""
+
+
+class JudgeRequestRefused(JudgeProviderError):
+    """The provider rejected the request itself, so another request may succeed."""
 
 
 class JudgeBudgetExceeded(JudgeTimeoutError):
@@ -104,6 +109,9 @@ def is_priced(model: str) -> bool:
     """True when the client has per-token prices for ``model`` (so budgets can be enforced)."""
     return model in _PRICE_PER_INPUT_TOKEN and model in _PRICE_PER_OUTPUT_TOKEN
 
+
+# Bad request, too large, unsupported type, unprocessable: faults of the request.
+_REFUSED_STATUSES = frozenset({400, 413, 415, 422})
 
 # Claude 4.7 and later answer a ``temperature`` with a 400. The older families
 # are the closed set, so a name not listed here is treated as a newer model.
@@ -315,7 +323,9 @@ class JudgeLLMClient:
         # Provider SDKs raise their own hierarchies; translated here, not swallowed.
         except Exception as exc:
             detail = redact_files(str(exc), attachments)
-            error = JudgeProviderError(
+            refused = getattr(exc, "status_code", None) in _REFUSED_STATUSES
+            error_type = JudgeRequestRefused if refused else JudgeProviderError
+            error = error_type(
                 f"Judge completion failed on {self._model}: {type(exc).__name__}: {detail}",
                 model=self._model,
             )

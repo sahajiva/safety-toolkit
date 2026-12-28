@@ -16,6 +16,7 @@ from typing import Any, Final, Literal
 __all__ = [
     "MAX_ATTACHMENTS",
     "MAX_ATTACHMENT_BYTES",
+    "MAX_TOTAL_ATTACHMENT_BYTES",
     "Attachment",
     "JudgeMediaKind",
     "image_type",
@@ -28,6 +29,7 @@ JudgeMediaKind = Literal["image"]
 
 MAX_ATTACHMENTS: Final = 10
 MAX_ATTACHMENT_BYTES: Final = 3_750_000  # 5 MB once base64-encoded
+MAX_TOTAL_ATTACHMENT_BYTES: Final = 12_000_000  # of the files of one question
 
 _SIGNATURES: Final = (
     (b"\x89PNG\r\n\x1a\n", "image/png"),

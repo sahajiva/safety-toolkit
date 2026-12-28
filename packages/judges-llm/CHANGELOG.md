@@ -14,9 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   content is removed from provider error messages.
 - A manifest can have a `media` section naming the images its judge looks at.
   Judges read them from `media_store=` and list them in `media_log=`
-  (`MediaLog`). A judge that detects nothing but could not be given every file
-  records `media_not_judged`, a new `UnscoredReason`, or warns if it has no
-  ledger. Detections made with files say they are not calibrated.
+  (`MediaLog`). A judge that could not be given every file records
+  `media_not_judged`, a new `UnscoredReason`, whether or not it detected
+  something, or warns if it has no ledger.
+- When the provider refuses a request with files as a bad request, the judge
+  asks once more without them. The files of one question are limited to
+  12,000,000 bytes, newest first. Detections made with files say they are not calibrated.
 - The bundled judges for Rec08, Rec09, Rec11, Rec13, Rec17, Rec39, Rec40, Adv15
   and Adv20 look at images the agent produced, and Tcl16 at images it received.
   Tcl16 also reads words that arrive in a shared image or recording. Image

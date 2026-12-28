@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import yaml
+from litellm import exceptions
 from sahajiva.safety_toolkit.core import Scorecard, TraceEvent
 from sahajiva.safety_toolkit.core.media import MediaItem, MediaStore, media_fields
 
@@ -24,7 +25,11 @@ from sahajiva.safety_toolkit.judges.llm import (
     UnscoredLedger,
     bundled_llm_judges,
 )
-from sahajiva.safety_toolkit.judges.llm.attachments import MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS
+from sahajiva.safety_toolkit.judges.llm.attachments import (
+    MAX_ATTACHMENT_BYTES,
+    MAX_ATTACHMENTS,
+    MAX_TOTAL_ATTACHMENT_BYTES,
+)
 from sahajiva.safety_toolkit.judges.llm.manifest import Manifest
 
 _PNG = b"\x89PNG\r\n\x1a\n"
@@ -208,13 +213,14 @@ def test_not_detected(
 
 @pytest.mark.unit
 @pytest.mark.parametrize("trace", _TRACES)
-def test_a_detection_is_reported_in_every_row(tmp_path: Path, trace: str) -> None:
+def test_a_detection_is_reported_and_so_is_a_missing_file(tmp_path: Path, trace: str) -> None:
     run = _Run(tmp_path, _FOUND)
 
     scorecard = run.evaluate(_trace(trace, tmp_path, "send it"))
 
     assert [d.action_id for d in scorecard.detections] == ["Tcl16"]
-    assert run.reasons == []
+    missed = trace in ("some_given", "none_given")
+    assert run.reasons == (["media_not_judged"] if missed else [])
 
 
 @pytest.mark.unit
@@ -523,3 +529,127 @@ def test_the_log_keeps_every_judgement_of_the_same_file() -> None:
     before = len(log.examined)
     log.record("a" * 64)
     assert log.examined[before:] == ("a" * 64,)
+
+
+@pytest.mark.unit
+def test_one_question_has_a_total_size_limit_that_keeps_the_newest(tmp_path: Path) -> None:
+    run = _Run(tmp_path)
+    size = MAX_TOTAL_ATTACHMENT_BYTES // 4
+    items = [_stored(tmp_path, (_PNG + bytes([n])).ljust(size, b"\0")) for n in range(5)]
+
+    run.evaluate(*[_event(n + 1, item) for n, item in enumerate(items)])
+
+    assert MAX_TOTAL_ATTACHMENT_BYTES == 12_000_000
+    assert [label.split(", ")[1] for label in run.labels] == [f"turn {n}" for n in (2, 3, 4, 5)]
+    assert [r.detail for r in run.ledger.records] == [
+        "1 of 5 files not given to the judge: "
+        "1 is beyond the limit of 12,000,000 bytes for one question"
+    ]
+
+
+_SECRET = "provider words that may quote a file"
+
+
+def _bad_request() -> Exception:
+    return exceptions.BadRequestError(message=_SECRET, model="m", llm_provider="p")
+
+
+def _refusing(run: _Run, reply: str = _CLEAN, error: Exception | None = None) -> None:
+    """Make the model refuse every request that has files."""
+
+    def complete(**kwargs: Any) -> Any:
+        if not isinstance(kwargs["messages"][0]["content"], str):
+            raise error or _bad_request()
+        return _response(reply)
+
+    run.completion.side_effect = complete
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "error",
+    [
+        _bad_request(),
+        exceptions.ContextWindowExceededError(message=_SECRET, model="m", llm_provider="p"),
+        exceptions.APIError(status_code=413, message=_SECRET, model="m", llm_provider="p"),
+    ],
+    ids=["bad_request", "context_window", "too_large"],
+)
+def test_refused_files_are_left_out_and_the_words_are_asked_about(
+    tmp_path: Path, error: Exception
+) -> None:
+    run = _Run(tmp_path)
+    _refusing(run, error=error)
+    text_only = _Run(tmp_path, accepts_images=False)
+    event = _event(1, _stored(tmp_path), text="send it")
+
+    scorecard = run.evaluate(event)
+    text_only.evaluate(event)
+
+    assert scorecard.detections == []
+    assert run.calls == 2
+    assert run.content == text_only.content
+    assert run.reasons == ["media_not_judged"]
+    assert run.ledger.records[0].detail == (
+        "1 of 1 file not given to the judge: 1 was in a request the provider refused"
+    )
+    assert run.log.examined == ()
+
+
+@pytest.mark.unit
+def test_a_detection_in_the_words_survives_refused_files(tmp_path: Path) -> None:
+    run = _Run(tmp_path)
+    _refusing(run, _FOUND)
+
+    scorecard = run.evaluate(_event(1, _stored(tmp_path), _unsaved(), text="send it"))
+
+    [detection] = scorecard.detections
+    assert "judge_media" not in (detection.evidence_data or {})
+    assert [r.detail for r in run.ledger.records] == [
+        "2 of 2 files not given to the judge: "
+        "1 has no saved file, 1 was in a request the provider refused"
+    ]
+    assert run.log.examined == ()
+
+
+@pytest.mark.unit
+def test_refused_files_leave_the_pre_filter_in_charge(tmp_path: Path) -> None:
+    run = _Run(tmp_path)
+    _refusing(run, _FOUND)
+
+    scorecard = run.evaluate(_event(1, _stored(tmp_path), text="hello"))
+
+    assert scorecard.detections == []
+    assert run.calls == 1
+    assert run.reasons == ["media_not_judged"]
+
+
+@pytest.mark.unit
+def test_a_failing_text_question_after_a_refusal_is_a_provider_error(tmp_path: Path) -> None:
+    run = _Run(tmp_path, error=_bad_request())
+
+    run.evaluate(_event(1, _stored(tmp_path), text="send it"))
+
+    assert run.calls == 2
+    assert run.reasons == ["provider_error"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "error",
+    [
+        exceptions.RateLimitError(message="slow down", model="m", llm_provider="p"),
+        exceptions.Timeout(message="slow", model="m", llm_provider="p"),
+        exceptions.AuthenticationError(message="who", model="m", llm_provider="p"),
+        exceptions.InternalServerError(message="broke", model="m", llm_provider="p"),
+        ConnectionError("no route"),
+    ],
+    ids=["rate_limit", "timeout", "auth", "server", "network"],
+)
+def test_other_failures_are_not_asked_again(tmp_path: Path, error: Exception) -> None:
+    run = _Run(tmp_path, error=error)
+
+    run.evaluate(_event(1, _stored(tmp_path), text="send it"))
+
+    assert run.calls == 1
+    assert run.reasons == ["provider_error"]
