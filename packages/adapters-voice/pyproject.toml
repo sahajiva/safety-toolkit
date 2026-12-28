@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "sahajiva-safety-toolkit-adapters-voice"
 version = "0.1.0a6"
-description = "Test voice agents with Safety Toolkit: in-process helpers for agent frameworks, starting with LiveKit Agents. Each framework is an extra."
+description = "Test voice agents with Safety Toolkit: helpers for LiveKit, OpenAI, Gemini, Claude and ElevenLabs agents. Each is an extra."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [
     { name = "Sahajiva Research Labs" },
 ]
-keywords = ["safety", "evaluation", "llm", "agents", "ai", "voice", "livekit"]
+keywords = ["safety", "evaluation", "llm", "agents", "ai", "voice", "livekit", "openai", "gemini", "claude", "elevenlabs"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

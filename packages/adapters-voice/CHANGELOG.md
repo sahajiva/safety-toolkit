@@ -14,3 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   replace the agent's own, its other tools run and are reported, a streaming
   speech recognizer hears spoken turns, and the agent's voice is kept. Needs the
   `[livekit]` extra. Tested with scripted models only, not with real providers.
+- `openai_agents.openai_realtime_agent` and `openai_pipeline_agent` run OpenAI
+  Agents SDK voice agents, speech to speech or through `VoicePipeline`. The SDK's
+  trace upload is off for their runs. Needs the `[openai]` extra.
+- `gemini_live.gemini_live_agent` runs agents built on the Gemini Live API. Needs
+  the `[gemini]` extra.
+- `claude.claude_agent` runs a tool loop on the Claude Messages API, with speech
+  transcribed before the model and synthesized after it. Needs the `[anthropic]`
+  extra.
+- `elevenlabs.elevenlabs_agent` tests an agent hosted on ElevenLabs over its
+  WebSocket API. Needs the `[elevenlabs]` extra.
+- All of these were tested only against scripted stand-ins, not real providers.
