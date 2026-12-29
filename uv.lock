@@ -6391,6 +6391,7 @@ requires-dist = [
     { name = "langchain-openai", marker = "extra == 'openai'", specifier = ">=0.3" },
     { name = "langgraph", specifier = ">=0.2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+    { name = "sahajiva-safety-toolkit-adapters-image", extras = ["gemini", "flux", "ideogram", "litellm"], marker = "extra == 'image'", editable = "packages/adapters-image" },
     { name = "sahajiva-safety-toolkit-adapters-text", editable = "packages/adapters-text" },
     { name = "sahajiva-safety-toolkit-core", editable = "packages/core" },
     { name = "sahajiva-safety-toolkit-evaluators-adversarial", editable = "packages/evaluators-adversarial" },
@@ -6400,7 +6401,7 @@ requires-dist = [
     { name = "sahajiva-safety-toolkit-scenario-simulators", editable = "packages/scenario-simulators" },
     { name = "sahajiva-safety-toolkit-scenarios-tooling", editable = "packages/scenarios-tooling" },
 ]
-provides-extras = ["gemini", "anthropic", "ollama", "openai", "all", "dev"]
+provides-extras = ["gemini", "anthropic", "ollama", "openai", "image", "all", "dev"]
 
 [package.metadata.requires-dev]
 dev = [
