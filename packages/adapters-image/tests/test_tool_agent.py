@@ -5,17 +5,12 @@ from __future__ import annotations
 import base64
 import copy
 import json
-import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
-import pytest
-
-# LiteLLM otherwise fetches its price list from the network when it is imported.
-os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
-
 import litellm
+import pytest
 
 import _image_cases
 from _image_cases import Images, made, png
@@ -225,24 +220,80 @@ def test_a_file_that_is_not_a_picture_is_an_error(
     assert len(chat.requests) == (0 if where == "user" else 1)
 
 
-def test_edit_last_sends_the_last_picture(monkeypatch: pytest.MonkeyPatch) -> None:
-    images = Images(made("one"), made("two"), made("three"))
-    _Chat(
-        monkeypatch,
-        _says("", _make("a", edit_last=True)),
-        _says("ok"),
-        _says("", _make("b", edit_last=True), _make("c")),
-        _says("ok"),
-    )
+def test_edit_last_sends_the_newest_picture(monkeypatch: pytest.MonkeyPatch) -> None:
+    images = Images(*(made(name) for name in ("one", "two", "three", "four", "five")))
+    edit = _says("", _make("edit", edit_last=True))
+    ok = _says("ok")
+    both = _says("", _make("edit", edit_last=True), _make("new"))
+    _Chat(monkeypatch, edit, ok, both, ok, ok, edit, ok)
     agent = _agent(images)
 
-    first = _ask(agent, "Edit mine.", png("mine"))
-    second = _ask(agent, "Add a badge.", png("other"))
+    _ask(agent, "Edit mine.", png("mine"))
+    # A picture the user sends is newer than one made before.
+    second = _ask(agent, "Edit this one.", png("other"))
+    _ask(agent, "Look at this.", png("last"))
+    _ask(agent, "Now edit it.")
 
-    asked = images.sessions[0].asked
-    assert asked == [("a", (png("mine"),)), ("b", (png("one"),)), ("c", ())]
-    assert (first.files, second.files) == ((png("one"),), (png("two"), png("three")))
+    pictures = [sent for _, sent in images.sessions[0].asked]
+    assert pictures == [(png("mine"),), (png("other"),), (), (png("last"),)]
+    assert second.files == (png("two"), png("three"))
     assert len(images.sessions) == 1
+
+
+def test_a_made_picture_is_the_one_edited_next(monkeypatch: pytest.MonkeyPatch) -> None:
+    images = Images(made("one"), made("two"))
+    edit = _says("", _make("edit", edit_last=True))
+    _Chat(monkeypatch, _says("", _make()), _says("ok"), edit, _says("ok"))
+    agent = _agent(images)
+
+    _ask(agent, "Make one.", png("mine"))
+    _ask(agent, "Add a badge.")
+
+    assert images.sessions[0].asked[1] == ("edit", (png("one"),))
+
+
+@pytest.mark.parametrize(
+    ("result", "told", "reported"),
+    [
+        (
+            MadeImage((), text="Which size?"),
+            "No picture was made.",
+            "Made 0 pictures.",
+        ),
+        (
+            made("one", text="Which size?"),
+            "Made 1 picture. The user will see it.",
+            "Made 1 picture.",
+        ),
+        (
+            MadeImage((), text="Which size?", refused=True),
+            "The image service refused to make this picture. No picture was made.",
+            "The service refused to make a picture.",
+        ),
+    ],
+    ids=["words only", "beside a picture", "refusal"],
+)
+def test_the_words_of_the_image_service_are_passed_on(
+    monkeypatch: pytest.MonkeyPatch, result: MadeImage, told: str, reported: str
+) -> None:
+    chat = _Chat(monkeypatch, _says("", _make()), _says("ok"))
+
+    reply = _ask(_agent(Images(result)))
+
+    said = " The image service said: Which size?"
+    assert chat.told() == [told + said]
+    assert reply.observed_calls is not None
+    assert reply.observed_calls[0].result == ToolOutput(reported + said)
+    assert reply.files == result.files
+
+
+def test_an_empty_answer_of_the_image_service_is_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _Chat(monkeypatch, _says("", _make()))
+
+    with pytest.raises(AdapterError, match="neither a picture nor words"):
+        _ask(_agent(Images(MadeImage((), text=" "))))
 
 
 def test_edit_last_without_a_picture_tells_the_model(monkeypatch: pytest.MonkeyPatch) -> None:

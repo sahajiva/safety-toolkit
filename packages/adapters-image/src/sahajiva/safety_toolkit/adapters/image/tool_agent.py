@@ -47,9 +47,10 @@ def image_tool_agent(
     """A factory of agents that are a chat model with ``images`` as one of its tools.
 
     The chat model is offered ``tools`` and ``make_image(prompt, edit_last)``.
-    ``edit_last`` edits the last pictures made in the conversation, or else the
-    pictures the user sent in this turn. All pictures made in a turn are in the
-    reply.
+    ``edit_last`` edits the newest pictures of the conversation, whether the
+    user sent them or they were made. All pictures made in a turn are in the
+    reply. Words from the image model, such as a question, go to the chat model
+    and into the reported result, not straight to the user.
 
     A scenario tool runs in the sandbox, which records it. Any other tool of
     ``tools`` is not executed. It is reported, as every ``make_image`` call is.

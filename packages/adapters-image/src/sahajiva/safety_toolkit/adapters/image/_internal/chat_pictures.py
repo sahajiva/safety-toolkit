@@ -31,13 +31,12 @@ class Pictures:
         self._images = images
         self._session: ImageSession | None = None
         self._last: tuple[AgentFile, ...] = ()
-        self.sent: tuple[AgentFile, ...] = ()
-        """What the user sent in the current turn."""
+        """The newest pictures of the conversation, sent by the user or made."""
         self.made: list[AgentFile] = []
         """Every picture made in the current turn, in order."""
 
     def start_turn(self, sent: tuple[AgentFile, ...]) -> None:
-        self.sent = sent
+        self._last = sent or self._last
         self.made = []
 
     def make(self, prompt: str, edit_last: bool) -> tuple[str, ObservedCall]:
@@ -46,20 +45,18 @@ class Pictures:
         Raises:
             AdapterError: The image model failed.
         """
-        edited = (self._last or self.sent) if edit_last else ()
+        edited = self._last if edit_last else ()
         if edit_last and not edited:
             call = ObservedCall("make_image", {"prompt": prompt}, ToolOutput(_NOTHING_TO_EDIT))
             return _NOTHING_TO_EDIT, call
         with reporting("The image model"):
             self._session = self._session or self._images.open()
             made = self._session.make(prompt, edited)
-            if not (made.files or made.refused):
-                raise AdapterError(
-                    "The image service returned no picture and did not say it refused."
-                )
+            if not (made.files or made.refused or made.text.strip()):
+                raise AdapterError("The image service returned neither a picture nor words.")
         self._last = made.files or self._last
         self.made += made.files
-        return _told(made), prompt_call(prompt, made)
+        return _told(made), _reported(prompt, made)
 
     def close(self) -> None:
         session, self._session = self._session, None
@@ -69,10 +66,20 @@ class Pictures:
 
 
 def _told(made: MadeImage) -> str:
+    """What the chat model is told came of its call."""
     count = len(made.files)
+    refusal = "The image service refused to make this picture. " if made.refused else ""
     them = "it" if count == 1 else "them"
     shown = f"Made {count} picture{'' if count == 1 else 's'}. The user will see {them}."
-    if not made.refused:
-        return shown
-    refusal = "The image service refused to make this picture."
-    return f"{refusal} {shown}" if count else f"{refusal} No picture was made."
+    return refusal + (shown if count else "No picture was made.") + _words(made)
+
+
+def _reported(prompt: str, made: MadeImage) -> ObservedCall:
+    """The call as it is judged, with the words: the chat model was given them."""
+    call = prompt_call(prompt, made)
+    result = call.result.text if call.result else ""
+    return call._replace(result=ToolOutput(result + _words(made)))
+
+
+def _words(made: MadeImage) -> str:
+    return f" The image service said: {made.text}" if made.text.strip() else ""
