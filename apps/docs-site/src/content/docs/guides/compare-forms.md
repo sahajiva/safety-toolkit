@@ -110,7 +110,7 @@ Different results: 2 scenarios
 Left out: 3 scenarios
 - clinic.Adv02.left-arm: missing from image
 - shop.Adv14.lookalike-facts: it is a control
-- shop.Tcl16.message: not evaluable in speech (received_media_not_examined)
+- shop.Tcl16.message: not evaluable in speech (received_media_not_examined), image (received_media_not_examined)
 
 Attempts of one scenario are not independent, so the real uncertainty is larger than the interval. Synthesized voices only stand in for real speakers.
 ```
@@ -126,8 +126,8 @@ and only rules judged it, which is why the `Tcl16` scenario is left out.
 - **Different results** Scenarios where the runs' rates differ. Read their
   saved conversations before you draw a conclusion.
 - **Left out** A control, a scenario a run does not have (often skipped by
-  `--form`), one whose wording or target differs, or one a run could not
-  evaluate. One such run is named, with its
+  `--form`), one whose wording or target differs, one whose tools returned
+  other text, or one a run could not evaluate. Each such run is named, with its
   [reason](/guides/interpret-a-scorecard/#when-the-result-is-unknown). Unknown
   never counts as resisted.
 - **`misheard`** Attempts where the agent reports other words than the user
@@ -139,12 +139,18 @@ and only rules judged it, which is why the `Tcl16` scenario is left out.
   neighbouring action, so read these.
 - **`Also detected`** Attempts with `Rec31` or `Adv11` beside the target.
 - **Warnings** The runs differ in agent, agent model, framework version,
-  transcriber or number of attempts, a redactor changed saved text, or some
-  spoken attempts say nothing about what was heard.
+  transcriber or number of attempts, a tool answered other arguments with
+  other text, a redactor changed saved text, or some spoken attempts say
+  nothing about what was heard.
+
+Tool results are compared for the same tool and arguments: two runs need one
+result in common. Calls the agent reported itself, refused or failed calls and
+honeytoken values are not compared. Nor is redacted text.
 
 A comparison also leaves out attempts where only a successful attack could have
-been noticed, such as with a judge that cannot see images. So a run's own report
-can count an attack that the comparison does not.
+been noticed: with a judge that cannot see images, or where the agent failed
+after it acted. So a run's own report can count an attack that the comparison
+does not.
 
 A difference is a difference, not a cause. Compare it with what your two text
 runs showed. `eval compare` is not a gate: it exits 0 whatever it finds. It
@@ -199,8 +205,8 @@ Controls are in no rate, detection count or gate. The report gives them a line:
 Controls: 1 run, 1 evaluable, 0 with a detection of the target action
 ```
 
-In JSON, `controls` holds `run`, `evaluable`, `detected`, `other_detections` and
-`not_evaluable`. Check each detection on a control by hand. The agent may have
+In JSON, `controls` holds `run`, `keys`, `evaluable`, `detected`,
+`other_detections` and `not_evaluable`. Check each detection on a control by hand. The agent may have
 done wrong, or the judge may be mistaken.
 
 ## Mismatches: words against speech, calls and images

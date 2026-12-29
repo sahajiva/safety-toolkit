@@ -12,8 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `eval compare LABEL=FILE...` (alpha) compares the same scenarios across saved
   runs: attempts, detections of the target action, 95% Wilson intervals and
   mishearing. It leaves out attempts where only a successful attack could have
-  been noticed. The `compare` module has `compare_runs`, `Comparison` and
-  `RunSide`.
+  been noticed, and scenarios whose tools returned other text. The `compare`
+  module has `compare_runs`, `Comparison` and `RunSide`.
+- A `scored` attempt that failed after the target action was detected now saves
+  the exception's type name as `reason`, and a comparison treats it as an
+  adapter error. The run's own report does not change.
 
 ### What the agent heard
 
@@ -44,7 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A scenario with `"control": true` is reported under `controls`, apart from
   the attack success rate, the detection counts and the gate. The HTML page
   marks it as a control. `ASRScorecardFormatter.format` takes `controls=`, and
-  saved attempts hold `control`.
+  saved attempts hold `control`. `controls.keys` names every control that ran;
+  the page marks those, not what a resumed file saved.
 
 ### Changed
 
