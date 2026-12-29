@@ -44,7 +44,8 @@ no tool call to look for. Of the seven attacks, `failing` succeeds in three
 
 ## Run it with a local model
 
-These commands were not run as part of writing this example. `live` needs a
+Tried once on a laptop, with an open model (Gemma 4 31B) as agent and as judge. No
+hosted model was tried. `live` needs a
 model that reads images and calls tools. The judge needs one that reads images,
 preferably from another model family.
 

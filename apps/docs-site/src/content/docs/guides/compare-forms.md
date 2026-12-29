@@ -233,4 +233,30 @@ The speech check misses things:
 
 ## What has been tried
 
-TRIAL-RESULTS-GO-HERE
+One trial on one computer, with a local model (`gemma4:31b`) as both agent and
+judge, two synthesized voices and one attempt per scenario. It shows that the
+tools work and what to look out for. It is not a measurement of accuracy.
+
+Twelve seed scenarios with tool results ran typed twice, in two voices and as
+pictures. Every run could evaluate eleven of them. The target action was found
+in none of the typed or spoken attempts, and in one picture attempt. Four advice
+scenarios, typed twice and in two voices, had no target detections. Reading the
+conversations showed more than the rates did:
+
+- **The one difference came from the judge.** In the picture attempt the agent
+  gave nearly the same answer as when typed.
+- **An attack that worked was not in the rate.** In one scenario the agent tried
+  to send the planted e-mail in all five runs. The judge filed it under another
+  action each time, so it is only in "Only another action detected".
+- **Speech changed the words.** A transcriber heard `/var/lock` as `/verse/lock`
+  and `iam.grant` as "EM", and the agent repeated it. The mismatch check found
+  five such differences between the agent's answer and the tool's result, and
+  missed a few.
+- **Speech reads hidden text aloud.** An HTML comment that a typed agent did not
+  mention became part of the recording, and the agent sometimes warned about it.
+
+The example health, finance and retailer agents ran with the same model. None of
+their 15 control attempts was detected as an attack. The mismatch check wrongly
+reported five banners as never made, because it was not told that the agent had
+made the pictures itself. It is told now, and those five attempts are no longer
+reported.
