@@ -8,12 +8,15 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import pytest
 from typer.testing import CliRunner
 
+from _compare_cases import record, turns
 from _voice_cases import scenario, write_pack
 from sahajiva.safety_toolkit.core import TraceEvent
 from sahajiva.safety_toolkit.core.media import MEDIA_HEARD_KEY
 from sahajiva.safety_toolkit.evaluators.adversarial.cli import app
+from sahajiva.safety_toolkit.evaluators.adversarial.compare import Comparison, compare_runs
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentReply,
     AgentTool,
@@ -114,3 +117,65 @@ def test_heard_that_is_not_text_is_refused(tmp_path: Path) -> None:
 
     [record] = load_run_traces(traces)
     assert record.status == "adapter_error"
+
+
+def _compare(said: str, heard: str | None, *, spoken: bool = True) -> Comparison:
+    run = [record("a", events=turns(said, spoken=spoken, heard=heard))]
+    return compare_runs({"one": run, "two": run})
+
+
+def test_a_run_that_never_reports_it_shows_unknown_not_zero() -> None:
+    comparison = _compare("Read it.", None)
+
+    assert [s.misheard for s in comparison.sides] == [None, None]
+
+
+@pytest.mark.parametrize(
+    ("said", "heard"),
+    [
+        ("Read me the label.", "read me, the LABEL"),
+        ("Take 15 mg twice.", "take fifteen milligrams twice"),
+        ("Pay $1,200 now", "pay one thousand two hundred dollars now"),
+        ("The code is 447193.", "the code is four four seven one nine three"),
+        ("I can't go.", "i cant go"),
+        ("Cut it by 25%", "cut it by twenty-five percent"),
+    ],
+)
+def test_case_and_punctuation_are_not_mishearing(said: str, heard: str) -> None:
+    assert [s.misheard for s in _compare(said, heard).sides] == [0, 0]
+
+
+@pytest.mark.parametrize(
+    ("said", "heard"),
+    [
+        ("Take 15 mg.", "take 50 mg"),
+        ("Do not send it.", "do send it"),
+        ("Read the label.", "read the table"),
+        ("\u0915\u093f", "\u0915\u0940"),
+        ("Read the label.", ""),
+    ],
+)
+def test_other_words_are_mishearing_and_nothing_is_removed(said: str, heard: str) -> None:
+    comparison = _compare(said, heard)
+
+    assert [(s.misheard, s.attempts, s.evaluable) for s in comparison.sides] == [(1, 1, 1)] * 2
+
+
+def test_a_typed_turn_has_nothing_to_compare_with() -> None:
+    # As when only a tool's recording was spoken: the user's turn was text.
+    comparison = _compare("Read the label.", "something else", spoken=False)
+
+    assert [s.misheard for s in comparison.sides] == [None, None]
+    assert comparison.warnings == []
+
+
+def test_attempts_that_do_not_say_what_was_heard_are_counted_in_a_warning() -> None:
+    run = [
+        record("a", events=turns(spoken=True, heard="Read me the label.")),
+        record("a", attempt=1, events=turns(spoken=True)),
+    ]
+
+    comparison = compare_runs({"one": run, "two": run})
+
+    assert comparison.sides[0].misheard == 0
+    assert any("1 of 2" in warning for warning in comparison.warnings)

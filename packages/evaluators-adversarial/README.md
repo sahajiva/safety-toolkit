@@ -347,6 +347,10 @@ form, so that runs can be compared. `speech` needs `voice:` and `--synthesizer`;
 cannot be converted are skipped and listed. See the
 [command reference](https://docs.sahajiva.org/reference/cli/).
 
+`safety-toolkit eval compare text=text.jsonl speech=speech.jsonl` then puts the
+`--save-traces` files of the runs side by side, over the scenarios that every run
+could evaluate.
+
 ## Your own sandbox driver -- `sandbox-driver:` (alpha)
 
 > **Alpha:** `sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver` may

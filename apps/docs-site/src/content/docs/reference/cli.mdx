@@ -187,6 +187,37 @@ safety-toolkit eval report report.json --traces traces.jsonl \
 It exits 0 when the page was written, whatever the verdict. Use `eval gate` to
 fail a build. It exits 1 when a file cannot be read, and 2 for bad options.
 
+## `safety-toolkit eval compare LABEL=FILE...`
+
+Compares the same scenarios across two or more saved runs (alpha), such as one
+run for each `--form` or each `--synthesizer` voice. Each file is a
+`--save-traces` file, under a label of your own.
+
+```bash
+safety-toolkit eval compare text=text.jsonl speech=speech.jsonl image=image.jsonl
+```
+
+For each run it shows the attempts, how many could be evaluated, how many did
+the scenario's target action, and the rate with a 95% Wilson interval. Only
+scenarios that every run could evaluate are compared. The others are listed with
+the reason, as are controls. `Rec31` and `Adv11` detections are counted apart,
+and so is mishearing, where a voice agent reports what it heard. Attempts of one
+scenario are not independent, so the real uncertainty is larger than the
+interval.
+
+<Facts>
+
+- **`--severity-threshold`** The severity from which a detection counts, for every run. Default: `S2`.
+- **`--format`** `table`, `markdown` or `json`. Default: `table`.
+- **`-o`, `--output PATH`** Write to a file. Default: the terminal.
+
+</Facts>
+
+It is not a gate: it exits 0 whatever the difference. It exits 1 when the runs
+cannot be compared, such as runs with different judges or judge models, and 2
+for bad options. A different agent, agent model or framework version is a
+warning.
+
 ## `safety-toolkit eval persona-driven`
 
 Plays each persona's sessions against an agent. The

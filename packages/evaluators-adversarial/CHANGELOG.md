@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Comparing runs
+
+- `eval compare LABEL=FILE...` (alpha) compares the same scenarios across saved
+  runs: attempts, detections of the target action, 95% Wilson intervals and
+  mishearing. The `compare` module has `compare_runs`, `Comparison` and
+  `RunSide`.
+
 ### What the agent heard
 
 - Optional `AgentReply.heard`, saved on the turn's first `agent_output` event.

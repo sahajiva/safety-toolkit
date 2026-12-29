@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import (
     MEDIA_HEARD_KEY,
@@ -52,7 +54,7 @@ def record_reply(
             "transcriber. Return the words it spoke in AgentReply.text."
         )
     items = keep_files(reply.files, store)
-    note = {} if reply.heard is None else {MEDIA_HEARD_KEY: reply.heard}
+    note: dict[str, Any] = {} if reply.heard is None else {MEDIA_HEARD_KEY: reply.heard}
     if not heard:
         recorder.add("agent", "agent_output", reply.text, items, has_text=bool(reply.text), **note)
         return

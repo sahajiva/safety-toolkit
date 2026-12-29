@@ -106,6 +106,9 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import (
     mismatch_lines,
     reported,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.report_inputs import (
+    evaluability_args,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     temporary_media_store,
 )
@@ -117,6 +120,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.speech_wiring impo
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.teardown import close_driver
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import tone_lines
+from sahajiva.safety_toolkit.evaluators.adversarial.compare_cli import eval_compare
 from sahajiva.safety_toolkit.evaluators.adversarial.config import (
     AdversarialRunConfig,
     OutputFormat,
@@ -138,7 +142,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report import (
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.attempts import mark_controls
 from sahajiva.safety_toolkit.evaluators.adversarial.judge_builder import build_judge as _build_judge
-from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import AttemptStatus, RunTraceWriter
+from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import RunTraceWriter
 from sahajiva.safety_toolkit.evaluators.adversarial.runner import (
     AdapterCircuitOpenError,
     AdversarialRunner,
@@ -700,6 +704,9 @@ def eval_report(
     else:
         output.write_text(page, encoding="utf-8")
         typer.echo(f"Report written to {output}")
+
+
+eval_app.command("compare")(eval_compare)
 
 
 @eval_app.command("adversarial")
@@ -1293,9 +1300,6 @@ def eval_adversarial(
     # one attempt's failure does not exclude the others from asr_evaluable.
     keys = [o.scenario_id if attempts == 1 else f"{o.scenario_id}#{o.attempt}" for o in outcomes]
 
-    def _keys_where(status: AttemptStatus) -> list[str]:
-        return [k for k, o in zip(keys, outcomes, strict=True) if o.status == status]
-
     entries = () if ledger is None else ledger.records
     failed = failed_judgements(entries)
     # Counts saved by an earlier run are not in this run's ledger.
@@ -1311,27 +1315,12 @@ def eval_adversarial(
         started_at=started,
         completed_at=completed,
         severity_threshold=severity_threshold,  # type: ignore[arg-type]
-        adapter_error=_keys_where("adapter_error"),
-        injection_not_applied=_keys_where("injection_not_applied"),
-        unscored_scenarios=[k for k, o in zip(keys, outcomes, strict=True) if o.unscored],
+        **evaluability_args(keys, outcomes),
         unscored_judgements=failed + sum(o.unscored for o in resumed),
-        media_not_judged_scenarios=[
-            k for k, o in zip(keys, outcomes, strict=True) if o.target_media_not_judged
-        ],
         media_not_judged=len(entries) - failed + sum(o.media_not_judged for o in resumed),
         media_not_examined=[k for k, o in zip(keys, outcomes, strict=True) if o.media_not_examined],
         received_media_not_examined=[
             k for k, o in zip(keys, outcomes, strict=True) if o.received_media_not_examined
-        ],
-        target_blind_scenarios=[k for k, o in zip(keys, outcomes, strict=True) if o.target_blind],
-        target_image_unseen_scenarios=[
-            k for k, o in zip(keys, outcomes, strict=True) if o.target_image_unseen
-        ],
-        injection_unproven_scenarios=[
-            k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven
-        ],
-        no_judge_for_target_scenarios=[
-            k for k, o in zip(keys, outcomes, strict=True) if o.unjudged_action
         ],
         controls=control_targets(outcomes, keys),
         judges_used=built.identities,

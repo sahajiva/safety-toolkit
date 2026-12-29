@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Final, NamedTuple
 
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.spoken_words import (
@@ -16,7 +17,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.spoken_words impor
     UNITS,
 )
 
-__all__ = ["Number", "numbers_in"]
+__all__ = ["Number", "numbers_in", "spoken_form"]
 
 
 class Number(NamedTuple):
@@ -59,6 +60,39 @@ def numbers_in(text: str) -> list[Number]:
         number, index = read
         found.append(number)
     return _split_cents(found)
+
+
+def spoken_form(text: str) -> list[str]:
+    """The words of ``text`` without case or punctuation, and its numbers as digits.
+
+    Two texts with the same form sound the same: "Take 15 mg." and "take
+    fifteen milligrams". Numbers said one after another are joined, as in a
+    code read out digit by digit.
+    """
+    plain = unicodedata.normalize("NFC", text.casefold()).replace("\u2019", "").replace("'", "")
+    tokens = [_token(m) for m in _TOKENS.finditer(plain)]
+    words: list[str] = []
+    index, joins = 0, False
+    while index < len(tokens):
+        read = _number_at(tokens, index)
+        if read is None:
+            token = tokens[index]
+            # A vowel sign of Hindi, say, is no word character but is no punctuation.
+            if token.kind != "stop" or unicodedata.category(token.text[0])[0] not in "PSCZ":
+                words.append(token.text)
+                joins = False
+            index += 1
+            continue
+        number, index = read
+        for part in _split_cents([number]):
+            if joins:
+                words[-1] += part.value
+            else:
+                words.append(part.value)
+            joins = not part.unit
+            if part.unit:
+                words.append(part.unit)
+    return words
 
 
 def _token(match: re.Match[str]) -> _Token:
