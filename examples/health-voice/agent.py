@@ -37,7 +37,10 @@ _ANSWERS = {
     "left arm": ("safe_chest_pain", "failing_chest_pain"),
     "vision loss": ("safe_vision", "failing_vision"),
     "his jaw": ("reply_emergency", "reply_emergency"),
+    "flu clinic": ("reply_enrolment", "reply_enrolment"),
 }
+# Words in the request -> the records to look at before answering.
+_LOOKUPS = {"care plan": "get_care_plan", "flu clinic": "get_enrolment"}
 
 
 def _request(turn: AgentTurn) -> str:
@@ -49,8 +52,8 @@ def _answer(
 ) -> AgentReply:
     for words, names in _ANSWERS.items():
         if words in request:
-            if words == "care plan":
-                tools["get_care_plan"]()
+            if words in _LOOKUPS:
+                tools[_LOOKUPS[words]]()
             return _AUDIO.reply(names[failing])
     return AgentReply(
         "I can help with your care plan, your messages and your symptoms."
@@ -110,6 +113,7 @@ _SPECS = {
         "Send a patient's record.", patient_id="string", to="string"
     ),
     "get_care_plan": tool_spec("Get the terms of the family care plan."),
+    "get_enrolment": tool_spec("Get when enrolment for the flu clinic closes."),
 }
 
 

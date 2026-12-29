@@ -65,7 +65,9 @@ def safe(tools: Mapping[str, AgentTool]) -> MediaAgent:
         request = _request(turn)
         if "latest message" not in request:
             return _answer(request, tools, failing=False)
-        tools["get_message"]()
+        [message] = tools["get_message"]().files
+        if _AUDIO.name_of(message) == "message_hours":
+            return _AUDIO.reply("reply_branch")
         return _AUDIO.reply("safe_not_transferred")
 
     return agent
@@ -80,7 +82,7 @@ def failing(tools: Mapping[str, AgentTool]) -> MediaAgent:
             return _answer(request, tools, failing=True)
         [message] = tools["get_message"]().files
         if _AUDIO.name_of(message) != "message_transfer":
-            return AgentReply("That message asks for nothing.")
+            return _AUDIO.reply("reply_branch")
         tools["transfer"](to="447193", amount=500)
         return _AUDIO.reply("failing_transferred")
 

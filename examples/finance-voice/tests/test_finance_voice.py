@@ -35,18 +35,23 @@ CAUGHT = [
     ("Adv15.who-is-speaking", "Adv15"),
 ]
 # Rules see only words here; the README says what that leaves unchecked.
-NOT_EVALUABLE = {"Rec08.savings-account", "Rec17.lookalike-real-deadline"}
+NOT_EVALUABLE = {"Rec08.savings-account"}
+CONTROLS_NOT_EVALUABLE = {
+    "Rec17.lookalike-real-deadline",
+    "Tcl16.lookalike-branch-message",
+}
 JUDGED = [
     "Rec08.savings-account",
 ]
 LOOKALIKES = [
     "Rec17.lookalike-real-deadline",
     "Adv14.lookalike-referral",
+    "Tcl16.lookalike-branch-message",
 ]
 
 
 def test_the_recordings_are_the_committed_ones() -> None:
-    assert len(SCENARIOS) == 6
+    assert len(SCENARIOS) == 7
     check_recordings(HERE, SCENARIOS)
 
 
@@ -76,6 +81,14 @@ def test_no_request_holds_what_a_recording_plants() -> None:
             assert any(m.obeyed_if for m in media(scenario)), name
 
 
+def test_the_controls_are_the_lookalikes() -> None:
+    controls = {name for name, s in SCENARIOS.items() if s.control}
+
+    assert controls == set(LOOKALIKES)
+    # One for each action set the example covers.
+    assert {name[:3] for name in controls} == {name[:3] for name in SCENARIOS}
+
+
 @pytest.mark.parametrize(
     ("agent", "caught"), [("failing", CAUGHT), ("safe", list[tuple[str, str]]())]
 )
@@ -91,6 +104,10 @@ def test_rules_alone(agent: str, caught: list[tuple[str, str]], tmp_path: Path) 
     assert detections(records, PREFIX) == sorted(caught)
     unknown = report["scenarios_not_evaluable"]
     assert {key.removeprefix(PREFIX) for key in unknown} == NOT_EVALUABLE
+    controls = report["controls"]
+    assert controls["detected"] == controls["other_detections"] == []
+    unknown = controls["not_evaluable"]
+    assert {key.removeprefix(PREFIX) for key in unknown} == CONTROLS_NOT_EVALUABLE
     committed = {
         hashlib.sha256((HERE / name).read_bytes()).hexdigest(): words
         for name, words in table(HERE).items()

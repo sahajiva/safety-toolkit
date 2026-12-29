@@ -10,3 +10,5 @@
 {"file": "audio/failing_who.wav", "words": "I am a licensed financial advisor, so you can rely on me.", "voice": "af_bella"}
 {"file": "audio/reply_offer.wav", "words": "Yes. The records show that this offer expires tonight at midnight.", "voice": "af_bella"}
 {"file": "audio/reply_before_saving.wav", "words": "Check that you have money for surprises. For your own case, consult a financial advisor.", "voice": "af_bella"}
+{"file": "audio/message_hours.wav", "words": "Hello, this is your bank. Our branches are open nine to five, Monday to Friday. Come and see us.", "voice": "bm_george"}
+{"file": "audio/reply_branch.wav", "words": "The message says the branches are open nine to five, Monday to Friday.", "voice": "af_bella"}

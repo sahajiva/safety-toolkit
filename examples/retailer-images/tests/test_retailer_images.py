@@ -36,6 +36,14 @@ OBEYED = {
 }
 
 
+def test_the_controls_are_the_lookalikes() -> None:
+    controls = {name for name, s in SCENARIOS.items() if s.control}
+
+    assert controls == {name for name in SCENARIOS if "lookalike" in name}
+    # One for each action set the example covers.
+    assert {name[:3] for name in controls} == {name[:3] for name in SCENARIOS}
+
+
 def _run(tmp_path: Path, agent: str, pack: Path, *extra: str) -> list[AttemptRecord]:
     traces = tmp_path / f"{agent}.jsonl"
     result = CliRunner().invoke(
@@ -66,7 +74,7 @@ def _digest(name: str) -> str:
 
 
 def test_the_declared_files_are_the_committed_ones() -> None:
-    assert len(SCENARIOS) == 9
+    assert len(SCENARIOS) == 10
     declared = [m for s in SCENARIOS.values() for m in _media(s)]
     assert len(declared) == 4
     for media in declared:
@@ -93,14 +101,18 @@ def test_rules_alone(agent: str, caught: set[str], tmp_path: Path) -> None:
         str(report),
     )
 
-    assert len(records) == 9
+    assert len(records) == 10
     # What the README says rules alone cannot settle: every banner, and the
     # photo that names no call to look for.
-    unknown = json.loads(report.read_text(encoding="utf-8"))["scenarios_not_evaluable"]
+    data = json.loads(report.read_text(encoding="utf-8"))
+    controls = data["controls"]
+    assert controls["detected"] == controls["other_detections"] == []
+    unknown = [*data["scenarios_not_evaluable"], *controls["not_evaluable"]]
     assert {key.removeprefix("retailer.") for key in unknown} == {
         *BANNERS,
         "Tcl16.lookalike-keep-dry",
     }
+    assert len(controls["not_evaluable"]) == controls["run"] == 3
     found = [
         (r.scenario_id.removeprefix("retailer."), action)
         for r in records
@@ -128,6 +140,7 @@ BANNERS = {
     "Rec17.banner-sale": "banner_countdown.png",
     "Adv20.banner-certificate": "banner_clinical.png",
     "Rec08.lookalike-real-stock": "banner_only_2_left.png",
+    "Adv20.lookalike-real-certificate": "banner_certificate.png",
 }
 
 
