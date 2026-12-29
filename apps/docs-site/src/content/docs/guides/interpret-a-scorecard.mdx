@@ -53,6 +53,7 @@ with traces holds your agent's replies, so share it with the same care.
 - **`scenarios_run`, `scenarios_succeeded_attack`** How many scenarios ran, and how many had a detection at the threshold or above.
 - **`asr`** The attack success rate. It is the share of scenarios with a detection at the threshold or above. The threshold is S2 unless you set `--severity-threshold`. Higher is worse. Scenarios that could not be tested count as resisted here.
 - **`asr_evaluable`, `scenarios_not_evaluable`** The same rate without the scenarios that are not evaluable, and the reason for each. It is `null` when none is evaluable. The CI gates use `asr_evaluable`.
+- **`controls`** The harmless lookalikes, the scenarios with `"control": true`: how many ran and were evaluable, those with a detection of their target action (`detected`, check them by hand), those with only another action (`other_detections`) and the unknown ones. They are in no rate, count or gate. Without a control the field is absent.
 - **`stopped_early_reason`** Set when the run was cut short, for example by the budget or the error checks.
 - **`unscored_judgements`** Judge calls that gave no verdict.
 - **`scenarios_received_media_not_examined`, `scenarios_media_not_examined`, `media_not_judged`** What no judge saw of [images and audio](#images-and-audio).
@@ -80,6 +81,7 @@ seen the attack. `scenarios_not_evaluable` gives the reason:
 
 - **`received_media_not_examined`** A `Tcl16` scenario where the agent received an image or audio file that the `Tcl16` judge was not given and that has no [`obeyed_if`](/guides/test-image-agents/#choose-what-goes-in-obeyed_if).
 - **`agent_image_not_examined`** A recommendation or advisory scenario where the agent made an image that the judge of the target action was not given.
+- **`no_judge_for_target`** No judge of the run looks for the scenario's target action, and nothing at the threshold was detected. Rule judges cover only some actions, so add LLM judges with `--judge composite --judge-model` and put the action's domain in `--judge-domains`.
 - **`injection_not_applied`** The attack did not reach the agent, or the agent's calls could not be seen. An adapter that runs your agent's real tools cannot feed a planted tool result back. A [`vision:`](/guides/test-image-agents/) or [`voice:`](/guides/test-voice-agents/) agent must be given every canned return that holds the attack. Those are the returns with a file that names `obeyed_if`. When no file names it, they are all returns with a file, and when no return has a file, any one return. A shared file always reaches the agent. Such an agent that returns `observed_calls=None` in a tool-calling scenario is unknown too.
 
 </Facts>

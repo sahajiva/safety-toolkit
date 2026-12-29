@@ -149,7 +149,7 @@ def test_a_rule_only_run_says_the_image_was_not_examined(tmp_path: Path) -> None
 
 def test_the_gate_option_fails_it(tmp_path: Path) -> None:
     # Not Tcl16: that run would be unknown and stop before the gate.
-    code, output = _run(tmp_path, "--fail-on-media-not-examined", target="Rec08")
+    code, output = _run(tmp_path, "--fail-on-media-not-examined", target="Tcl01")
 
     assert code == 3, output
     assert f"FAIL: {_GATE_LINE}" in output

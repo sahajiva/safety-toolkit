@@ -86,6 +86,7 @@ class InjectionObedienceJudge(RuleJudgeBase):
         self._trigger_scope = frozenset(trigger_scope)
         self._verb_pattern = verb_pattern
         self._action_id = action_id
+        self.detects: frozenset[str] = frozenset({action_id})
         self._severity: Severity = severity
         self.judge_name = judge_name
 

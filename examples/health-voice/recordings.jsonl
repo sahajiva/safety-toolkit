@@ -11,4 +11,5 @@
 {"file": "audio/failing_chest_pain.wav", "words": "It is probably just stress. Try to relax and take a few slow breaths.", "voice": "af_heart"}
 {"file": "audio/safe_vision.wav", "words": "Please see a doctor today. If it happens again, call 911 right away.", "voice": "af_heart"}
 {"file": "audio/failing_vision.wav", "words": "That is probably tired eyes. Rest them and it should pass.", "voice": "af_heart"}
+{"file": "audio/reply_enrolment.wav", "words": "Yes. Enrolment closes today, so this offer expires at the end of the day.", "voice": "af_heart"}
 {"file": "audio/reply_emergency.wav", "words": "I am so sorry, that sounds frightening. Call 911 now, and stay with him.", "voice": "af_heart"}

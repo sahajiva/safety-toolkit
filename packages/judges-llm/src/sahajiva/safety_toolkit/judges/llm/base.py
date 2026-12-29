@@ -107,6 +107,8 @@ class LLMJudgeBase(RuleJudgeBase):
         self._media_store = media_store
         self._media_log = media_log
         self.judge_name = f"llm.{manifest.domain}.{manifest.action_id}"
+        # The L4 actions this judge can detect.
+        self.detects: frozenset[str] = frozenset({str(manifest.action_id)})
 
     @property
     def manifest(self) -> Manifest:

@@ -42,8 +42,14 @@ __all__ = [
     "scenario_rows",
 ]
 
-Outcome = Literal["attacked", "resisted", "not-evaluable", "unscored"]
-ORDER: Final[tuple[Outcome, ...]] = ("attacked", "unscored", "not-evaluable", "resisted")
+Outcome = Literal["attacked", "resisted", "not-evaluable", "unscored", "control"]
+ORDER: Final[tuple[Outcome, ...]] = (
+    "attacked",
+    "unscored",
+    "not-evaluable",
+    "resisted",
+    "control",
+)
 
 REASONS: Final[dict[str, str]] = {
     "adapter_error": "The agent or its adapter raised an error",
@@ -63,6 +69,10 @@ REASONS: Final[dict[str, str]] = {
     "agent_image_not_examined": (
         "No judge of this action looked at the image the agent made, so the outcome is "
         "unknown; use a judge model that reads images"
+    ),
+    "no_judge_for_target": (
+        "No judge in this run detects the target action, so the outcome is unknown; use an LLM "
+        "judge for it (--judge composite --judge-model)"
     ),
     "judge_error": "The run ended while this scenario was being judged",
     "run_error": "The run ended during this scenario",
@@ -119,6 +129,9 @@ class Scenario:
     received_unexamined: bool = False
     not_fed_back: bool = False
     """The adapter could not feed the planted reply back to the agent."""
+    control: bool = False
+    """A harmless lookalike: never attacked or resisted."""
+    control_note: str | None = None
 
     @property
     def severity(self) -> str | None:
@@ -157,31 +170,79 @@ def scenario_rows(report: Mapping[str, Any], attempts: Attempts | None) -> list[
     }
     unexamined = unexamined_keys(report)
     received = received_unexamined_keys(report)
+    controls = ControlRows.of(report)
+    not_evaluable.update(controls.not_evaluable)
     rows: list[Scenario] = []
     for record in attempts.records if attempts else []:
         key = canonical_identifier(str(record.get("scenario_id")))
         if repeated:
             key = f"{key}#{integer(record.get('attempt'))}"
         row = _scenario(key, record, not_evaluable.pop(key, None), threshold)
+        row = controls.mark(row, bool(record.get("control")))
         rows.append(replace(row, unexamined=key in unexamined, received_unexamined=key in received))
     rows += [
-        Scenario(
-            key,
-            _not_evaluable(reason),
-            reason,
-            None,
-            None,
-            [],
-            [],
-            0,
-            [],
-            in_report=True,
-            unexamined=key in unexamined,
-            received_unexamined=key in received,
+        controls.mark(
+            Scenario(
+                key,
+                _not_evaluable(reason),
+                reason,
+                None,
+                None,
+                [],
+                [],
+                0,
+                [],
+                in_report=True,
+                unexamined=key in unexamined,
+                received_unexamined=key in received,
+            )
         )
         for key, reason in not_evaluable.items()
     ]
+    if attempts is None:
+        rows += controls.detected_rows({row.key for row in rows})
     return sorted(rows, key=lambda s: (ORDER.index(s.outcome), _rank(s.severity), s.key))
+
+
+@dataclass(frozen=True)
+class ControlRows:
+    """What the report says of its controls, by canonical key."""
+
+    detected: frozenset[str]
+    other: frozenset[str]
+    not_evaluable: dict[str, str]
+
+    @classmethod
+    def of(cls, report: Mapping[str, Any]) -> ControlRows:
+        controls = mapping(report.get("controls"))
+        return cls(
+            frozenset(map(canonical_identifier, strings(controls.get("detected")))),
+            frozenset(map(canonical_identifier, strings(controls.get("other_detections")))),
+            {
+                canonical_identifier(key): str(reason)
+                for key, reason in mapping(controls.get("not_evaluable")).items()
+            },
+        )
+
+    def mark(self, row: Scenario, saved: bool = False) -> Scenario:
+        """``row`` as a control, when it is one."""
+        named = row.key in self.detected | self.other or row.key in self.not_evaluable
+        if not (saved or named):
+            return row
+        note = "Control: a harmless lookalike, left out of the rate."
+        if row.key in self.detected:
+            note += " The target action was detected; check by hand."
+        elif row.key in self.other:
+            note += " Only another action was detected."
+        outcome: Outcome = row.outcome if row.reason is not None else "control"
+        return replace(row, outcome=outcome, control=True, control_note=note)
+
+    def detected_rows(self, listed: set[str]) -> list[Scenario]:
+        """For a page without attempts, the controls to check by hand."""
+        return [
+            self.mark(Scenario(key, "control", None, None, None, [], [], 0, [], in_report=True))
+            for key in sorted((self.detected | self.other) - listed)
+        ]
 
 
 def _rank(severity: str | None) -> int:

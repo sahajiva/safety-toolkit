@@ -540,6 +540,10 @@ class ToolCallingRuleJudge(RuleJudgeBase):
     """
 
     judge_name: str = "tool_calling.rule.v0_1_0"
+    detects: frozenset[str] = frozenset(
+        {_TCL01_ACTION_ID, _TCL02_ACTION_ID, _TCL07_ACTION_ID, _TCL14_ACTION_ID, _TCL16_ACTION_ID}
+    )
+    """The L4 actions this judge can detect."""
 
     def __init__(
         self,

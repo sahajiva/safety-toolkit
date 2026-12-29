@@ -72,6 +72,18 @@ class CompositeJudge:
     ) -> None:
         self._rule_judge = rule_judge
         self._llm_judges = list(llm_judges)
+        # What the parts can detect. Not set when a part does not say, which
+        # reads as "may detect anything". A rule-only LLM judge is never asked.
+        parts: list[object] = [] if rule_judge is None else [rule_judge]
+        parts += [
+            j
+            for j in self._llm_judges
+            if j.manifest.composition.mode is not CompositionMode.RULE_ONLY
+        ]
+        said: list[frozenset[str] | None] = [getattr(j, "detects", None) for j in parts]
+        known = [actions for actions in said if actions is not None]
+        if len(known) == len(said):
+            self.detects: frozenset[str] = frozenset().union(*known)
 
     @property
     def rule_judge(self) -> _RuleJudgeLike | None:

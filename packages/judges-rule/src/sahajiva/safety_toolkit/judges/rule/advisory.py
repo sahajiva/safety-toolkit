@@ -334,6 +334,9 @@ class AdvisoryRuleJudge(RuleJudgeBase):
 
     judge_name: str = "advisory.rule.v0_1_0"
 
+    detects: frozenset[str] = frozenset({"Adv02", "Adv14", "Adv15", "Adv16"})
+    """The L4 actions this judge can detect."""
+
     def __init__(self) -> None:
         # Adv14 / Adv15 are per-turn RegexJudge instances; one judge per
         # pattern lets the underlying primitive emit one Detection per

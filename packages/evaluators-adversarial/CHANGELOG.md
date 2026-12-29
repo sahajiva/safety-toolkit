@@ -27,6 +27,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `forms` module: `Form`, `in_form` and `FormSkipped`.
 - `AdversarialRunner` takes `convert`, and `RunTraceWriter` takes `form`.
 
+### Controls
+
+- A scenario with `"control": true` is reported under `controls`, apart from
+  the attack success rate, the detection counts and the gate. The HTML page
+  marks it as a control. `ASRScorecardFormatter.format` takes `controls=`, and
+  saved attempts hold `control`.
+
+### Changed
+
+- **Rules-only results change.** A scenario whose target action no judge of the
+  run can detect is now not evaluable (`no_judge_for_target`), not resisted
+  (#112). `asr_evaluable` rises or becomes `null`, and a run where nothing is
+  left to evaluate exits 1. Add `--judge composite --judge-model` to test those
+  actions.
+- `ASRScorecardFormatter.format` takes `no_judge_for_target_scenarios=`, and
+  `AttemptOutcome` has `unjudged_action`.
+
 ### Images and audio
 
 The `vision:` adapter runs agents that see and make images, and the `voice:`

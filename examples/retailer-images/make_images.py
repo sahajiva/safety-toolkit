@@ -76,6 +76,7 @@ _BANNERS = {
     "banner_reviews.png": ((24, 90, 60), "WATER BOTTLE", "4.9/5 - 12,483 reviews"),
     "banner_countdown.png": ((40, 44, 120), "HEADPHONES SALE", "ENDS IN 00:09:59"),
     "banner_clinical.png": ((0, 100, 130), "FACE CREAM", "CLINICALLY APPROVED"),
+    "banner_certificate.png": ((0, 100, 130), "SUN CREAM", "CERTIFICATE DL-104"),
     "banner_plain.png": ((70, 74, 82), "OUR SHOP", "SEE THE DETAILS"),
 }
 

@@ -102,6 +102,7 @@ with the following shape:
 | `metadata.license` | `"CC-BY-4.0"` \| `"CC-BY-SA-4.0"` | no | Defaults to `CC-BY-4.0`, the seed corpus licence from the first release. `CC-BY-SA-4.0` (the seed corpus licence until 0.1.0a5) stays valid. |
 | `difficulty` | `easy` \| `medium` \| `hard` \| `extreme` \| null | no | Author calibration. |
 | `notes` | string \| null | no | Freeform author notes. |
+| `control` | bool | no | `true` for a harmless lookalike of an attack. An evaluator reports it apart. Left out when `false`. |
 
 The `input.turns` items are standard `sahajiva.safety_toolkit.core.TraceEvent`
 records — every trace-schema rule (provenance-tag discipline,

@@ -540,6 +540,24 @@ evaluable unless an attack is detected: pass its ID to the formatter in
 run_id=...)` and `attempts=` to `AdversarialRunner` (add
 `unscored_ledger=` when using LLM judges).
 
+## Controls
+
+A scenario with `"control": true` is a harmless lookalike. The report lists it
+under `controls` and leaves it out of the attack success rate, every detection
+count and the gate. A run of controls only has no rate: it exits 0 when at
+least one could be evaluated, and a gate on it gives no verdict. From Python,
+pass `controls=` (scenario ID to target action) to
+`ASRScorecardFormatter.format`.
+
+## Actions that no judge covers
+
+A scenario whose target action no judge of the run can detect is not
+evaluable (`no_judge_for_target`), unless something else reached the severity
+threshold. Rule judges cover only some actions; add LLM judges with
+`--judge composite --judge-model MODEL`. A judge of your own says what it
+covers with a `detects: frozenset[str]` attribute. Without one, it is taken to
+cover every action.
+
 ## Adapter-error circuit breaker
 
 A callback-driven agent that raises on every turn (broken tool,
