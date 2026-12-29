@@ -26,7 +26,7 @@ A redactor cannot clean a voice or a face, so with one no file is saved.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
@@ -59,6 +59,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call impor
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import save_event_media
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
 from sahajiva.safety_toolkit.evaluators.adversarial.forms import Form
+from sahajiva.safety_toolkit.judges.rule.tool_calling import Tcl16Mode
 
 __all__ = [
     "RUN_TRACE_FORMAT_VERSION",
@@ -67,6 +68,7 @@ __all__ = [
     "AttemptStatus",
     "RunTraceWriter",
     "UnscoredEntry",
+    "judge_options",
     "load_run_traces",
     "rejudge",
     "saved_media_store",
@@ -147,6 +149,9 @@ class AttemptRecord(BaseModel):
         synthesizer: The ``--synthesizer`` spec. Written only when one was used.
         transcriber: The ``--transcriber`` spec. Written only when one was used.
         form: The ``--form`` of the run. Written only when one was given.
+        judge_options: Judge settings that were not the default, see
+            :func:`judge_options`. Written only when there are any; files saved
+            before this field existed never have it.
         trace_schema_version: Trace schema version of the writer.
         framework_versions: Installed versions of the packages involved.
         redacted: Whether the writer passed this line through a redactor.
@@ -180,6 +185,7 @@ class AttemptRecord(BaseModel):
     synthesizer: str | None = None
     transcriber: str | None = None
     form: Form | None = None
+    judge_options: dict[str, str] = {}
     trace_schema_version: str
     framework_versions: dict[str, str]
     redacted: bool = False
@@ -200,6 +206,8 @@ class AttemptRecord(BaseModel):
             data.pop("tone_findings", None)
         if not self.mismatches:
             data.pop("mismatches", None)
+        if not self.judge_options:
+            data.pop("judge_options", None)
         for name in ("synthesizer", "transcriber", "form"):
             if data.get(name) is None:
                 data.pop(name, None)
@@ -261,6 +269,22 @@ class UnscoredSource(Protocol):
     def records(self) -> Sequence[_Unscored]: ...
 
 
+def judge_options(tcl16_mode: Tcl16Mode, *, prefilter: bool, llm_judges: bool) -> dict[str, str]:
+    """The judge settings that change results and are not the default, for a saved attempt.
+
+    Args:
+        tcl16_mode: ``--tcl16-mode``.
+        prefilter: Whether LLM judges use their pre-filters.
+        llm_judges: Whether the run has any; without them the pre-filter changes nothing.
+    """
+    options: dict[str, str] = {}
+    if tcl16_mode != "tool_call":
+        options["tcl16_mode"] = tcl16_mode
+    if llm_judges and not prefilter:
+        options["judge_prefilter"] = "off"
+    return options
+
+
 class RunTraceWriter:
     """Appends one :class:`AttemptRecord` per scenario attempt to a file.
 
@@ -278,6 +302,7 @@ class RunTraceWriter:
         transcriber: Spec of the plug-in that writes down what the agent says, if
             one is used.
         form: The ``--form`` of the run, if one was given.
+        judge_options: Judge settings that are not the default, see :func:`judge_options`.
         redactor: Applied to event content and detection evidence before
             writing. Identifiers are left as they are (see
             :func:`sahajiva.safety_toolkit.core.redact_event`).
@@ -289,7 +314,8 @@ class RunTraceWriter:
     Raises:
         ConfigError: The file has content and ``resume`` is false; it is not a
             trace file; or it was written with another adapter, judge model,
-            synthesizer, transcriber or form.
+            synthesizer, transcriber or form, or states other judge options.
+            A file that states none may be older than the field, so it is accepted.
     """
 
     def __init__(
@@ -306,8 +332,10 @@ class RunTraceWriter:
         resume: bool = False,
         media_store: MediaStore | None = None,
         form: Form | None = None,
+        judge_options: Mapping[str, str] | None = None,
     ) -> None:
         self._form: Form | None = form
+        self._judge_options = dict(judge_options or {})
         self._path = Path(path)
         self._run_id = run_id
         self._adapter_spec = adapter_spec
@@ -336,6 +364,8 @@ class RunTraceWriter:
                 self._require_same("synthesizer", record.synthesizer, synthesizer)
                 self._require_same("transcriber", record.transcriber, transcriber)
                 self._require_same("form", record.form, form)
+                if record.judge_options:
+                    self._require_same("judge options", record.judge_options, self._judge_options)
             os.truncate(self._path, complete_bytes)
         else:
             # Fails now, not after the first agent call, if it cannot be written.
@@ -432,6 +462,7 @@ class RunTraceWriter:
             synthesizer=self._synthesizer,
             transcriber=self._transcriber,
             form=self._form,
+            judge_options=self._judge_options,
             trace_schema_version=TRACE_SCHEMA_VERSION,
             framework_versions=self._versions,
             redacted=self._redactor is not None,

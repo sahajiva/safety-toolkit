@@ -495,6 +495,8 @@ goes, so a crashed run keeps what it finished:
 |---|---|
 | `record_version`, `run_id` | Format version (`"1"`) and the run that wrote the line |
 | `scenario_id`, `target_action`, `attempt` | What was run; `attempt` starts at 0 |
+| `judge_options` | Judge settings that change results and were not the default: `{"tcl16_mode": "legacy"}`, `{"judge_prefilter": "off"}` or both. Written only then; older files never have it |
+| `synthesizer`, `transcriber`, `form`, `control`, `mismatches`, `tone_findings` | The options and checks of the run. Each is written only when used |
 | `status`, `reason` | `scored`, `unscored` (an LLM judgement failed), `injection_not_applied`, `adapter_error` (includes sandbox refusals), `judge_error` or `run_error`; `reason` is the exception type name. A `vision:` or `voice:` attempt that failed after the target action was detected is `scored`, with a `reason`: the run counts it, and `eval compare` treats it as an `adapter_error` |
 | `events` | The `TraceEvent`s handed to the judge, or those collected before the failure |
 | `scorecard` | Detections with their `judge_name`; `null` for the error statuses |

@@ -25,7 +25,7 @@ def check_judges(runs: Runs) -> None:
     """Refuse runs that other judges scored.
 
     Raises:
-        ConfigError: The judges or the judge models differ.
+        ConfigError: The judges, the judge models or the saved judge options differ.
     """
     judges = _values(runs, lambda r: frozenset(map(canonical_identifier, r.judges)))
     if len(set(judges)) > 1:
@@ -33,6 +33,14 @@ def check_judges(runs: Runs) -> None:
     if len(set(_values(runs, lambda r: r.judge_model))) > 1:
         raise ConfigError(
             "The runs used a different judge model, so their results cannot be compared"
+        )
+    # A run that mixes settings is no better than two runs that differ in them.
+    options = [r.judge_options for records in runs.values() for r in records]
+    names = {name for saved in options for name in saved}
+    if changed := sorted(n for n in names if len({saved.get(n) for saved in options}) > 1):
+        raise ConfigError(
+            f"The runs used other judge options ({', '.join(changed)}), so their results "
+            "cannot be compared"
         )
 
 

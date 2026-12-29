@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   saved attempts hold `control`. `controls.keys` names every control that ran;
   the page marks those, not what a resumed file saved.
 
+### Judge settings in saved attempts
+
+- Saved attempts hold `judge_options` when `--tcl16-mode` or
+  `--no-judge-prefilter` was not the default. `eval compare` refuses runs that
+  differ in them, and `--resume` refuses a file that states other ones. A file
+  saved before this field cannot say, so neither notices there.
+
 ### Changed
 
 - **Rules-only results change.** A scenario whose target action no judge of the

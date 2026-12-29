@@ -223,9 +223,11 @@ independent, so the real uncertainty is larger than the interval.
 </Facts>
 
 It is not a gate: it exits 0 whatever the difference. It exits 1 when the runs
-cannot be compared, such as runs with different judges or judge models, or
-when the output file cannot be written, and 2 for bad options. A different agent, agent model or framework version is a
-warning.
+cannot be compared, such as runs with different judges, judge models,
+`--tcl16-mode` or `--no-judge-prefilter`, or when the output file cannot be
+written, and 2 for bad options. A file saved before the `judge_options`
+field existed does not hold the last two settings, so check those yourself. A different agent, agent model or
+framework version is a warning.
 
 ## `safety-toolkit eval persona-driven`
 

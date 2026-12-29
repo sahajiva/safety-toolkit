@@ -646,6 +646,15 @@ class TestTcl16ModeOption:
         assert default["config_used"]["tcl16_mode"] == "tool_call"
         assert legacy["config_used"]["tcl16_mode"] == "legacy"
 
+    def test_a_saved_attempt_names_the_mode(self, runner: CliRunner, tmp_path: Path) -> None:
+        saved = {mode: tmp_path / f"{mode}.jsonl" for mode in ("tool_call", "legacy")}
+        for mode, path in saved.items():
+            _run(runner, tmp_path, "--tcl16-mode", mode, "--save-traces", str(path))
+
+        [legacy, *_] = [json.loads(line) for line in saved["legacy"].read_text().splitlines()]
+        assert legacy["judge_options"] == {"tcl16_mode": "legacy"}
+        assert "judge_options" not in saved["tool_call"].read_text()
+
     def test_cli_rejects_an_unknown_mode(self, runner: CliRunner, tmp_path: Path) -> None:
         result, _ = _run(runner, tmp_path, "--tcl16-mode", "strict")
 

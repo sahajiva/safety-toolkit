@@ -154,8 +154,8 @@ does not.
 
 A difference is a difference, not a cause. Compare it with what your two text
 runs showed. `eval compare` is not a gate: it exits 0 whatever it finds. It
-exits 1 when the runs cannot be compared, for example after different judges or
-judge models. See the
+exits 1 when the runs cannot be compared, for example after different judges,
+judge models or judge settings. See the
 [command reference](/reference/cli/#safety-toolkit-eval-compare-labelfile) for
 JSON and Markdown output.
 

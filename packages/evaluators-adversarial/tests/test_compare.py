@@ -247,3 +247,21 @@ def test_an_attempt_with_only_another_action_is_counted_apart_and_shown() -> Non
     shown = table(comparison)
     assert "Only another action detected, text: 1 attempt(s)" in shown
     assert "Only another action detected, speech" not in shown
+
+
+@pytest.mark.parametrize(
+    "options", [{"tcl16_mode": "legacy"}, {"judge_prefilter": "off"}], ids=["mode", "prefilter"]
+)
+def test_runs_judged_with_other_settings_are_refused(options: dict[str, str]) -> None:
+    with pytest.raises(ConfigError, match=next(iter(options))):
+        _compare([record("a")], [record("a", judge_options=options)])
+
+    same = [record("a", judge_options=options)]
+    assert _compare(same, same).scenarios_compared == ["a"]
+
+
+def test_a_run_that_mixes_judge_settings_is_refused() -> None:
+    mixed = [record("a"), record("b", judge_options={"tcl16_mode": "legacy"})]
+
+    with pytest.raises(ConfigError, match="tcl16_mode"):
+        _compare(mixed, mixed)

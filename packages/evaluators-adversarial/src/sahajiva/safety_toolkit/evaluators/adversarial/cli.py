@@ -141,7 +141,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report import (
     render_html,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.judge_builder import build_judge as _build_judge
-from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import RunTraceWriter
+from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import RunTraceWriter, judge_options
 from sahajiva.safety_toolkit.evaluators.adversarial.runner import (
     AdapterCircuitOpenError,
     AdversarialRunner,
@@ -1215,6 +1215,11 @@ def eval_adversarial(
                     synthesizer=synthesizer,
                     transcriber=transcriber,
                     form=chosen_form,
+                    judge_options=judge_options(
+                        config.tcl16_mode,
+                        prefilter=judge_prefilter,
+                        llm_judges=bool(built.llm_judges),
+                    ),
                     resume=resume,
                     media_store=media_store,
                 )
