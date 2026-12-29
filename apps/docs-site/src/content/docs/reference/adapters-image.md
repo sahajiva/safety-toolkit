@@ -35,6 +35,9 @@ agent helper returns a factory for `--adapter vision:<module>:<name>`.
 - **`ideogram.ideogram_images(model="ideogram-4-6", *, api_key=None, timeout=300, options=None)`** An Ideogram model.
 - **`litellm_images.litellm_images(model, *, api_base=None, options=None)`** Other services, and servers with OpenAI's image endpoints.
 
+The helpers take no speech and work with `vision:` only. No helper repeats a
+failed request on its own, unless `options` or your own client says so.
+
 The last four return an `ImageModel`, for `image_agent` or `image_tool_agent`.
 You can write your own: its `open()` returns a session for one scenario, whose
 `make(prompt, pictures)` returns a `MadeImage`.
@@ -47,8 +50,13 @@ through `litellm_images`. Any other failure is an `AdapterError`, and the agent
 takes no further turn.
 
 With `api_base`, `litellm_images` takes no key from the environment. The model
-has to start with `openai/`, `hosted_vllm/` or `litellm_proxy/`. The `litellm`
-extra needs LiteLLM 1.112 or newer.
+has to start with `openai/`, `hosted_vllm/` or `litellm_proxy/`. The same holds
+for the key of an OpenAI-style chat model of `image_tool_agent` with `api_base`
+or `base_url` in `options`. The `litellm` extra needs LiteLLM 1.112 or newer.
+
+`gemini_images` reads `GEMINI_API_KEY` only. For Vertex AI, pass `client=`.
+`flux_images` takes FLUX.2, FLUX 3 image and FLUX 3.1 image models only. Reach
+others through `litellm_images`.
 
 Requests to a hosted service cost money, and the judge budget does not limit
 them. `openai_image_agent` leaves the responses stored at OpenAI.

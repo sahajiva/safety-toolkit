@@ -77,7 +77,9 @@ export SAFETY_TOOLKIT_DEMO_IMAGE_MODEL=flux:flux-2-pro
 export BFL_API_KEY=...
 ```
 
-Then run the `live` command above.
+Then run the `live` command above. `flux:` takes FLUX.2, FLUX 3 image and FLUX
+3.1 image models. Name other FLUX models with `litellm:`. `gemini:` reads
+`GEMINI_API_KEY` only. A failed request is not repeated.
 
 | Value | Key |
 |---|---|

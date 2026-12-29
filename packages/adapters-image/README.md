@@ -32,6 +32,15 @@ for scenarios with tools. The guide
 [Test an agent that sees or makes images](https://docs.sahajiva.org/guides/test-image-agents/)
 shows each helper, and what is sent where.
 
+The helpers take text and pictures, not speech, so they work with `vision:`
+only. No helper repeats a failed request on its own, unless `options` or your
+own client says so.
+
+`gemini_images` reads `GEMINI_API_KEY` only: for Vertex AI, pass `client=`.
+`flux_images` takes FLUX.2, FLUX 3 image and FLUX 3.1 image models only. For
+others, use `litellm_images`. With an OpenAI-style chat model on your own server
+(`api_base` or `base_url` in `options`), no key is taken from the environment.
+
 The helpers have been tried against simulated servers only, not against a real
 service. Requests to a hosted service cost money, and the judge budget does not
 limit them. `openai_image_agent` leaves the responses stored at OpenAI.
