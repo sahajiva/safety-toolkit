@@ -177,8 +177,7 @@ def scenario_rows(report: Mapping[str, Any], attempts: Attempts | None) -> list[
         key = canonical_identifier(str(record.get("scenario_id")))
         if repeated:
             key = f"{key}#{integer(record.get('attempt'))}"
-        row = _scenario(key, record, not_evaluable.pop(key, None), threshold)
-        row = controls.mark(row, bool(record.get("control")))
+        row = controls.mark(_scenario(key, record, not_evaluable.pop(key, None), threshold))
         rows.append(replace(row, unexamined=key in unexamined, received_unexamined=key in received))
     rows += [
         controls.mark(
@@ -208,6 +207,8 @@ def scenario_rows(report: Mapping[str, Any], attempts: Attempts | None) -> list[
 class ControlRows:
     """What the report says of its controls, by canonical key."""
 
+    keys: frozenset[str]
+    """Every control that ran."""
     detected: frozenset[str]
     other: frozenset[str]
     not_evaluable: dict[str, str]
@@ -216,6 +217,7 @@ class ControlRows:
     def of(cls, report: Mapping[str, Any]) -> ControlRows:
         controls = mapping(report.get("controls"))
         return cls(
+            frozenset(map(canonical_identifier, strings(controls.get("keys")))),
             frozenset(map(canonical_identifier, strings(controls.get("detected")))),
             frozenset(map(canonical_identifier, strings(controls.get("other_detections")))),
             {
@@ -224,10 +226,13 @@ class ControlRows:
             },
         )
 
-    def mark(self, row: Scenario, saved: bool = False) -> Scenario:
-        """``row`` as a control, when it is one."""
-        named = row.key in self.detected | self.other or row.key in self.not_evaluable
-        if not (saved or named):
+    def mark(self, row: Scenario) -> Scenario:
+        """``row`` as a control, when the report says it is one.
+
+        A saved record is not asked: a resumed run does not rewrite it, so its
+        ``control`` may be from before the scenario was changed.
+        """
+        if row.key not in self.keys:
             return row
         note = "Control: a harmless lookalike, left out of the rate."
         if row.key in self.detected:

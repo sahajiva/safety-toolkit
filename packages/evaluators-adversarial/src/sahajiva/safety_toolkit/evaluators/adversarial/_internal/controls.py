@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from sahajiva.safety_toolkit.core import Scorecard, Severity
 from sahajiva.safety_toolkit.core.registry import canonical_code
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import quoted
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import AttemptOutcome
 
 if TYPE_CHECKING:
@@ -55,10 +56,9 @@ def control_lines(summary: ControlSummary | None) -> list[str]:
         f"{len(summary.detected)} with a detection of the target action"
     )
     if summary.detected:
-        line += f" (check by hand: {', '.join(summary.detected)})"
+        line += f" (check by hand: {', '.join(map(quoted, summary.detected))})"
     lines = [line]
     if summary.other_detections:
-        lines.append(
-            f"**Controls with only another action detected:** {', '.join(summary.other_detections)}"
-        )
+        others = ", ".join(map(quoted, summary.other_detections))
+        lines.append(f"**Controls with only another action detected:** {others}")
     return lines

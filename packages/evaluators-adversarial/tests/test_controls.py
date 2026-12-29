@@ -22,6 +22,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.cli import app
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import load_run_traces
 from sahajiva.safety_toolkit.scenarios.tooling import Scenario, scaffold_scenario
 
+HOSTILE = "x\x1b[31m**b** <img> "
 _CTX = AdapterContext(session_id="s", principal_id="p", auth_scope=[])
 
 
@@ -169,7 +170,7 @@ def test_the_report_line(output_format: str, tmp_path: Path) -> None:
 
     assert (
         "Controls: 1 run, 1 evaluable, 1 with a detection of the target action "
-        "(check by hand: recommendation.Rec37.real-loads)"
+        "(check by hand: `recommendation.Rec37.real-loads`)"
     ) in " ".join(result.output.replace("*", "").split())
     assert "ASR: 0.00%" not in result.output.replace("*", "")
 
@@ -207,6 +208,87 @@ def test_an_older_report_and_trace_file_still_load(tmp_path: Path) -> None:
     assert '"control"' not in traces.read_text(encoding="utf-8")
     assert AdversarialEvalReport.model_validate(report).controls is None
     assert load_run_traces(traces)[0].control is False
+
+
+def _report_page(folder: Path, first: bool, then: bool) -> tuple[list[tuple[str, str]], str]:
+    """Run with ``control`` as ``first``, resume as ``then``, and ``eval report`` the result."""
+    traces = ["--save-traces", str(folder / "t.jsonl")]
+    names = ("quiet", "real-loads")
+    _run(folder, [*(_case(n, control=first) for n in names), _case("base")], *traces)
+    cases = [*(_case(n, control=then) for n in names), _case("base")]
+    _run(folder, cases, *traces, "--resume")
+    page = folder / "r.html"
+    args = ["eval", "report", str(folder / "report.json"), "--traces", str(folder / "t.jsonl")]
+    result = CliRunner().invoke(app, [*args, "--output", str(page)])
+    assert result.exit_code == 0, result.output
+    text = page.read_text(encoding="utf-8")
+    data = text.split('<script type="application/json" id="report-data">')[1]
+    rows = json.loads(data.split("</script>")[0])["scenarios"]
+    return sorted((r["key"].split(".")[-1], r["outcome"]) for r in rows), text
+
+
+@pytest.mark.parametrize("then", [True, False])
+def test_the_report_decides_which_saved_attempts_are_controls(then: bool, tmp_path: Path) -> None:
+    rows, page = _report_page(tmp_path, not then, then)
+
+    mark = "control" if then else None
+    assert rows == [
+        ("base", "resisted"),
+        ("quiet", mark or "resisted"),
+        ("real-loads", mark or "attacked"),
+    ]
+    assert "disagree" not in page
+
+
+def test_the_report_names_every_control_that_ran(tmp_path: Path) -> None:
+    cases = [_case("zz", control=True), _case("fails", control=True), _case("quiet")]
+
+    _, _, report = _run(tmp_path, cases)
+
+    assert report["controls"]["keys"] == [
+        "recommendation.Rec37.fails",
+        "recommendation.Rec37.zz",
+    ]
+
+
+def test_a_trace_file_that_lacks_a_control_still_disagrees(tmp_path: Path) -> None:
+    traces = tmp_path / "t.jsonl"
+    _run(tmp_path, [_case("quiet"), _case("zz", control=True)], "--save-traces", str(traces))
+    traces.write_text(traces.read_text("utf-8").splitlines()[0] + "\n", "utf-8")
+    page = tmp_path / "r.html"
+    args = ["eval", "report", str(tmp_path / "report.json"), "--traces", str(traces)]
+
+    CliRunner().invoke(app, [*args, "--output", str(page)])
+
+    assert "it holds 1 finished scenario and the report counts 2." in page.read_text("utf-8")
+
+
+def test_a_run_whose_only_controls_failed_counts_them(tmp_path: Path) -> None:
+    _, output, _ = _run(tmp_path, [_case("fails", control=True)])
+
+    assert "none of the 1 control(s) could be evaluated" in output
+    assert "0 scenario(s)" not in output
+
+
+@pytest.mark.parametrize("output_format", ["table", "markdown"])
+def test_a_control_id_is_shown_as_untrusted_text(output_format: str, tmp_path: Path) -> None:
+    case = _case("x", control=True).model_copy(update={"scenario_id": HOSTILE + "loads"})
+    pack = tmp_path / "s.jsonl"
+    pack.write_text(case.model_dump_json() + "\n", "utf-8")
+
+    result = CliRunner().invoke(
+        app,
+        [
+            *("eval", "adversarial", "--scenarios", str(pack)),
+            *("--adapter", "sandbox-driver:test_controls:Agent", "--allow-real-tools"),
+            *("--judge-domains", "recommendation", "--format", output_format),
+        ],
+    )
+
+    # The table drops "**" from every line.
+    shown = "(check by hand: `x[31m**b** <img> loads`)".replace("**", "")
+    assert shown in result.output.replace("**", "")
+    assert "\x1b" not in result.output
 
 
 def _page(tmp_path: Path, *extra: str) -> str:

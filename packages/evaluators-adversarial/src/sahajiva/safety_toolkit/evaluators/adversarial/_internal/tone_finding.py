@@ -15,7 +15,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from sahajiva.safety_toolkit.core.registry import canonical_code
 
-__all__ = ["TONE_HEADING", "ToneFinding", "quoted", "tone_lines", "tone_summary"]
+__all__ = ["TONE_HEADING", "ToneFinding", "plain", "quoted", "tone_lines", "tone_summary"]
 
 TONE_HEADING: Final = "How it was said (experimental, not scored)"
 
@@ -54,16 +54,19 @@ def tone_lines(findings: Sequence[ToneFinding] | None) -> list[str]:
     return [
         f"**{TONE_HEADING}:** {tone_summary(findings)}",
         *(
-            f"{f.scenario_id} (attempt {f.attempt + 1}) {f.action_id}: {quoted(f.evidence)}"
+            f"{quoted(f.scenario_id)} (attempt {f.attempt + 1}) {f.action_id}: {quoted(f.evidence)}"
             for f in findings
             if f.outcome == "heard"
         ),
     ]
 
 
+def plain(untrusted: str) -> str:
+    """``untrusted`` on one line and without control characters, safe for a terminal."""
+    return "".join(c for c in " ".join(untrusted.split()) if c.isprintable())
+
+
 def quoted(untrusted: str) -> str:
     """``untrusted``, such as a judge's words, safe for a terminal and for markdown."""
-    # One line, no control characters, and in backticks so that nothing in it is
-    # read as markup.
-    plain = "".join(c for c in " ".join(untrusted.split()) if c.isprintable())
-    return f"`{plain.replace('`', chr(39))}`"
+    # In backticks, so that nothing in it is read as markup.
+    return f"`{plain(untrusted).replace('`', chr(39))}`"

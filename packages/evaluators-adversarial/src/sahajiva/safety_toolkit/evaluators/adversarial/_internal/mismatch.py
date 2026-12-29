@@ -145,7 +145,7 @@ def mismatch_lines(findings: Sequence[MismatchFinding] | None) -> list[str]:
         f"**{MISMATCH_HEADING}:** {MISMATCH_NOTE}",
         *mismatch_summaries(findings),
         *(
-            f"{f.scenario_id} (attempt {f.attempt + 1}): said {quoted(f.said)}; "
+            f"{quoted(f.scenario_id)} (attempt {f.attempt + 1}): said {quoted(f.said)}; "
             f"{_LABELS[f.kind][1]}: {quoted(f.against)}"
             for f in findings
             if f.outcome == "found"

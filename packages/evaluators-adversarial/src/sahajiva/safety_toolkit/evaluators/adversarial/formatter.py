@@ -206,6 +206,7 @@ class ControlSummary(BaseModel):
 
     Attributes:
         run: Control attempts.
+        keys: The key of each, keyed as in ``scenarios_not_evaluable``.
         evaluable: Those whose outcome is known.
         detected: Keys with the target action at the threshold or above.
         other_detections: Keys with only another action at the threshold.
@@ -215,6 +216,7 @@ class ControlSummary(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     run: int
+    keys: list[str]
     evaluable: int
     detected: list[str]
     other_detections: list[str]
@@ -601,6 +603,7 @@ class ASRScorecardFormatter:
             detected, other = detected_apart(control_cards, targets, threshold_set)
             summary = ControlSummary(
                 run=len(control_cards),
+                keys=sorted(str(card.scenario_id) for card in control_cards),
                 evaluable=len(control_cards) - len(control_unknown),
                 detected=detected,
                 other_detections=other,

@@ -140,7 +140,6 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report import (
     load_attempts,
     render_html,
 )
-from sahajiva.safety_toolkit.evaluators.adversarial.html_report.attempts import mark_controls
 from sahajiva.safety_toolkit.evaluators.adversarial.judge_builder import build_judge as _build_judge
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import RunTraceWriter
 from sahajiva.safety_toolkit.evaluators.adversarial.runner import (
@@ -1358,11 +1357,10 @@ def eval_adversarial(
         rendered = render_html(
             data,
             gate=_evaluate_gate(data, gate_settings),
-            attempts=mark_controls(
+            attempts=(
                 attempts_from_run(outcomes, scorecards)
                 if save_traces is None
-                else load_attempts(save_traces, run_id),
-                outcomes,
+                else load_attempts(save_traces, run_id)
             ),
             baseline=gate_settings.baseline,
             notices=(
@@ -1393,8 +1391,11 @@ def eval_adversarial(
     if runner.driver_close_error is not None:
         raise typer.Exit(code=1)
     if _nothing_evaluated(report):
+        ran = f"{report.scenarios_run} scenario(s)"
+        if not report.scenarios_run and report.controls:
+            ran = f"{report.controls.run} control(s)"
         typer.echo(
-            f"ERROR: none of the {report.scenarios_run} scenario(s) could be evaluated, "
+            f"ERROR: none of the {ran} could be evaluated, "
             "so there is no attack success rate. See the warnings above.",
             err=True,
         )

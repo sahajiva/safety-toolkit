@@ -44,7 +44,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.scenarios import
     scenario_rows,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.tone import tone_section
-from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import mapping
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import integer, mapping
 
 __all__ = ["Attempts", "attempts_from_run", "load_attempts", "render_html"]
 
@@ -81,11 +81,13 @@ def render_html(
     scenarios = scenario_rows(report, attempts)
     problems = [*notices, *(attempts.problems if attempts else ())]
     finished = sum(scenario.in_report for scenario in scenarios)
-    if attempts is not None and attempts.has_traces and finished != outcomes.run:
+    # Controls are in no rate, but the trace file holds them.
+    counted = outcomes.run + integer(mapping(report.get("controls")).get("run"))
+    if attempts is not None and attempts.has_traces and finished != counted:
         problems.append(
             "The trace file and the report disagree: it holds "
             f"{plural(finished, 'finished scenario')} and the report counts "
-            f"{outcomes.run}. The numbers come from the report."
+            f"{counted}. The numbers come from the report."
         )
     has_traces = attempts is not None and attempts.has_traces
     listed = attempts is not None and bool(attempts.records)

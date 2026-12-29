@@ -12,6 +12,7 @@ import typer
 from sahajiva.safety_toolkit.core.errors import ConfigError
 from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.draw_text import require_pillow
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import plain
 from sahajiva.safety_toolkit.evaluators.adversarial.forms import (
     Form,
     FormSkipped,
@@ -53,7 +54,8 @@ class FormRun:
                 yield scenario
                 continue
             self.skipped[scenario.scenario_id] = reason
-            typer.echo(f"WARN: not run as {self.form}: {scenario.scenario_id}: {reason}.", err=True)
+            shown = f"{plain(scenario.scenario_id)}: {plain(reason)}"
+            typer.echo(f"WARN: not run as {self.form}: {shown}.", err=True)
 
     def convert(self, scenario: Scenario) -> Scenario:
         """A scenario from :meth:`keep`, in this form.
