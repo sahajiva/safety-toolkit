@@ -87,7 +87,8 @@ Then run the `live` command above.
 | `litellm:<provider>/<model>` | what LiteLLM reads for that provider |
 
 For a server on your computer that offers OpenAI's image endpoints, use
-`litellm:` and give its address. It needs no key.
+`litellm:` and give its address. The model then has to start with `openai/`,
+`hosted_vllm/` or `litellm_proxy/`. No key from your environment is sent there.
 
 ```bash
 export SAFETY_TOOLKIT_DEMO_IMAGE_MODEL=litellm:openai/flux2-klein-4b
