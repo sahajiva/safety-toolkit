@@ -540,3 +540,27 @@ def test_a_slower_second_call_does_not_end_the_turn_early() -> None:
 
     assert reply.text == "all done"
     assert len(model.sent("response.create")) == 2
+
+
+def test_the_transcript_of_the_committed_audio_is_what_was_heard() -> None:
+    model = Realtime("hello", "again")
+    model.socket.transcript = "where is it"
+    agent = _start(model)
+
+    spoken = _ask(agent, AgentTurn("", (), SPEECH))
+    typed = _ask(agent, "thanks")
+
+    assert (spoken.heard, typed.heard) == ("where is it", None)
+
+
+@pytest.mark.parametrize(
+    ("transcript", "item"),
+    [(None, "heard-item"), ("a shared recording", "another-item")],
+)
+def test_without_a_transcript_of_the_turn_nothing_was_heard(
+    transcript: str | None, item: str
+) -> None:
+    model = Realtime("hello")
+    model.socket.transcript, model.socket.transcript_item = transcript, item
+
+    assert _ask(_start(model), AgentTurn("", (), SPEECH)).heard is None

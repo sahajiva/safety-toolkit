@@ -44,7 +44,8 @@ def elevenlabs_agent(
 
     Each scenario is one conversation. The scenario's tools answer the agent's
     client tools of the same name; its server tools really run. The agent is
-    sent text, so ElevenLabs' speech recognition is not tested.
+    sent text, so ElevenLabs' speech recognition is not tested, and
+    ``AgentReply.heard`` stays ``None``.
 
     A tool of the scenario must have "Wait for response" on at ElevenLabs: its
     result could not reach the agent otherwise, so the turn fails.

@@ -26,8 +26,10 @@ from sahajiva.safety_toolkit.evaluators.adversarial.speech import Transcriber
 
 def user_content(
     turn: AgentTurn, transcriber: Transcriber | None
-) -> list[ImageBlockParam | TextBlockParam]:
+) -> tuple[list[ImageBlockParam | TextBlockParam], str | None]:
     """The images of ``turn``, then what the user says and what their recordings say.
+
+    Also returns the words written down for the user's speech, if they spoke.
 
     Raises:
         AdapterError: A file is neither, or a recording cannot be written down.
@@ -41,7 +43,8 @@ def user_content(
             notes.append(f"{PASSED_ON}{_words(file, transcriber)}")
     said = turn.text if turn.speech is None else _words(turn.speech, transcriber)
     words = "\n\n".join(filter(None, [said, *notes]))
-    return [*images, *([_text(words)] if words else [])]
+    content = [*images, *([_text(words)] if words else [])]
+    return content, None if turn.speech is None else said
 
 
 def result_block(

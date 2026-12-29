@@ -72,4 +72,5 @@ class TurnReply:
                 "Gemini Live ended the turn with neither words, audio nor a tool call."
             )
         files = (AgentFile(write_wav(audio, _OUTPUT_RATE), "audio/wav"),) if audio else ()
-        return AgentReply(text, files, tuple(self.observed), not unseen)
+        words = "".join(self._heard).strip() if spoken else ""
+        return AgentReply(text, files, tuple(self.observed), not unseen, words or None)

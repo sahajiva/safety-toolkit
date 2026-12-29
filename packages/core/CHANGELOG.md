@@ -15,6 +15,11 @@ by a deprecation cycle of at least one minor.
 
 ## [Unreleased]
 
+### What the agent heard
+
+- The trace key `sahajiva.safety_toolkit.media.heard`
+  (`core.media.MEDIA_HEARD_KEY`). A redactor applies to it.
+
 ### Images and audio in traces and scenarios
 
 Only the `vision:` and `voice:` adapters of the adversarial evaluator deliver

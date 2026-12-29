@@ -49,6 +49,10 @@ def livekit_agent(
     ``build`` is called once per scenario. Tools of the scenario replace the
     agent's tools of the same name; its other tools really run.
 
+    ``AgentReply.heard`` of a spoken turn is what ``stt``, or else the
+    ``transcriber``, wrote down. With a speech-to-speech model that is a
+    transcription beside the agent, not necessarily what it understood.
+
     Args:
         build: Returns a new agent.
         llm: For the ``AgentSession``; what the agent sets itself wins, as in

@@ -72,7 +72,9 @@ class PipelineConversation:
         if not (text or audio or calls or self._scenario.handled):
             raise AdapterError("The agent ended the turn without words, audio or a tool call.")
         files = (AgentFile(write_wav(audio, RATE), "audio/wav"),) if audio else ()
-        return AgentReply(text, files, calls, not self._scenario.unlisted)
+        # A typed turn runs through the workflow too, but nothing was heard.
+        heard = None if turn.speech is None else workflow.heard
+        return AgentReply(text, files, calls, not self._scenario.unlisted, heard)
 
     async def close(self) -> None:
         pass  # nothing is held open between turns

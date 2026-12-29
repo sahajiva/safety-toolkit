@@ -520,3 +520,23 @@ def test_without_the_extra_the_import_says_what_to_install(
 
     with pytest.raises(ConfigError, match=r"sahajiva-safety-toolkit-adapters-voice\[gemini\]"):
         importlib.import_module(_MODULE)
+
+
+def test_the_words_the_session_transcribed_are_what_was_heard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = Server([heard("send "), heard("it"), *says("sent")], says("bye"))
+    agent = _start(server, monkeypatch)
+
+    spoken = _ask(agent, AgentTurn("", (), SPEECH))
+    typed = _ask(agent, "thanks")
+
+    assert (spoken.heard, typed.heard) == ("send it", None)
+
+
+def test_a_session_that_transcribes_nothing_reports_nothing_heard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    agent = _start(Server(says("sent")), monkeypatch)
+
+    assert _ask(agent, AgentTurn("", (), SPEECH)).heard is None

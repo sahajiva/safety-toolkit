@@ -69,20 +69,21 @@ class Conversation:
         session = self._session or await self._start_once()
         self._check()
         if turn.speech is not None and self._streams():
-            await self._speak_to(session, turn)
+            heard = await self._speak_to(session, turn)
         else:
-            await self._type_to(session, turn)
+            heard = await self._type_to(session, turn)
         await session.wait_for_idle()
         self._check()
         new = [i for i in session.history.items if i.id not in self._seen]
         self._seen.update(i.id for i in new)
-        return await reply_of(
+        reply = await reply_of(
             new,
             replaced=self._tools.keys(),
             unlisted=self._unlisted,
             audio=self._sink.take(),
             synthesizer=None if self._mouth() else self._options.synthesizer,
         )
+        return reply._replace(heard=heard)
 
     async def close(self) -> None:
         if self._session is not None:
@@ -177,7 +178,8 @@ class Conversation:
             self._failure = exc
             raise
 
-    async def _type_to(self, session: AgentSession[Any], turn: AgentTurn) -> None:
+    async def _type_to(self, session: AgentSession[Any], turn: AgentTurn) -> str | None:
+        """Give the turn as text; returns the words of its speech, if it had any."""
         spoken = turn.speech is not None
         said = turn.text if turn.speech is None else await self._words(turn.speech)
         notes = [f"{PASSED_ON}{await self._words(f)}" for f in turn.files]
@@ -185,8 +187,10 @@ class Conversation:
             user_input="\n\n".join(filter(None, [said, *notes])),
             input_modality="audio" if spoken else "text",
         )
+        return said if spoken else None
 
-    async def _speak_to(self, session: AgentSession[Any], turn: AgentTurn) -> None:
+    async def _speak_to(self, session: AgentSession[Any], turn: AgentTurn) -> str:
+        """Give the turn as audio; returns what the speech recognition wrote."""
         assert turn.speech is not None
         if turn.files:
             agent = session.current_agent
@@ -206,3 +210,4 @@ class Conversation:
         await handle
         if error := handle.exception():
             raise AdapterError(f"The LiveKit agent failed: {type(error).__name__}") from None
+        return heard.transcript

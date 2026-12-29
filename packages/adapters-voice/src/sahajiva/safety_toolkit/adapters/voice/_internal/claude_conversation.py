@@ -80,7 +80,7 @@ class ClaudeAgent:
 
     def _turn(self, turn: AgentTurn) -> AgentReply:
         self._desk.check()
-        content = user_content(turn, self._options.transcriber)
+        content, heard = user_content(turn, self._options.transcriber)
         self._messages.append({"role": "user", "content": content})
         self._desk.observed.clear()
         said: list[str] = []
@@ -96,7 +96,8 @@ class ClaudeAgent:
             acted |= any(b.type.endswith("tool_use") for b in response.content)
             self._desk.notice(response.content)
             if reason in _DONE:
-                return self._reply(response, "\n".join(filter(None, said)), acted)
+                reply = self._reply(response, "\n".join(filter(None, said)), acted)
+                return reply._replace(heard=heard)
             if step < self._options.max_steps:
                 self._answer(response)
         raise AdapterError(f"Claude took more than max_steps={self._options.max_steps} rounds.")

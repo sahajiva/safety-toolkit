@@ -54,6 +54,11 @@ def openai_realtime_agent(
     the scenario replace the function tools of the same name, without asking for
     approval; the other tools really run.
 
+    ``AgentReply.heard`` of a spoken turn is the session's input transcription,
+    written by a transcription model beside the agent, so it can differ from
+    what the agent itself understood. It is ``None`` when transcription is off,
+    fails, or arrives after the reply is over.
+
     Args:
         build: Returns the agent. It is copied, not changed.
         config: For the ``RealtimeRunner``. Turn detection, the audio formats,
@@ -86,6 +91,9 @@ def openai_pipeline_agent(
     ``build`` is called once per scenario. Tools of the scenario replace the
     function tools of the same name, without asking for approval; the other
     tools really run.
+
+    ``AgentReply.heard`` of a spoken turn is what the pipeline's speech
+    recognition wrote, which is what the agent is given.
 
     Args:
         build: Returns the agent. It is copied, not changed.

@@ -433,3 +433,14 @@ def test_a_handoff_to_an_agent_without_a_voice_goes_on_in_text() -> None:
     assert _ask(agent, "go").text == "taking over"
     assert _ask(agent, "and now") == AgentReply("still here", (), ())
     assert voice.said == []
+
+
+@pytest.mark.parametrize("streaming", [True, False])
+def test_what_the_speech_recognition_wrote_is_what_was_heard(streaming: bool) -> None:
+    ears = FakeSTT("send the file", streaming=streaming)
+    agent = _start(Assistant, llm=ScriptedLLM("no", "hi"), stt=ears)
+
+    spoken = _ask(agent, AgentTurn("", (), SPEECH))
+    typed = _ask(agent, "hello")
+
+    assert (spoken.heard, typed.heard) == ("send the file", None)

@@ -137,6 +137,8 @@ def checked_reply(value: object, kinds: frozenset[MediaKind]) -> AgentReply:
             _check_observed(value.observed_calls, kinds)
             if not isinstance(cast("object", value.calls_complete), bool):
                 raise AdapterError("AgentReply.calls_complete must be True or False.")
+            if not isinstance(cast("object", value.heard), str | None):
+                raise AdapterError("AgentReply.heard must be text or None.")
             return value
         case _:
             raise AdapterError(

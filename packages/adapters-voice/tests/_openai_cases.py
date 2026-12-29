@@ -67,14 +67,30 @@ class Socket:
         self.closed = False
         self.delay = 0.0
         """Seconds before a response begins."""
+        self.transcript: str | None = None
+        """What input transcription says of committed audio, if it is on."""
+        self.transcript_item = "heard-item"
         self._incoming: asyncio.Queue[str | None] = asyncio.Queue()
 
     async def send(self, message: str) -> None:
         data = json.loads(message)
         self.sent.append(data)
+        if data["type"] == "input_audio_buffer.commit":
+            self._commit()
         if data["type"] == "response.create":
             step = self.script.pop(0)
             asyncio.get_running_loop().call_later(self.delay, self._respond, step)
+
+    def _commit(self) -> None:
+        self._emit("input_audio_buffer.committed", item_id="heard-item")
+        if self.transcript is not None:
+            self._emit(
+                "conversation.item.input_audio_transcription.completed",
+                item_id=self.transcript_item,
+                content_index=0,
+                transcript=self.transcript,
+                usage={"type": "duration", "seconds": 1},
+            )
 
     async def close(self) -> None:
         self.closed = True

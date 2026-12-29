@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### What the agent heard
+
+- Optional `AgentReply.heard`, saved on the turn's first `agent_output` event.
+
 ### Mismatches
 
 - With a transcriber, numbers, units and negations of the words heard are

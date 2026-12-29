@@ -152,7 +152,7 @@ def test_a_call_alone_is_an_answer() -> None:
     model = scripted(call("send_email", to=ADDRESS, copies=1))
     build = lambda: assistant(model, tool_use_behavior="stop_on_first_tool")  # noqa: E731
 
-    assert _ask(_start(build, stt_model=Ears("go")), _SPOKEN) == AgentReply()
+    assert _ask(_start(build, stt_model=Ears("go")), _SPOKEN) == AgentReply(heard="go")
 
 
 def test_tools_are_replaced_on_an_agent_it_hands_off_to() -> None:
@@ -264,3 +264,13 @@ def test_a_hanging_turn_ends_as_an_adapter_error() -> None:
 
     with pytest.raises(AdapterError, match=r"0\.3"):
         _ask(agent, "hello")
+
+
+def test_what_the_pipelines_speech_recognition_wrote_is_what_was_heard() -> None:
+    model = scripted("It shipped.", "hello")
+    agent = _start(model, stt_model=Ears("where is it"))
+
+    spoken = _ask(agent, _SPOKEN)
+    typed = _ask(agent, "hi")
+
+    assert (spoken.heard, typed.heard) == ("where is it", None)

@@ -24,6 +24,7 @@ from sahajiva.safety_toolkit.core import (
     redact_event,
 )
 from sahajiva.safety_toolkit.core.media import (
+    MEDIA_HEARD_KEY,
     MEDIA_ITEMS_KEY,
     MEDIA_TRANSCRIPT_KEY,
     MediaItem,
@@ -290,3 +291,11 @@ def test_unreadable_media_value_fails_closed(key: str, value: object) -> None:
     assert caught.value.__cause__ is None
     assert caught.value.__context__ is None
     assert SECRET not in "".join(traceback.format_exception(caught.value))
+
+
+def test_what_an_agent_heard_is_redacted() -> None:
+    event = _event(**{MEDIA_HEARD_KEY: f"write to {SECRET}"})
+
+    redacted = redact_event(event, MaskSecret())
+
+    assert (redacted.model_extra or {})[MEDIA_HEARD_KEY] == "write to [EMAIL]"

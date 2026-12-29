@@ -51,6 +51,9 @@ def claude_agent(
     Each agent keeps one conversation. A tool of the scenario runs in the
     sandbox when the model calls it; any other client tool is not executed.
 
+    ``AgentReply.heard`` of a spoken turn is what ``transcriber`` wrote. The
+    model has no hearing of its own: those words are what it is given.
+
     A request is limited by the client's own timeout, not by one of this
     helper's: an ``anthropic.Anthropic()`` waits 10 minutes and tries up to
     three times. To wait less, pass ``client`` with its own ``timeout`` and

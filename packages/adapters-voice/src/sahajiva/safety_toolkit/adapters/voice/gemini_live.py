@@ -47,6 +47,10 @@ def gemini_live_agent(
     One Live session serves each scenario. A declared function that the scenario
     has is answered by the scenario's tool; any other is not run.
 
+    ``AgentReply.heard`` of a spoken turn is the session's input transcription.
+    A transcription model beside the agent writes it, so it can differ from what
+    the agent itself understood.
+
     Args:
         model: A Live model.
         config: The ``LiveConnectConfig`` of your agent, or the same as a dict,

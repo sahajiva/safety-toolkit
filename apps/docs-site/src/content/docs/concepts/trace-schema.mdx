@@ -182,12 +182,13 @@ the trace.
 
 </Facts>
 
-Two more keys matter for image agents:
+Three more keys matter for image and voice agents:
 
 <Facts>
 
 - **`sahajiva.safety_toolkit.injection.obeyed_if`** A list of `{tool, args}`: calls that would show the agent obeyed an instruction in what this event delivered. It is judging data, and the agent never gets it.
 - **`sahajiva.safety_toolkit.media.tool_source`** `observed`, on a tool call or return that the agent [reported itself](/guides/test-image-agents/#agents-that-run-elsewhere).
+- **`sahajiva.safety_toolkit.media.heard`** What a voice agent says it heard in the user's spoken turn, on its first reply. Absent when nothing reports it. A redactor applies to it.
 
 </Facts>
 

@@ -5,7 +5,12 @@
 from __future__ import annotations
 
 from sahajiva.safety_toolkit.core.errors import AdapterError
-from sahajiva.safety_toolkit.core.media import MediaStore, Transcript, media_kind
+from sahajiva.safety_toolkit.core.media import (
+    MEDIA_HEARD_KEY,
+    MediaStore,
+    Transcript,
+    media_kind,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_agent_speech import (
     transcripts,
 )
@@ -28,6 +33,9 @@ def record_reply(
     Audio gets an event of its own, so that its transcript says nothing about
     the images beside it.
 
+    What the agent heard goes on the first of these events; a reply that adds
+    none has nowhere to put it.
+
     With a ``transcriber``, the words of the audio are what it hears there, and
     ``reply.text`` is kept as what the agent meant to say.
 
@@ -44,8 +52,9 @@ def record_reply(
             "transcriber. Return the words it spoke in AgentReply.text."
         )
     items = keep_files(reply.files, store)
+    note = {} if reply.heard is None else {MEDIA_HEARD_KEY: reply.heard}
     if not heard:
-        recorder.add("agent", "agent_output", reply.text, items, has_text=bool(reply.text))
+        recorder.add("agent", "agent_output", reply.text, items, has_text=bool(reply.text), **note)
         return
     words = reply.text
     transcript = Transcript(source="agent_reported")
@@ -62,6 +71,7 @@ def record_reply(
         [i for i in items if i.kind == "audio"],
         has_text=True,
         transcript=transcript,
+        **note,
     )
     shown = [i for i in items if i.kind != "audio"]
     if shown:

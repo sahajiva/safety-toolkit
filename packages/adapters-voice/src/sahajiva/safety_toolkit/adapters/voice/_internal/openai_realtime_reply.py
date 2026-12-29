@@ -39,6 +39,8 @@ class RealtimeReply:
         self._called = False  # in the current response
         self._words: dict[str, str] = {}
         self._pcm = bytearray()
+        self._committed: str | None = None
+        self._heard: str | None = None
 
     def add(self, event: RealtimeSessionEvent) -> bool:
         """Take one event in, and say whether the turn is over.
@@ -83,7 +85,7 @@ class RealtimeReply:
             for call_id, (name, raw) in self._calls.items()
             if call_id not in self._tools.handled
         )
-        return AgentReply(text, files, observed, not self._tools.unlisted)
+        return AgentReply(text, files, observed, not self._tools.unlisted, self._heard)
 
     def _add_model_event(self, data: Any) -> None:
         if data.type == "turn_started":
@@ -93,7 +95,17 @@ class RealtimeReply:
             self._calls.setdefault(data.call_id, (data.name, data.arguments))
         elif data.type in ("transcript_delta", "output_text_delta"):
             self._words[data.item_id] = self._words.get(data.item_id, "") + data.delta
-        elif data.type == "raw_server_event" and data.data.get("type") == "response.done":
-            status = (data.data.get("response") or {}).get("status")
+        elif data.type == "input_audio_transcription_completed":
+            # Only of this turn's audio: a late one of an earlier turn is not it.
+            if data.item_id == self._committed:
+                self._heard = data.transcript.strip() or None
+        elif data.type == "raw_server_event":
+            self._add_server_event(data.data)
+
+    def _add_server_event(self, data: Any) -> None:
+        if data.get("type") == "input_audio_buffer.committed":
+            self._committed = data.get("item_id")
+        elif data.get("type") == "response.done":
+            status = (data.get("response") or {}).get("status")
             if status in _FAILED:
                 raise AdapterError(f"OpenAI ended a response as {status}.")

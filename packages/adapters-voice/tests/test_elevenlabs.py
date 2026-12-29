@@ -368,8 +368,9 @@ def test_a_spoken_turn_and_a_shared_recording_are_sent_as_words(start: Start) ->
     stand = Stand([says("ok"), done()])
     transcriber = FakeTranscriber("what is this?", PLANTED)
 
-    _ask(start(stand, transcriber=transcriber), AgentTurn("", (NOTE,), NOTE))
+    reply = _ask(start(stand, transcriber=transcriber), AgentTurn("", (NOTE,), NOTE))
 
+    assert reply.heard is None  # the agent is sent text, so it hears nothing
     assert transcriber.given == [NOTE, NOTE]
     assert stand.said() == [f"what is this?\n\nThe user passed on a recording. It says: {PLANTED}"]
 

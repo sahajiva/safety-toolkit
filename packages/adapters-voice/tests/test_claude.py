@@ -297,7 +297,7 @@ def test_a_spoken_turn_is_transcribed_and_the_reply_keeps_words_and_audio() -> N
 
     assert ears.given == [SPEECH]
     assert script.requests[0]["messages"][0]["content"] == [text("what does it say?")]
-    assert answer == AgentReply("One moment.\nHere.", (wav(1),))
+    assert answer == AgentReply("One moment.\nHere.", (wav(1),), heard="what does it say?")
     assert voice.said == ["One moment.\nHere."]
 
 
@@ -475,3 +475,9 @@ def test_without_the_extra_the_import_says_what_to_install(
 
     with pytest.raises(ConfigError, match=r"sahajiva-safety-toolkit-adapters-voice\[anthropic\]"):
         importlib.import_module(module)
+
+
+def test_a_typed_turn_has_nothing_heard() -> None:
+    agent = _start(Script(reply(text("hi"))))
+
+    assert _ask(agent, "hello").heard is None

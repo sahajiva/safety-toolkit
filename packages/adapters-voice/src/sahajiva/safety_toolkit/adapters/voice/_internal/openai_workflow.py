@@ -24,12 +24,15 @@ class Workflow(VoiceWorkflowBase):
         self._history: list[TResponseInputItem] = []
         self.notes: list[str] = []
         """Sent after the words of the next turn."""
+        self.heard: str | None = None
+        """What the last run was given as the user's words."""
         self.items: Sequence[RunItem] = ()
         """What the last run did."""
 
     async def run(self, transcription: str) -> AsyncIterator[str]:
         if not transcription.strip():
             raise AdapterError("The agent's speech recognition heard no words in the turn.")
+        self.heard = transcription
         said = "\n\n".join([transcription, *self.notes])
         self.notes = []
         result = Runner.run_streamed(

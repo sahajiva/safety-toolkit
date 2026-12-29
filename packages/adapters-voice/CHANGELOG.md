@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The LiveKit, OpenAI, Gemini and Claude helpers report the words of a spoken
+  turn in `AgentReply.heard`, where their SDK or transcriber gives them.
 - New package, for testing voice agents with `--adapter voice:`.
 - `livekit.livekit_agent` runs a LiveKit Agents agent in process: scenario tools
   replace the agent's own, its other tools run and are reported, a streaming

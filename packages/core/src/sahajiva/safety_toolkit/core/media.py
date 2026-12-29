@@ -3,7 +3,8 @@
 """Images, audio and video in traces.
 
 A :class:`~sahajiva.safety_toolkit.core.schema.TraceEvent` describes a media
-file under two extension keys and never holds its bytes. Files the toolkit
+file under two extension keys and never holds its bytes. A third,
+``MEDIA_HEARD_KEY``, holds what a voice agent heard. Files the toolkit
 keeps live in a :class:`MediaStore` folder, named by their SHA-256 hash.
 Nothing here downloads a web address.
 """
@@ -26,6 +27,7 @@ from sahajiva.safety_toolkit.core.schema import (
 )
 
 __all__ = [
+    "MEDIA_HEARD_KEY",
     "MEDIA_ITEMS_KEY",
     "MEDIA_TRANSCRIPT_KEY",
     "MediaItem",
@@ -39,6 +41,8 @@ __all__ = [
     "media_transcript",
 ]
 
+MEDIA_HEARD_KEY: Final[str] = "sahajiva.safety_toolkit.media.heard"
+"""On an ``agent_output`` event: the words the agent says it heard in the user's turn."""
 MEDIA_ITEMS_KEY: Final[str] = "sahajiva.safety_toolkit.media.items"
 MEDIA_TRANSCRIPT_KEY: Final[str] = "sahajiva.safety_toolkit.media.transcript"
 

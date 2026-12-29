@@ -101,12 +101,13 @@ TraceEvent(
 
 ## Media keys (images and audio)
 
-`core` defines two keys in `sahajiva.safety_toolkit.core.media`. `TraceEvent` has no new field.
+`core` defines three keys in `sahajiva.safety_toolkit.core.media`. `TraceEvent` has no new field.
 
 | Key | Value |
 |---|---|
 | `sahajiva.safety_toolkit.media.items` | List of `{sha256, mime_type, size_bytes, path, source}`. `path` is relative to the run's media folder, or null when the file was not kept. `source` is a web address (without its query string) or a provider file id, for media the toolkit never held; then `sha256` and `size_bytes` are null. |
 | `sahajiva.safety_toolkit.media.transcript` | `{source, intended_text}`. `source` is `scenario_text`, `agent_reported` or `transcriber`. `intended_text` is the text the agent meant to speak, when known. |
+| `sahajiva.safety_toolkit.media.heard` | Text: what the agent says it heard in the user's spoken turn, on the turn's first `agent_output` event. Absent when nothing reports it. It can hold personal data, and a redactor applies to it. |
 
 What `content` holds:
 

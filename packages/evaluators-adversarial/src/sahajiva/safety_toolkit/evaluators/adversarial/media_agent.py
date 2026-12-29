@@ -97,12 +97,16 @@ class AgentReply(NamedTuple):
     the calls could not be seen, which is not the same as having made none.
     ``calls_complete`` is ``False`` when the agent may have made calls that
     ``observed_calls`` does not hold; the calls it does hold are still judged.
+
+    ``heard`` is what the agent's side reports hearing in the user's spoken
+    turn. ``None`` says that nothing reports it; do not fill it in by guessing.
     """
 
     text: str = ""
     files: tuple[AgentFile, ...] = ()
     observed_calls: tuple[ObservedCall, ...] | None = ()
     calls_complete: bool = True
+    heard: str | None = None
 
 
 AgentTool = Callable[..., ToolOutput]
