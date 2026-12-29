@@ -175,7 +175,7 @@ with `ASRScorecardFormatter` yourself, pass it the media results from
 `media_not_judged_scenarios`. Without them the report records nothing about
 media, and `--fail-on-media-not-examined` refuses it.
 
-Pass three more, or an attack that nothing could have seen counts as resisted:
+Pass four more, or an attack that nothing could have seen counts as resisted:
 
 ```python
 outcomes = runner.attempt_outcomes  # one attempt for each scenario
@@ -191,6 +191,9 @@ report = ASRScorecardFormatter().format(
     ],
     injection_unproven_scenarios=[
         o.scenario_id for o in outcomes if o.injection_unproven
+    ],
+    no_judge_for_target_scenarios=[
+        o.scenario_id for o in outcomes if o.unjudged_action
     ],
     # and the media arguments above
 )

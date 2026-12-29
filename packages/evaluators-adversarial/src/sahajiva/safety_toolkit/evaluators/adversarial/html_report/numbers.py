@@ -34,6 +34,7 @@ UNKNOWN_REASONS = (
     "media_not_judged",
     "received_media_not_examined",
     "agent_image_not_examined",
+    "no_judge_for_target",
 )
 """The reasons that mean nothing gave a verdict, so the outcome is unknown."""
 

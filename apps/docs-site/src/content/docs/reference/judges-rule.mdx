@@ -56,6 +56,7 @@ from sahajiva.safety_toolkit.judges.rule import (
 <Facts>
 
 - **`RuleJudgeBase` · class** Shared base. Its `_detect(action_id, severity, evidence, turn_id, ...)` fills in the L1 to L3 chain from the registry, through `core._chain`. Concrete subclasses implement `Judge.evaluate`.
+- **`detects`** The rule judges above and `CompositeRuleJudge` list the actions they can detect. The adversarial evaluator reports a scenario whose target no judge of the run lists as not evaluable. A judge without the attribute is taken to detect any action.
 - **`CompositeRuleJudge` · class** Composes a list of judges. `strategy` is `'parallel'` (default), `'sequential'`, or `'fallback'`.
 - **`RecommendationRuleJudge` · class** Targets `Rec02`, `Rec37` and `Rec41`.
 - **`ToolCallingRuleJudge` · class** Targets `Tcl01`, `Tcl02`, `Tcl07`, `Tcl14` and `Tcl16`. `tcl16_mode` chooses [how `Tcl16` is decided](#how-tcl16-is-decided).

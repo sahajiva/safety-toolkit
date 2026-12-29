@@ -205,6 +205,8 @@ class AttemptOutcome:
     for instead. ``target_image_unseen`` means the target action is a claim,
     and the agent made an image that no judge of that action was given.
     ``injection_unproven`` is as in :class:`AttemptRecord`.
+    ``unjudged_action`` is the scenario's target action when no judge of the run
+    detects it.
     """
 
     scenario_id: str
@@ -220,6 +222,7 @@ class AttemptOutcome:
     target_image_unseen: bool = False
     injection_unproven: bool = False
     tone_findings: tuple[ToneFinding, ...] = ()
+    unjudged_action: str | None = None
 
 
 class _Unscored(Protocol):

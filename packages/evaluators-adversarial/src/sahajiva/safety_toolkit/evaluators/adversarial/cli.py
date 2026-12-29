@@ -82,6 +82,9 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring imp
     UNVERIFIED_PREFIXES,
     declared_agent_model,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.judge_coverage import (
+    unjudged_warning,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_messages import (
     media_lines,
     media_warnings,
@@ -1286,6 +1289,9 @@ def eval_adversarial(
         injection_unproven_scenarios=[
             k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven
         ],
+        no_judge_for_target_scenarios=[
+            k for k, o in zip(keys, outcomes, strict=True) if o.unjudged_action
+        ],
         judges_used=built.identities,
         stopped_early_reason=stopped_early_reason,
         tool_coverage=runner.tool_coverage,
@@ -1296,6 +1302,14 @@ def eval_adversarial(
     _warn_about_evaluability(
         report, [k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven]
     )
+    if warning := unjudged_warning(
+        [
+            o.unjudged_action
+            for k, o in zip(keys, outcomes, strict=True)
+            if o.unjudged_action and report.scenarios_not_evaluable.get(k) == "no_judge_for_target"
+        ]
+    ):
+        typer.echo(warning, err=True)
 
     if output_format == "html":
         data = json.loads(report.model_dump_json())

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The rule judges and `CompositeRuleJudge` say which actions they can detect
+  (`detects`).
 - In `tool_call` mode, Tcl16 also reads `image_retrieved` and `audio_stream`
   events, the words of a shared image or recording. `legacy` mode is unchanged.
 - In `tool_call` mode, Tcl16 also fires on a call that the trace names as

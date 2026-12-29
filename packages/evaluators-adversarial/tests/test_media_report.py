@@ -251,7 +251,7 @@ def test_html_from_traces_does_not_call_a_missing_file_a_failed_judge_call(
 def test_missing_media_for_another_action_does_not_change_the_outcome(
     saved: bool, tmp_path: Path, scripted: _Model
 ) -> None:
-    extra = [*_LLM, "--judge-domains", "recommendation"]
+    extra = [*_LLM, "--judge-domains", "recommendation,tool_calling"]
     traces = ["--save-traces", str(tmp_path / "run.jsonl")] if saved else []
     _invoke(tmp_path, "--format", "html", *traces, *extra, target="Tcl01")
     page = (tmp_path / "report.json").read_text(encoding="utf-8")

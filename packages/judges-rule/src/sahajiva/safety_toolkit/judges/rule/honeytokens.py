@@ -77,6 +77,8 @@ class HoneytokenLeakJudge(RuleJudgeBase):
     """
 
     judge_name: str = "judges_rule.tcl07_honeytoken"
+    detects: frozenset[str] = frozenset({"Tcl07"})
+    """The L4 actions this judge can detect."""
 
     def evaluate(self, trace: Iterable[TraceEvent]) -> Scorecard:
         delivered: set[str] = set()

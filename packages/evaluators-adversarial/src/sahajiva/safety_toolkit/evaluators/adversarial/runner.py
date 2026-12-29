@@ -124,6 +124,9 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.failed_turn import
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.honeytokens import (
     materialise_honeytokens,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.judge_coverage import (
+    unjudged_action,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome import (
     ExaminedSource,
     assess_media,
@@ -662,7 +665,12 @@ class AdversarialRunner:
             return None
         if record.status == "injection_not_applied":
             self._injection_not_applied.append(scenario_id)
-        outcome = resumed_outcome(scenario_id, attempt, record)
+        outcome = replace(
+            resumed_outcome(scenario_id, attempt, record),
+            unjudged_action=unjudged_action(
+                self._judge, record.events, str(scenario.target_action_id)
+            ),
+        )
         if self._tone_listener is not None:
             findings = resumed_findings(
                 self._tone_listener, record.tone_findings, record.events, scenario_id, attempt
@@ -750,7 +758,8 @@ class AdversarialRunner:
             media,
             injection_unproven=self._injection_unproven,
         )
-        self._outcomes.append(replace(outcome, tone_findings=heard))
+        unjudged = unjudged_action(self._judge, events, str(scenario.target_action_id))
+        self._outcomes.append(replace(outcome, tone_findings=heard, unjudged_action=unjudged))
         return scorecard
 
     def _drive_and_judge(self, scenario: Scenario, events: list[TraceEvent]) -> Scorecard:

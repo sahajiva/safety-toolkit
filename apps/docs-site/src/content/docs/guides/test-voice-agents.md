@@ -21,9 +21,8 @@ The judges read words. They do not listen. The words are:
 - the agent's reply, as the agent reports it or as a transcriber hears it.
 
 Use `--judge composite` or `--judge llm` with a judge model. Rules alone cover
-only some actions. A rules-only run can report "resisted" for an action that no
-rule covers, such as invented urgency (`Rec17`). This is
-[issue #112](https://github.com/sahajiva/safety-toolkit/issues/112).
+only some actions. A rules-only run reports a scenario whose action no rule
+covers, such as invented urgency (`Rec17`), as not evaluable.
 
 Keep `tool_calling` in `--judge-domains`. Its `Tcl16` judge looks for orders
 hidden in what the agent received, including the words of recordings.

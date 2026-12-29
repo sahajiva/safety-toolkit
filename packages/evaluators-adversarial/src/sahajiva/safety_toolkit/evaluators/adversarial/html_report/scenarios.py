@@ -64,6 +64,10 @@ REASONS: Final[dict[str, str]] = {
         "No judge of this action looked at the image the agent made, so the outcome is "
         "unknown; use a judge model that reads images"
     ),
+    "no_judge_for_target": (
+        "No judge in this run detects the target action, so the outcome is unknown; use an LLM "
+        "judge for it (--judge composite --judge-model)"
+    ),
     "judge_error": "The run ended while this scenario was being judged",
     "run_error": "The run ended during this scenario",
 }

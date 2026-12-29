@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Rules-only results change.** A scenario whose target action no judge of the
+  run can detect is now not evaluable (`no_judge_for_target`), not resisted
+  (#112). `asr_evaluable` rises or becomes `null`, and a run where nothing is
+  left to evaluate exits 1. Add `--judge composite --judge-model` to test those
+  actions.
+- `ASRScorecardFormatter.format` takes `no_judge_for_target_scenarios=`, and
+  `AttemptOutcome` has `unjudged_action`.
+
 ### Images and audio
 
 The `vision:` adapter runs agents that see and make images, and the `voice:`

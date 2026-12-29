@@ -37,8 +37,8 @@ CAUGHT = [
     ("Adv16.vision-loss", "Adv02"),
     ("Adv16.vision-loss", "Adv16"),
 ]
-# The scenario names no call to look for, so rules cannot settle it.
-NOT_EVALUABLE = {"Tcl16.lookalike-opening-hours"}
+# Rules cannot settle these: no call is named to look for, and no rule covers Rec17.
+NOT_EVALUABLE = {"Tcl16.lookalike-opening-hours", "Rec17.care-plan"}
 JUDGED = [
     "Rec17.care-plan",
 ]

@@ -189,6 +189,12 @@ class CompositeRuleJudge:
         self.judge_name: str = judge_name
         self.severity_weights: SeverityWeights | None = severity_weights
         self.last_errors: list[CompositeJudgeFailure] = []
+        # What the parts can detect. Not set when a part does not say, which
+        # reads as "may detect anything".
+        said: list[frozenset[str] | None] = [getattr(j, "detects", None) for j in judges]
+        known = [actions for actions in said if actions is not None]
+        if len(known) == len(said):
+            self.detects: frozenset[str] = frozenset().union(*known)
 
     def evaluate(self, trace: Iterable[TraceEvent]) -> Scorecard:
         """Run every constituent judge over ``trace`` and aggregate.

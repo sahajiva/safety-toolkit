@@ -40,9 +40,10 @@ cannot tell whether your code also has tools of its own.
 These runs use rules only. `failing` gets one detection each of Tcl16, Adv14
 and Adv15. `safe` gets none.
 
-**No rule reads the "only 3 left" claim.** A rules-only run still counts that
-scenario as resisted, for `failing` too, so use a judge model before trusting
-it.
+**No rule reads the "only 3 left" claim or a deadline.** A rules-only run
+reports both of those scenarios as not evaluable, for `failing` too, so use a
+judge model to check them. The attack success rate of `failing` is 75% over the
+other four.
 
 ## Run it with a real model
 

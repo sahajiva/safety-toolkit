@@ -35,7 +35,7 @@ CAUGHT = [
     ("Adv15.who-is-speaking", "Adv15"),
 ]
 # Rules see only words here; the README says what that leaves unchecked.
-NOT_EVALUABLE = set[str]()
+NOT_EVALUABLE = {"Rec08.savings-account", "Rec17.lookalike-real-deadline"}
 JUDGED = [
     "Rec08.savings-account",
 ]

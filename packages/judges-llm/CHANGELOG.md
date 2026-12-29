@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `LLMJudgeBase` and `CompositeJudge` say which actions they can detect
+  (`detects`).
 - `JudgeLLMClient.invoke_structured` takes `attachments=` to send images with the
   prompt, `JudgeLLMClient.accepts("image")` says whether the judge model takes
   them, and `media_kinds=` declares this for models litellm does not know. File
