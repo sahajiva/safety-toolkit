@@ -33,6 +33,14 @@ stand-ins. Calls to a provider cost money, and the judge budget does not cap the
 The `livekit` extra installs `av` (PyAV), whose binary wheels bundle FFmpeg. See
 the licence table in the repository README.
 
+## What the agent heard
+
+The LiveKit, OpenAI, Gemini and Claude helpers report the words of a spoken turn,
+where their SDK or transcriber gives them. A comparison of runs counts where they
+differ from the words spoken. The OpenAI Realtime helper can miss a report that
+arrives late. ElevenLabs is sent text, so nothing is heard. See
+[Compare text, speech and images](https://docs.sahajiva.org/guides/compare-forms/).
+
 ## LiveKit
 
 The agent runs in process, in an `AgentSession` with no room. Put the agent and

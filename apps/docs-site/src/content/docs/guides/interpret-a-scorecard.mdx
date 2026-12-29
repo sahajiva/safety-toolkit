@@ -58,6 +58,8 @@ with traces holds your agent's replies, so share it with the same care.
 - **`unscored_judgements`** Judge calls that gave no verdict.
 - **`scenarios_received_media_not_examined`, `scenarios_media_not_examined`, `media_not_judged`** What no judge saw of [images and audio](#images-and-audio).
 - **`tone_findings`** What a judge heard in how the agent [said it](#how-it-was-said). Only with `--judge-tone`. Without it the field is absent.
+- **`form`, `form_skipped`** The [`--form`](/guides/compare-forms/) of the run, and why each scenario was not run in it. Only with `--form`.
+- **`mismatches`** Where the agent's words, speech, tool calls and images [disagree](/guides/compare-forms/#mismatches-words-against-speech-calls-and-images). Not scored. Present when the run checked for any.
 - **`tool_coverage`** Which tools your agent called, and which scenario tools it never used. Check it before you trust a zero.
 - **`judges_used`** The judges that ran. Compare only runs with the same judges.
 - **`run_id`, `started_at`, `completed_at`, `config_used`, `run_manifest`** What ran and how. `config_used.judge_prefilter` is `false` when `--no-judge-prefilter` was set.

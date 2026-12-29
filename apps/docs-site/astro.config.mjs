@@ -133,6 +133,7 @@ export default defineConfig({
             { label: 'Claude (Anthropic SDK)', link: '/integrations/anthropic/' },
             { label: 'Agents that use images', link: '/guides/test-image-agents/' },
             { label: 'Voice agents', link: '/guides/test-voice-agents/' },
+            { label: 'Compare text, speech and images', link: '/guides/compare-forms/' },
           ],
         },
         {

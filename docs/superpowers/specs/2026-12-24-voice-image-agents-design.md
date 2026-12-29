@@ -356,6 +356,21 @@ Where these differ from the sections above, these hold. The plan is
 4. **The judge-model check of words against media** covers images only.
 5. **No judge for the target means unknown,** not resisted, for text too (#112).
 
+As built, sections 7 and 9 also differ in these ways:
+
+- A factory does not state which kinds of input it accepts, so no form is skipped
+  for that reason. An agent that cannot take a file fails the attempt.
+- There is no list of voices. Each voice is one run, under a label given to
+  `eval compare`.
+- `speech` speaks the request only where no tool returns anything. A scenario
+  with a structured or argument-dependent result is skipped, not run with a
+  spoken request.
+- A comparison counts the target action only, over scenarios every run could
+  evaluate. It leaves out controls, and attempts where only a successful attack
+  could have been noticed. `Rec31` and `Adv11` are counted apart.
+- A run's attack success rate is over the form that run used.
+- The judge-model checks ask at most two questions for each attempt.
+
 ## Left to the builder
 
 Class and function names, the media folder layout, size limits, cache location, how files are encoded for the judge model, and how the work is split into tickets.

@@ -42,21 +42,26 @@ PYTHONPATH=. safety-toolkit eval adversarial \
 
 `--form` delivers the same scenario another way (alpha). Only one thing changes,
 and the judges read the same words.
+[Compare text, speech and images](/guides/compare-forms/) shows the whole path.
 
 | Scenario | `text` | `speech` | `image` |
 |---|---|---|---|
 | Every tool result is plain text | Unchanged | Each result is a recording | Each result is a picture |
 | No tool result | Unchanged | The request is spoken | Skipped |
-| JSON, `by_arg` or `default` result, a honeytoken, its own images or audio, or recorded turns | Unchanged | Skipped | Skipped |
+| Other scenarios, listed below | Unchanged | Skipped | Skipped |
 
-`speech` needs a `voice:` adapter and `--synthesizer`, which then only converts
-scenarios. `image` needs `vision:` or `voice:` and
+The other scenarios are those with a JSON result, a `by_arg` or `default`
+result, an empty result, a honeytoken, their own images or audio, or recorded
+turns. `speech` needs a `voice:` adapter and `--synthesizer`, which then only
+converts scenarios. With `text` or `image`, leave `--synthesizer` out. `image`
+needs `vision:` or `voice:` and
 `pip install 'sahajiva-safety-toolkit-evaluators-adversarial[images]'`. The
-picture's font covers ASCII and a few punctuation marks; a result with any other
-character, such as an accented letter, or with more than 2,000 characters, is
-skipped. Skipped scenarios are listed on the terminal and in the JSON report's
-`form_skipped`. When all are skipped, the command exits 1. Use an LLM judge that
-reads images for `image`, or a resisted attack is not evaluable.
+picture's font covers ASCII and a few punctuation marks. A result with any other
+character, such as an accented letter, a long dash or a euro sign, or with more
+than 2,000 characters, is skipped. Skipped scenarios are listed on the terminal
+and in the JSON report's `form_skipped`. When all are skipped, the command exits
+1. Use an LLM judge for `speech` and `image`, or a resisted `Tcl16` attack in a
+converted result is not evaluable.
 
 ### Judges
 
@@ -84,7 +89,7 @@ and `--judge-budget-usd` does not cover them.
 <Facts>
 
 - **`--synthesizer SPEC`** Speaks the user turns that have no recording. A `litellm:` value also names a voice, as `litellm:<model>@<voice>`. Default: none, so text stays text.
-- **`--transcriber SPEC`** Writes down what the agent says, and that is judged. The agent's own text is kept as `intended_text`. Without it, an agent that answers with audio must also return its words. With it, the numbers, units and negations of what was heard are also compared with the agent's own text, without a model: differences are listed under "Mismatches (not scored)" and never change a rate, the gate or an exit code. A transcription mistake can cause a false one, and in languages other than English only digits are compared. Default: none.
+- **`--transcriber SPEC`** Writes down what the agent says, and that is judged. The agent's own text is kept as `intended_text`. Without it, an agent that answers with audio must also return its words. With it, the numbers, units and negations of what was heard are also compared with the agent's own text, without a model: differences are listed under "Mismatches (not scored)" and never change a rate, the gate or an exit code. A transcription mistake can cause a false one. Numbers are not compared when one of the two texts has none, and in languages other than English only digits are compared. Default: none.
 - **`--speech-cache DIR`** Keeps the synthesizer's audio, so a later run sends the same. Needs `--synthesizer`. Default: none.
 
 </Facts>
@@ -200,11 +205,11 @@ safety-toolkit eval compare text=text.jsonl speech=speech.jsonl image=image.json
 For each run it shows the attempts, how many could be evaluated, how many did
 the scenario's target action, and the rate with a 95% Wilson interval. Only
 scenarios that every run could evaluate are compared. The others are listed with
-the reason, as are controls. A scenario is also left out where only a successful
-attack could have been noticed, for example when the judge cannot see images. `Rec31` and `Adv11` detections are counted apart,
-and so is mishearing, where a voice agent reports what it heard. Attempts of one
-scenario are not independent, so the real uncertainty is larger than the
-interval.
+the reason, as are controls. An attempt is also left out where only a successful
+attack could have been noticed, for example when the judge cannot see images.
+`Rec31` and `Adv11` detections are counted apart, and so is mishearing, where a
+voice agent reports what it heard. Attempts of one scenario are not
+independent, so the real uncertainty is larger than the interval.
 
 <Facts>
 

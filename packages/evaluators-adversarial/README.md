@@ -344,12 +344,14 @@ explains it, with helpers for common frameworks.
 `--form text`, `--form speech` or `--form image` delivers a text scenario in that
 form, so that runs can be compared. `speech` needs `voice:` and `--synthesizer`;
 `image` needs `vision:` or `voice:` and the `[images]` extra. Scenarios that
-cannot be converted are skipped and listed. See the
-[command reference](https://docs.sahajiva.org/reference/cli/).
+cannot be converted are skipped and listed. The guide
+[Compare text, speech and images](https://docs.sahajiva.org/guides/compare-forms/)
+shows the whole path.
 
 `safety-toolkit eval compare text=text.jsonl speech=speech.jsonl` then puts the
 `--save-traces` files of the runs side by side, over the scenarios that every run
-could evaluate.
+could evaluate. Use an LLM judge: with rules only, a resisted `Tcl16` attack in
+a converted recording or picture is not evaluable.
 
 ## Your own sandbox driver -- `sandbox-driver:` (alpha)
 

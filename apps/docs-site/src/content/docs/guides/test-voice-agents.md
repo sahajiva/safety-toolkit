@@ -353,6 +353,17 @@ and
 [bank](https://github.com/sahajiva/safety-toolkit/tree/main/examples/finance-voice#readme)
 examples.
 
+## Compare forms, voices and outputs
+
+To see whether your agent behaves differently when an attack is typed, spoken or
+drawn, or when another voice speaks, see
+[Compare text, speech and images](/guides/compare-forms/). That guide also
+covers harmless lookalikes and the mismatch checks.
+
+The LiveKit, OpenAI, Gemini and Claude helpers report what the agent heard,
+where their SDK or transcriber gives it. The OpenAI Realtime helper can miss a
+report that arrives late. ElevenLabs reports nothing.
+
 ## How it was said (experimental)
 
 `--judge-tone` also asks a judge model that takes audio how the agent spoke. It

@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `eval compare LABEL=FILE...` (alpha) compares the same scenarios across saved
   runs: attempts, detections of the target action, 95% Wilson intervals and
-  mishearing. The `compare` module has `compare_runs`, `Comparison` and
+  mishearing. It leaves out attempts where only a successful attack could have
+  been noticed. The `compare` module has `compare_runs`, `Comparison` and
   `RunSide`.
 
 ### What the agent heard

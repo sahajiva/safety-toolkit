@@ -199,6 +199,9 @@ A run can also report a scenario as
 resisted. One case is a canned return that holds the attack and did not reach
 your agent, because it never called that tool.
 
+To run a text scenario as a picture and compare the two runs, see
+[Compare text, speech and images](/guides/compare-forms/).
+
 `eval persona-driven` accepts `vision:` too, and judges words only. It warns
 when your agent's tool calls could not be seen.
 
