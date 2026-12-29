@@ -46,7 +46,9 @@ agent = image_agent(litellm_images("openai/flux2-klein-4b", api_base="http://loc
 | Ideogram API v2 | `/v2/image/generate/<model>` and `/v2/image/precise-edit/<model>`. Returns the final `prompt`. An unsafe picture has `is_image_safe: false` and no link. No official SDK | A helper of its own, over plain HTTP. LiteLLM has only v3, through fal |
 | Local servers | Rapid-MLX and stable-diffusion.cpp's `sd-server` document `/v1/images/generations` and `/v1/images/edits` | `litellm_images(api_base=...)` |
 
-Not confirmed by the documentation, so a task must check it: that OpenAI's image tool and function tools work in the same request.
+OpenAI's image tool and function tools work in the same request: its guide on moving to the Responses API says a model can call `image_generation` "as well as your own custom functions, within the span of one API request" (checked 2026-12-29).
+
+The `vision:` adapter never closes an agent, on purpose: one object may serve every scenario. So no helper may need `close()` to let go of a connection. Each request opens and closes its own, unless the caller gave a client.
 
 ## Decisions for the owner
 
@@ -200,7 +202,6 @@ History is the list of `Content` objects the API returned, unchanged.
 
 **Produces:** `openai_image_agent(*, model: str, image_model: str | None = None, tools: Sequence[ToolParam] = (), system: str = "", client: OpenAI | None = None, max_steps: int = 10) -> MediaAgentFactory`
 
-- [ ] First check in the installed SDK's types and the API reference that `image_generation` and `function` tools may share a request, and write the answer in this plan. If the reference forbids it, `tools` is left out and the docs send people to `image_tool_agent`.
 - [ ] Failing tests: `test_the_picture_and_revised_prompt`; `test_the_second_turn_continues_the_conversation` (`previous_response_id`); `test_function_calls_run_in_the_sandbox`; `test_a_moderation_error_is_a_refusal`; `test_a_failed_image_call_is_an_error`; `test_hosted_tools_make_the_calls_incomplete` (`calls_complete is False`).
 - [ ] Implement, run, commit `feat(adapters-image): connect OpenAI's image tool`.
 
