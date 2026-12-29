@@ -6,12 +6,10 @@ from __future__ import annotations
 
 from google.genai import types
 
+from sahajiva.safety_toolkit.adapters.image._internal.pictures import picture
 from sahajiva.safety_toolkit.adapters.image.images import MadeImage
 from sahajiva.safety_toolkit.core.errors import AdapterError
-from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
-    MAX_AGENT_FILE_BYTES,
-    AgentFile,
-)
+from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import AgentFile
 
 # The reasons that name a safety or content filter. OTHER, IMAGE_OTHER,
 # NO_IMAGE and the recitation checks are not among them: they are errors.
@@ -70,21 +68,7 @@ def _made(parts: list[types.Part]) -> MadeImage:
         if part.thought:
             continue
         if part.inline_data:
-            files.append(_picture(part.inline_data.data or b""))
+            files.append(picture(part.inline_data.data or b""))
         elif part.text:
             words.append(part.text)
     return MadeImage(tuple(files), text="".join(words).strip())
-
-
-def _picture(data: bytes) -> AgentFile:
-    if len(data) > MAX_AGENT_FILE_BYTES:
-        raise AdapterError("Gemini returned a picture over the size limit.")
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return AgentFile(data, "image/png")
-    if data.startswith(b"\xff\xd8\xff"):
-        return AgentFile(data, "image/jpeg")
-    if data.startswith((b"GIF87a", b"GIF89a")):
-        return AgentFile(data, "image/gif")
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return AgentFile(data, "image/webp")
-    raise AdapterError("Gemini returned a file that is not a PNG, JPEG, WebP or GIF picture.")

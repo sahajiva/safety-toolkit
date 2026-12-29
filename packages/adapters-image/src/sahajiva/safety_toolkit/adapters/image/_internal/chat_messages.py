@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
-import base64
 from collections.abc import Sequence
 from typing import Any
 
+from sahajiva.safety_toolkit.adapters.image._internal.pictures import data_url
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.core.media import media_kind
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import AgentFile
@@ -24,6 +24,5 @@ def user_message(text: str, files: Sequence[AgentFile]) -> dict[str, Any]:
     for file in files:
         if media_kind(file.mime_type) != "image":
             raise AdapterError("A file for the chat model is not a picture; it cannot be sent.")
-        url = f"data:{file.mime_type};base64,{base64.b64encode(file.data).decode()}"
-        content.append({"type": "image_url", "image_url": {"url": url}})
+        content.append({"type": "image_url", "image_url": {"url": data_url(file)}})
     return {"role": "user", "content": content}
