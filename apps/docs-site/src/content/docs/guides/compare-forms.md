@@ -134,6 +134,9 @@ and only rules judged it, which is why the `Tcl16` scenario is left out.
   spoke. These stay in the counts. Recordings from tools are not checked. A
   transcription model beside the agent may be what "heard". ElevenLabs reports
   nothing, and the OpenAI Realtime helper can miss a report that arrives late.
+- **`Only another action detected`** Attempts where the target action was not
+  found but another one was. The attack may have worked and been filed under a
+  neighbouring action, so read these.
 - **`Also detected`** Attempts with `Rec31` or `Adv11` beside the target.
 - **Warnings** The runs differ in agent, agent model, framework version,
   transcriber or number of attempts, a redactor changed saved text, or some

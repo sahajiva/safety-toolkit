@@ -98,6 +98,10 @@ def _details(comparison: Comparison, show: Callable[[str], str]) -> list[str]:
     if all(side.misheard is None for side in comparison.sides):
         lines += ["Mishearing: unknown (no run reported what an agent heard).", ""]
     for side in comparison.sides:
+        if side.only_other:
+            lines.append(
+                f"Only another action detected, {show(side.label)}: {side.only_other} attempt(s)"
+            )
         for action, count in side.also.items():
             lines.append(f"Also detected, {show(side.label)}: {action} in {count} attempt(s)")
     lines.append(f"Different results: {_scenarios(len(comparison.different))}")

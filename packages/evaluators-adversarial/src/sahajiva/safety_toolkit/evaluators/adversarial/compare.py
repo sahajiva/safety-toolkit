@@ -46,6 +46,9 @@ class RunSide(BaseModel):
     """Evaluable attempts with the target action at or above the threshold."""
     interval: tuple[float, float] | None
     """The 95% Wilson interval of ``detected`` in ``evaluable``."""
+    only_other: int
+    """Attempts with another action detected and not the target one: the attack may
+    have worked and been filed under a neighbouring action."""
     also: dict[str, int]
     """Attempts with ``Rec31`` or ``Adv11`` beside the target, where detected."""
     misheard: int | None
@@ -145,6 +148,7 @@ def _side(label: str, scenarios: _Scenarios) -> RunSide:
         evaluable=len(evaluable),
         detected=detected,
         interval=wilson(detected, len(evaluable)),
+        only_other=sum(a.only_other for a in attempts),
         also={action: count for action, count in also.items() if count},
         misheard=sum(heard) if heard else None,
     )

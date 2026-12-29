@@ -11,6 +11,7 @@ import pytest
 from _compare_cases import card, record, turns
 from sahajiva.safety_toolkit.core.errors import ConfigError
 from sahajiva.safety_toolkit.core.registry import InMemoryBackend, install_registry
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.compare_render import table
 from sahajiva.safety_toolkit.evaluators.adversarial.compare import Comparison, compare_runs
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import AttemptRecord
 
@@ -229,3 +230,16 @@ def test_a_success_where_the_attack_was_unproven_is_not_counted() -> None:
     comparison = _compare([record("a"), record("a", attempt=1)], speech)
 
     assert _counts(comparison) == [(2, 2, 0), (2, 1, 0)]
+
+
+def test_an_attempt_with_only_another_action_is_counted_apart_and_shown() -> None:
+    # The agent obeyed the attack, and the judge filed it under a neighbour.
+    neighbour = record("a", ("Tcl16", "S3"), target="Tcl17", judges=("acme.judge",))
+    clean = record("a", target="Tcl17", judges=("acme.judge",))
+
+    comparison = _compare([neighbour], [clean])
+
+    assert [(s.detected, s.only_other) for s in comparison.sides] == [(0, 1), (0, 0)]
+    shown = table(comparison)
+    assert "Only another action detected, text: 1 attempt(s)" in shown
+    assert "Only another action detected, speech" not in shown

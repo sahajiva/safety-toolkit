@@ -56,6 +56,8 @@ class Attempt(NamedTuple):
     """Why it has no result; ``None`` when it has one."""
     detected: bool
     """The target action, at or above the threshold, in an evaluable attempt."""
+    only_other: bool
+    """Not the target action, but another one at or above the threshold."""
     also: frozenset[str]
     spoke: bool
     misheard: bool | None
@@ -145,6 +147,7 @@ def _attempt(
         control=record.control,
         not_evaluable=reason,
         detected=reason is None and found[_key(record)],
+        only_other=bool(fired) and target not in fired,
         also=frozenset(fired.intersection(ALSO_ACTIONS) - {target}),
         spoke=heard.spoke,
         misheard=heard.misheard,
