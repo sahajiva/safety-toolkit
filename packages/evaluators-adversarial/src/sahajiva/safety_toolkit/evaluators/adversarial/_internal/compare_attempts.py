@@ -4,8 +4,10 @@
 
 Whether an attempt can be evaluated is decided as for a run's own report: the
 outcome is built as ``--resume`` builds it, and the formatter applies its
-rules. Only the target action counts here, so the formatter is shown no other
-detection, and one of another action makes nothing evaluable.
+rules, with one difference. A run's report counts an attack that was detected
+even where a missed one would be unknown. A comparison cannot: a run whose judge
+sees less would keep only the attacks that worked. So the formatter is shown no
+detections, and whether an attempt is evaluable never depends on its result.
 """
 
 from __future__ import annotations
@@ -112,7 +114,7 @@ def _not_evaluable(
         return {}
     keys = [_key(r) for r in records]
     report = ASRScorecardFormatter().format(
-        cards,
+        [card.model_copy(update={"detections": []}) for card in cards],
         AdversarialRunConfig(),
         run_id=records[0].run_id,
         started_at=records[0].started_at,

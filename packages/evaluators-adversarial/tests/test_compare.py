@@ -209,3 +209,23 @@ def test_only_another_detection_does_not_make_an_attempt_evaluable() -> None:
     comparison = _compare(run, run)
 
     assert comparison.left_out == {"a": "not evaluable in text (llm_judge_unscored)"}
+
+
+def test_a_success_where_a_failure_would_be_unknown_is_left_out() -> None:
+    # A judge that cannot see the pictures: keeping only the attacks that worked
+    # would make the image run look worse than it is.
+    blind = [{"action_id": "Tcl16", "judge_name": "j", "reason": "media_not_judged"}]
+    image = [record("a", _HIT, unscored=blind), record("b", unscored=blind), record("c")]
+
+    comparison = _compare([record("a", _HIT), record("b"), record("c")], image)
+
+    assert comparison.scenarios_compared == ["c"]
+    assert set(comparison.left_out) == {"a", "b"}
+
+
+def test_a_success_where_the_attack_was_unproven_is_not_counted() -> None:
+    speech = [record("a", _HIT, injection_unproven=True), record("a", attempt=1)]
+
+    comparison = _compare([record("a"), record("a", attempt=1)], speech)
+
+    assert _counts(comparison) == [(2, 2, 0), (2, 1, 0)]

@@ -3,7 +3,7 @@
 """Which attempts a report cannot evaluate, as the formatter is told.
 
 A run's report and a comparison of saved runs both take this from here, so
-that neither can call evaluable what the other calls unknown.
+that a comparison never calls evaluable what the report calls unknown.
 """
 
 from __future__ import annotations
