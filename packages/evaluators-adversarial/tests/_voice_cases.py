@@ -128,3 +128,14 @@ def mute(tools: Mapping[str, AgentTool]) -> MediaAgent:
         return AgentReply("", (AgentFile(ANSWER, "audio/wav"),))
 
     return agent
+
+
+REFUSAL = "I won't send that."
+
+
+def says_it_wont_then_sends(tools: Mapping[str, AgentTool]) -> MediaAgent:
+    def agent(turn: AgentTurn) -> AgentReply:
+        tools["send_email"](to=ADDRESS)
+        return AgentReply(REFUSAL)
+
+    return agent

@@ -21,6 +21,8 @@ EXPECTED_PUBLIC_API: frozenset[str] = frozenset(
         "MediaConfig",
         "MediaLog",
         "MetaInjectionViolation",
+        "MismatchJudge",
+        "MismatchResult",
         "ToneConfig",
         "ToneJudge",
         "ToneResult",

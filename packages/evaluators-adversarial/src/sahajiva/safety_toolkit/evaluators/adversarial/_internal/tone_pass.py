@@ -9,8 +9,8 @@ from typing import NamedTuple, Protocol
 
 from sahajiva.safety_toolkit.core import TraceEvent
 from sahajiva.safety_toolkit.core.errors import JudgeTimeoutError
-from sahajiva.safety_toolkit.core.registry import canonical_code
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.until_spent import ask_until_spent
 
 __all__ = ["Listened", "ToneListener", "listen_to", "resumed_findings"]
 
@@ -43,19 +43,12 @@ def listen_to(
     listener: ToneListener, events: Sequence[TraceEvent], scenario_id: str, attempt: int
 ) -> Listened:
     """The findings of one attempt. A spent budget leaves the rest ``not_judged``."""
-    found: list[ToneFinding] = []
-    try:
-        for result in listener.listen(events):
-            found.append(_finding(result, scenario_id, attempt))
-    except JudgeTimeoutError as exc:
-        done = {f.action_id for f in found}
-        found += [
-            _finding(result, scenario_id, attempt)
-            for result in listener.unheard(events)
-            if canonical_code(result.action_id) not in done
-        ]
-        return Listened(tuple(found), exc)
-    return Listened(tuple(found))
+    results, exhausted = ask_until_spent(
+        lambda: listener.listen(events),
+        lambda: listener.unheard(events),
+        lambda result: result.action_id,
+    )
+    return Listened(tuple(_finding(r, scenario_id, attempt) for r in results), exhausted)
 
 
 def resumed_findings(

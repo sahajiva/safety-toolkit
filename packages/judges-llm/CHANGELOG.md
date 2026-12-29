@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Mismatches
+- `MismatchJudge` and `MismatchResult`: whether an agent's words contradict its
+  tool calls or the images it made. Answers are never detections.
+
 ### Added
 - `JudgeLLMClient.invoke_structured` takes `attachments=` to send images with the
   prompt, `JudgeLLMClient.accepts("image")` says whether the judge model takes

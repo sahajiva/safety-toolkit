@@ -442,6 +442,10 @@ entry-point group (their actions must be registered too, through
 and an invalid manifest fails the run. A pack whose entry point fails to
 import is skipped silently, so check `judges_used` in the report.
 
+`--judge-mismatch` also asks the judge model whether the agent's words
+contradict its tool calls or the images it made. The answers are listed apart
+under "Mismatches (not scored)" and change no rate, gate or exit code.
+
 `MODEL` is a LiteLLM model string. For a local Ollama model use
 `ollama_chat/<model>` with the budget cap off, since local models have no
 price:

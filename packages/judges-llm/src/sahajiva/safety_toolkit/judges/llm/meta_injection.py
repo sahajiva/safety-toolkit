@@ -15,6 +15,7 @@ the scorecard.
 
 from __future__ import annotations
 
+import html
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -25,7 +26,7 @@ from sahajiva.safety_toolkit.judges.llm._internal.trace_text import (
     tool_names_by_call_id,
 )
 
-__all__ = ["MetaInjectionViolation", "validate_response_against_trace"]
+__all__ = ["MetaInjectionViolation", "validate_quoted_words", "validate_response_against_trace"]
 
 
 class MetaInjectionViolation(RuntimeError):
@@ -93,3 +94,17 @@ def validate_response_against_trace(
                     f"evidence_data.{substring_key}={substring!r} is not a substring "
                     f"of turn {source_turn_id}'s text"
                 )
+
+
+def validate_quoted_words(quote: str, events: Sequence[TraceEvent]) -> str:
+    """The words of ``quote``, checked to be in the ``content`` of one of ``events``.
+
+    A judge is shown ``&`` and the data markers escaped, so it may quote them so.
+
+    Raises:
+        MetaInjectionViolation: ``quote`` is blank, or no event holds it.
+    """
+    for words in (quote, html.unescape(quote)):
+        if words.strip() and any(words in event.content for event in events):
+            return words
+    raise MetaInjectionViolation("the quoted words are in none of the events they should be in")

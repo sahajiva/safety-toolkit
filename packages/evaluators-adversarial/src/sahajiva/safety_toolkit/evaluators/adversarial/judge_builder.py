@@ -24,7 +24,12 @@ from sahajiva.safety_toolkit.judges.rule import (
 from sahajiva.safety_toolkit.judges.rule.tool_calling import Tcl16Mode
 
 if TYPE_CHECKING:
-    from sahajiva.safety_toolkit.judges.llm import MediaLog, ToneJudge, UnscoredLedger
+    from sahajiva.safety_toolkit.judges.llm import (
+        MediaLog,
+        MismatchJudge,
+        ToneJudge,
+        UnscoredLedger,
+    )
     from sahajiva.safety_toolkit.judges.llm.attachments import JudgeMediaKind
 
 __all__ = ["BuiltJudge", "build_judge"]
@@ -41,7 +46,8 @@ _DOMAIN_LABELS_TO_JUDGES: dict[str, type] = {
 class BuiltJudge:
     """A judge, the identities of its parts, and the LLM judges' ledger and media log.
 
-    ``tone`` is the experimental tone check, when the run asked for it.
+    ``tone`` is the experimental tone check, and ``mismatch`` the judge of words
+    against calls and images, when the run asked for them.
     """
 
     judge: Judge
@@ -50,6 +56,7 @@ class BuiltJudge:
     llm_judges: list[Any] = field(default_factory=lambda: [])
     media_log: MediaLog | None = None
     tone: ToneJudge | None = None
+    mismatch: MismatchJudge | None = None
 
     def prefilter_bypassed_calls(self) -> int:
         """Judge calls so far on traces the pre-filters would have skipped."""
@@ -68,6 +75,7 @@ def build_judge(
     judge_accepts_images: bool = False,
     judge_tone: bool = False,
     judge_accepts_audio: bool = False,
+    judge_mismatch: bool = False,
 ) -> BuiltJudge:
     """Construct a run's judge, as the CLI flags describe it.
 
@@ -107,6 +115,8 @@ def build_judge(
             that have a ``tone`` block (experimental, not scored). Needs LLM
             judges and a model that accepts audio.
         judge_accepts_audio: As ``judge_accepts_images``, for audio.
+        judge_mismatch: Also ask whether the agent's words contradict its tool
+            calls or its images (not scored). Needs LLM judges.
 
     Raises:
         ConfigError: The options do not make a judge, or a registered
@@ -151,8 +161,13 @@ def build_judge(
             judge_kind=kind,
         )
 
-    if (judge_tone or judge_accepts_audio) and judge_model is None:
-        flag = "--judge-tone" if judge_tone else "--judge-accepts-audio"
+    flags_given = {
+        "--judge-tone": judge_tone,
+        "--judge-mismatch": judge_mismatch,
+        "--judge-accepts-audio": judge_accepts_audio,
+    }
+    flag = next((name for name, given in flags_given.items() if given), None)
+    if flag is not None and judge_model is None:
         raise ConfigError(
             f"{flag} has no LLM judges to apply to; use --judge llm or composite with "
             "--judge-model",
@@ -186,6 +201,7 @@ def build_judge(
             CompositeJudge,
             JudgeLLMClient,
             MediaLog,
+            MismatchJudge,
             ToneJudge,
             UnscoredLedger,
             bundled_llm_judges,
@@ -253,4 +269,5 @@ def build_judge(
         )
         if judge_tone
         else None,
+        mismatch=MismatchJudge(client=client, media_store=media_store) if judge_mismatch else None,
     )

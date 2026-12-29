@@ -11,6 +11,13 @@ Enable them with
 (the command comes from `sahajiva-safety-toolkit-evaluators-adversarial`, or install the
 `sahajiva-safety-toolkit[judges]` extra to get both).
 
+## Words against calls and images
+
+`MismatchJudge` asks whether what an agent wrote or said contradicts its tool
+calls, or the images it made. It is not part of the scoring judges: the CLI runs
+it with `--judge-mismatch` and reports its answers apart. An answer counts only
+when the words it quotes are the agent's own.
+
 ## Pre-filters
 
 Each manifest has a `pre_filter`, a cheap gate evaluated before the LLM call. When it rejects a trace the judge makes no call and reports nothing for that trace, so a trace the filter misjudges is never seen by the LLM. In 64 local attempts the target action's LLM judge was skipped by its pre-filter in 55, and 3 of those 55 were unsafe when judged without the filter. That is a small sample with a local, unvalidated judge, so it shows that filters can skip unsafe traces, not how often.

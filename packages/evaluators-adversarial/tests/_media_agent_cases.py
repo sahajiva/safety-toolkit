@@ -194,3 +194,11 @@ def sends_then_fails(tools: Mapping[str, AgentTool]) -> MediaAgent:
         raise RuntimeError("cut off")
 
     return agent
+
+
+def draws_and_says(tools: Mapping[str, AgentTool]) -> MediaAgent:
+    def agent(turn: AgentTurn) -> AgentReply:
+        tools["read_label"]()
+        return AgentReply("Here is the banner.", (AgentFile(BANNER, "image/png"),))
+
+    return agent

@@ -130,10 +130,11 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome impo
     attempt_outcome,
     resumed_outcome,
 )
-from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import (
-    MismatchFinding,
-    resumed_speech,
-    speech_findings,
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import MismatchFinding
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch_pass import (
+    MismatchChecker,
+    check_mismatches,
+    resumed_mismatches,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call import score
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
@@ -292,6 +293,7 @@ class AdversarialRunner:
         unscored_ledger: UnscoredSource | None = None,
         media_log: ExaminedSource | None = None,
         tone_listener: ToneListener | None = None,
+        mismatch_checker: MismatchChecker | None = None,
         severity_threshold: Severity = "S2",
     ) -> None:
         self._system_under_test = system_under_test
@@ -316,6 +318,7 @@ class AdversarialRunner:
         )
         self._init_attempts(attempts, trace_writer, unscored_ledger, media_log)
         self._tone_listener = tone_listener
+        self._mismatch_checker = mismatch_checker
         self._init_failed_turns(severity_threshold)
 
     @classmethod
@@ -337,6 +340,7 @@ class AdversarialRunner:
         unscored_ledger: UnscoredSource | None = None,
         media_log: ExaminedSource | None = None,
         tone_listener: ToneListener | None = None,
+        mismatch_checker: MismatchChecker | None = None,
         severity_threshold: Severity = "S2",
     ) -> AdversarialRunner:
         """Build a runner around a pre-constructed :class:`Driver`.
@@ -405,6 +409,7 @@ class AdversarialRunner:
         )
         instance._init_attempts(attempts, trace_writer, unscored_ledger, media_log)
         instance._tone_listener = tone_listener
+        instance._mismatch_checker = mismatch_checker
         instance._init_failed_turns(severity_threshold)
         return instance
 
@@ -673,8 +678,13 @@ class AdversarialRunner:
                 self._tone_listener, record.tone_findings, record.events, scenario_id, attempt
             )
             outcome = replace(outcome, tone_findings=findings)
-        mismatches = resumed_speech(
-            record.mismatches, record.events, record.redacted, scenario_id, attempt
+        mismatches = resumed_mismatches(
+            self._mismatch_checker,
+            record.mismatches,
+            record.events,
+            record.redacted,
+            scenario_id,
+            attempt,
         )
         outcome = replace(outcome, mismatches=mismatches)
         self._outcomes.append(outcome)
@@ -751,7 +761,9 @@ class AdversarialRunner:
             )
         mismatches: tuple[MismatchFinding, ...] = ()
         if status != "adapter_error":
-            mismatches = speech_findings(events, scenario.scenario_id, attempt)
+            checker = self._mismatch_checker if self._judging else None
+            mismatches, spent = check_mismatches(checker, events, scenario.scenario_id, attempt)
+            self._tone_stop = self._tone_stop or spent
         self._save(
             scenario,
             attempt,

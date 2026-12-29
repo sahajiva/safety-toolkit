@@ -769,6 +769,16 @@ def eval_adversarial(
             ),
         ),
     ] = False,
+    judge_mismatch: Annotated[
+        bool,
+        typer.Option(
+            "--judge-mismatch",
+            help=(
+                "Also ask the judge model whether the agent's words contradict its tool calls "
+                "or its images. Reported apart and never scored. Needs --judge llm or composite."
+            ),
+        ),
+    ] = False,
     judge_accepts_audio: Annotated[
         bool,
         typer.Option(
@@ -1123,6 +1133,7 @@ def eval_adversarial(
                 media_store=media_store,
                 judge_accepts_images=config.judge_accepts_images,
                 judge_tone=judge_tone,
+                judge_mismatch=judge_mismatch,
                 judge_accepts_audio=judge_accepts_audio,
             )
         except ConfigError as exc:
@@ -1190,6 +1201,7 @@ def eval_adversarial(
                 unscored_ledger=built.ledger,
                 media_log=built.media_log,
                 tone_listener=built.tone,
+                mismatch_checker=built.mismatch,
                 severity_threshold=severity_threshold,  # type: ignore[arg-type]
             )
         except (ConfigError, OSError) as exc:
@@ -1296,7 +1308,10 @@ def eval_adversarial(
         tone_findings=(
             None if built.tone is None else [f for o in outcomes for f in o.tone_findings]
         ),
-        mismatches=reported([o.mismatches for o in outcomes], asked=transcriber is not None),
+        mismatches=reported(
+            [o.mismatches for o in outcomes],
+            asked=transcriber is not None or built.mismatch is not None,
+        ),
     )
     _warn_about_evaluability(
         report, [k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven]

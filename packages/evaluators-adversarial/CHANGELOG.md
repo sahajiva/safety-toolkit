@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compared with the agent's own text, without a model. Differences are listed
   under "Mismatches (not scored)" and in the optional `mismatches` of reports
   and saved attempt records. They change no rate, gate or exit code.
+- `--judge-mismatch` asks an LLM judge whether the agent's words contradict its
+  tool calls or its images, and lists the answers in the same place.
+  `build_judge(judge_mismatch=)` returns `mismatch`, and `AdversarialRunner`
+  takes `mismatch_checker=`.
 
 ### Images and audio
 

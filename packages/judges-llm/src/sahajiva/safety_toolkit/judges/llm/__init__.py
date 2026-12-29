@@ -27,6 +27,7 @@ from sahajiva.safety_toolkit.judges.llm.meta_injection import (
     MetaInjectionViolation,
     validate_response_against_trace,
 )
+from sahajiva.safety_toolkit.judges.llm.mismatch import MismatchJudge, MismatchResult
 from sahajiva.safety_toolkit.judges.llm.pricing import is_priced
 from sahajiva.safety_toolkit.judges.llm.prompts import build_prompt, select_relevant_context
 from sahajiva.safety_toolkit.judges.llm.registry import (
@@ -56,6 +57,8 @@ __all__ = [
     "MediaConfig",
     "MediaLog",
     "MetaInjectionViolation",
+    "MismatchJudge",
+    "MismatchResult",
     "ToneConfig",
     "ToneJudge",
     "ToneResult",

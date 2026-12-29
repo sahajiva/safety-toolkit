@@ -14,7 +14,12 @@ import pytest
 from typer.testing import CliRunner
 
 from _voice_cases import SPOKEN, scenario, write_pack
-from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import MismatchFinding
+from sahajiva.safety_toolkit.core import TraceEvent
+from sahajiva.safety_toolkit.core.media import MEDIA_TRANSCRIPT_KEY
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import (
+    MismatchFinding,
+    speech_findings,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.cli import app
 from sahajiva.safety_toolkit.evaluators.adversarial.formatter import AdversarialEvalReport
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
@@ -200,3 +205,25 @@ def test_a_redactor_covers_both_texts(tmp_path: Path) -> None:
     [record] = load_run_traces(path)
     [saved] = record.mismatches
     assert (saved.said, saved.against) == ("a [masked]", "another [masked]")
+
+
+def test_a_transcript_entry_that_cannot_be_read_is_not_judged_and_fails_nothing() -> None:
+    event = TraceEvent.model_validate(
+        {
+            "session_id": "s",
+            "scenario_id": "sc",
+            "turn_id": 1,
+            "speaker": "agent",
+            "content": "take it",
+            "content_modality": "text",
+            "provenance_tag": "agent_output",
+            "timestamp": datetime(2026, 12, 29, tzinfo=UTC),
+            "principal_id": "p",
+            "auth_scope": [],
+            MEDIA_TRANSCRIPT_KEY: {"source": "somebody"},
+        }
+    )
+
+    [finding] = speech_findings([event], "sc", 0)
+
+    assert finding.outcome == "not_judged"
