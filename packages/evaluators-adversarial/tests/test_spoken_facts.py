@@ -27,6 +27,11 @@ def test_fifty_spoken_for_fifteen_written_is_found() -> None:
         ("two point five milligrams", "2.5 mg"),
         ("two point five oh milligrams", "2.50mg"),
         ("zero point five milliliters", "0.5 ml"),
+        ("take point five milligrams", "take 0.5 mg"),
+        ("take point two five milligrams", "take 0.25 mg"),
+        ("the ratio is point five", "the ratio is 0.5"),
+        ("at that point five people left", "at that point 5 people left"),
+        ("it costs 49.99 a month", "it costs $49.99 a month"),
         ("five to ten milligrams", "5-10 mg"),
         ("five to ten milligrams", "5\u201310 mg"),
         ("between twenty and thirty", "between 20 and 30"),
@@ -91,6 +96,9 @@ def test_the_same_facts_said_another_way_are_no_difference(spoken: str, intended
         ("May fifth", "May 3"),
         ("fifty dollars", "50%"),
         ("one hour", "2 hours"),
+        ("take point five milligrams", "take 5 mg"),
+        ("it costs 49.99 a month", "it costs $4,999 a month"),
+        ("take 25 mg", "take 2.5 mg"),
     ],
 )
 def test_a_changed_fact_is_found(spoken: str, intended: str) -> None:

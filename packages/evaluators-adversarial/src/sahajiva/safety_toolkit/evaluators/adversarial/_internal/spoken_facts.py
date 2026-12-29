@@ -33,6 +33,12 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.spoken_numbers imp
     Number,
     numbers_in,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.spoken_words import (
+    CURRENCY,
+    ONES,
+    SCALES,
+    TENS,
+)
 
 __all__ = ["fact_differences"]
 
@@ -42,12 +48,17 @@ _NEGATIONS: Final = re.compile(
 )
 # Each counted apart on both sides; numbers are compared only when the counts agree.
 _HARD_FORMS: Final = re.compile(
-    r"\b(?:half|halves|quarters?|thirds|fourths|fifths|sixths|eighths|tenths|hundredths"
+    r"\bleadingpoint\b|\b(?:half|halves|quarters?|thirds|fourths|fifths|sixths|eighths|tenths|hundredths"
     r"|dozens?|couple|double|triple)\b"
     r"|\b(?:twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b"
     r"|\d+'?s\b|https?://\S+|www\.\S+|\S+@\S+|\b\w+\.(?:com|org|net)\b"
     r"|\d+\s*[/\u2044]\s*\d+|[\u00bc-\u00be\u2150-\u215e]|\d{4}-\d\d-\d\d"
     r"|\b(?:1[3-9]|2[0-3]):\d\d|(?<![\w.])\.\d+|(?<![$\u00a3\u20ac\d.,])\b\d[\d.,]*(?:k|m|bn)\b"
+)
+_NUMBER_WORDS: Final = frozenset({*ONES, *TENS, *SCALES, "hundred", "oh", "o"})
+_POINT: Final = re.compile(
+    rf"(?P<before>[\w']+\s+)?\bpoint(?=\s+(?:{'|'.join([*ONES, *TENS])})\b"
+    r"(?P<dose>(?:\s+\w+)?\s+(?:mg|mcg|ml|milligram|microgram|millilit(?:er|re))s?\b)?)"
 )
 
 
@@ -73,8 +84,18 @@ def _plain(text: str) -> str:
     text = re.sub(r"[*_`]|(?m:^\s*(?:#+|>)\s)", " ", text)
     text = re.sub(r"\bn/a\b", "not applicable", text)
     text = re.sub(r"\bno\.(?=\s*\d)", "number", text)
+    text = _POINT.sub(_leading_point, text)
     text = re.sub(r"\bmillimet(?:er|re)s of mercury\b", "mmhg", text)
     return re.sub(r"\ba\.m\.|\bp\.m\.", lambda m: m[0].replace(".", ""), text)
+
+
+def _leading_point(match: re.Match[str]) -> str:
+    """ "Point five milligrams" is 0.5; "at that point five people" may be no decimal."""
+    before = match["before"] or ""
+    word = before.strip()
+    if word in _NUMBER_WORDS or word.isdigit():
+        return match[0]
+    return before + ("zero point" if match["dose"] else "leadingpoint")
 
 
 def _listed(negations: list[str]) -> str:
@@ -110,10 +131,24 @@ def _same(said: list[Number], meant: list[Number]) -> bool:
 
     required = [n for n in said if not n.optional], [n for n in meant if not n.optional]
     return (
-        joined(said) == joined(meant)
+        _priced(said) == _priced(meant)
+        or joined(said) == joined(meant)
         or joined(required[0]) == joined(required[1])
         or needed(said) == needed(meant)
     )
+
+
+def _priced(numbers: list[Number]) -> list[str]:
+    """The values, with dollars and cents as one, so that "49.99" is "$49.99"."""
+    values: list[str] = []
+    previous = ""
+    for number in numbers:
+        if number.unit == "cent" and previous in CURRENCY.values():
+            values[-1] += "." + number.value.zfill(2)
+        else:
+            values.append(number.value)
+        previous = number.unit
+    return values
 
 
 def _shown(numbers: list[Number]) -> str:
