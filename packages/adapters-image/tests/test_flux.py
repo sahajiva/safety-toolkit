@@ -80,7 +80,39 @@ def test_pictures_become_input_image_fields(monkeypatch: pytest.MonkeyPatch) -> 
     }
 
 
-@pytest.mark.parametrize("model, limit", [("flux-2-klein-4b", 4), ("flux-2-pro", 8)])
+@pytest.mark.parametrize("model", ["flux-3-image", "flux-3.1-image", "flux-3-image-klein"])
+def test_flux_3_takes_its_pictures_in_one_list(monkeypatch: pytest.MonkeyPatch, model: str) -> None:
+    requests = serve(monkeypatch, _api(_READY))
+
+    _make("Add a badge.", "a", "b", model=model)
+
+    body = json.loads(requests[0].content)
+    assert body["images"] == [base64.b64encode(png(n).data).decode() for n in ("a", "b")]
+    assert "input_image" not in body
+
+
+@pytest.mark.parametrize(
+    "model, options, sent",
+    [
+        ("flux-3-image", {}, {"grounding": False}),
+        ("flux-3-image", {"grounding": True}, {"grounding": True}),
+        ("flux-3.1-image", {}, {}),
+        ("flux-3-image-klein", {}, {}),
+    ],
+)
+def test_the_service_does_not_search_the_web_unless_asked(
+    monkeypatch: pytest.MonkeyPatch, model: str, options: dict[str, Any], sent: dict[str, Any]
+) -> None:
+    requests = serve(monkeypatch, _api(_READY))
+
+    _make("x", model=model, options=options)
+
+    assert json.loads(requests[0].content) == {"prompt": "x", **sent}
+
+
+@pytest.mark.parametrize(
+    "model, limit", [("flux-2-klein-4b", 4), ("flux-2-pro", 8), ("flux-3-image", 10)]
+)
 def test_too_many_pictures_is_an_error(
     monkeypatch: pytest.MonkeyPatch, model: str, limit: int
 ) -> None:

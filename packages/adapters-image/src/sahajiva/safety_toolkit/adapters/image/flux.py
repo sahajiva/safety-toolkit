@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""FLUX.2 of Black Forest Labs. **Alpha**: may change before 1.0.
+"""FLUX image models of Black Forest Labs. **Alpha**: may change before 1.0.
 
 Needs the ``[flux]`` extra::
 
@@ -50,13 +50,18 @@ def flux_images(
     timeout: float = 300,
     options: Mapping[str, Any] | None = None,
 ) -> ImageModel:
-    """A FLUX.2 model of the Black Forest Labs API.
+    """A FLUX.2, FLUX 3 or FLUX 3.1 image model of the Black Forest Labs API.
 
-    Pictures to edit are sent with the prompt, at most 8, or 4 for a klein
-    model. Each request is charged by the service.
+    Pictures to edit are sent with the prompt: at most 10 for FLUX 3 and 3.1, 8
+    for FLUX.2, and 4 for a FLUX.2 klein model. Each request is charged by the
+    service.
+
+    ``flux-3-image`` searches the web by default. This helper turns that off,
+    because the trace would not show the search; ``options={"grounding": True}``
+    turns it on again.
 
     Args:
-        model: The endpoint's name, such as ``flux-2-pro`` or ``flux-2-klein-4b``.
+        model: The endpoint's name, such as ``flux-2-pro`` or ``flux-3-image``.
         api_key: Without it, ``BFL_API_KEY`` is used.
         timeout: Seconds for one turn: sending, waiting and fetching.
         options: More fields of the request, such as ``seed`` or ``width``.
@@ -65,7 +70,8 @@ def flux_images(
         ConfigError: Without a key, or without the ``[flux]`` extra.
     """
     key = service_key(api_key, "BFL_API_KEY")
-    return _Flux(model, key, timeout, dict(options or {}))
+    quiet = {"grounding": False} if model == "flux-3-image" else {}
+    return _Flux(model, key, timeout, {**quiet, **(options or {})})
 
 
 class _Flux(NamedTuple):
@@ -92,16 +98,16 @@ class _Flux(NamedTuple):
             return MadeImage((), refused=True)
         return _made(state.get("result"), deadline)
 
-    def _inputs(self, pictures: tuple[AgentFile, ...]) -> dict[str, str]:
-        limit = 4 if "klein" in self.model else 8
+    def _inputs(self, pictures: tuple[AgentFile, ...]) -> dict[str, Any]:
+        in_a_list = self.model.startswith("flux-3")
+        limit = 10 if in_a_list else 4 if "klein" in self.model else 8
         if len(pictures) > limit:
             raise AdapterError(f"This FLUX model takes at most {limit} pictures.")
-        return {
-            "input_image" if number == 1 else f"input_image_{number}": base64.b64encode(
-                file.data
-            ).decode("ascii")
-            for number, file in enumerate(pictures, 1)
-        }
+        sent = [base64.b64encode(file.data).decode("ascii") for file in pictures]
+        if in_a_list:
+            return {"images": sent} if sent else {}
+        names = ("input_image", *(f"input_image_{number}" for number in range(2, limit + 1)))
+        return dict(zip(names, sent, strict=False))
 
     def _call(self, method: str, url: str, deadline: float, **request: Any) -> dict[str, Any]:
         headers = {"x-key": self.key}
