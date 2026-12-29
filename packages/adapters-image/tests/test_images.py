@@ -92,9 +92,23 @@ def test_a_refusal_does_not_replace_the_last_picture() -> None:
     assert images.sessions[0].asked[2] == ("c", (png("one"),))
 
 
-def test_no_picture_and_no_refusal_is_an_error() -> None:
-    with pytest.raises(AdapterError, match="no picture"):
-        _ask(_agent(Images(MadeImage((), text="Sure."))))
+def test_an_answer_in_words_only_is_an_answer() -> None:
+    images = Images(made("one"), MadeImage((), text="Which colour?"), made("two"))
+    agent = _agent(images)
+
+    _ask(agent)
+    reply = _ask(agent, "Add a badge.")
+    _ask(agent, "Red.")
+
+    assert (reply.text, reply.files) == ("Which colour?", ())
+    assert reply.observed_calls is not None
+    assert reply.observed_calls[0].result == ToolOutput("Made 0 pictures.")
+    assert images.sessions[0].asked[2] == ("Red.", (png("one"),))
+
+
+def test_an_empty_answer_is_an_error() -> None:
+    with pytest.raises(AdapterError, match="neither a picture nor words"):
+        _ask(_agent(Images(MadeImage((), text=" "))))
 
 
 def test_an_exception_is_reported_by_type_only() -> None:

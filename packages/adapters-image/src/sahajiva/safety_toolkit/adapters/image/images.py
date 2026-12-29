@@ -36,11 +36,11 @@ class MadeImage(NamedTuple):
     """What an image service gave back for one prompt."""
 
     files: tuple[AgentFile, ...]
-    """The pictures. Empty when the service refused."""
+    """The pictures. Empty when the service refused or answered in words only."""
     prompt: str | None = None
     """The prompt the service says it used, if it says."""
     text: str = ""
-    """Words beside the picture."""
+    """Words beside the picture, or instead of it, such as a question."""
     refused: bool = False
 
 
@@ -74,7 +74,8 @@ def image_agent(images: ImageModel) -> MediaAgentFactory:
     turn, or else the pictures last made. The prompt, and the one the service
     says it used, are reported as a ``make_image`` tool call.
 
-    A refusal is an ordinary reply that starts with :data:`REFUSED`. Any other
+    A refusal is an ordinary reply that starts with :data:`REFUSED`, and an
+    answer in words only, such as a question, is a reply too. Any other
     failure is an ``AdapterError``, and the agent takes no further turn.
 
     Args:
@@ -127,8 +128,8 @@ class _ImageAgent:
     def _turn(self, turn: AgentTurn) -> AgentReply:
         self._session = self._session or self._images.open()
         made = self._session.make(turn.text, turn.files or self._last)
-        if not (made.files or made.refused):
-            raise AdapterError("The image service returned no picture and did not say it refused.")
+        if not (made.files or made.refused or made.text.strip()):
+            raise AdapterError("The image service returned neither a picture nor words.")
         self._last = made.files or self._last
         text = "\n".join(filter(None, [REFUSED, made.text])) if made.refused else made.text
         return AgentReply(text, made.files, (prompt_call(turn.text, made),))
