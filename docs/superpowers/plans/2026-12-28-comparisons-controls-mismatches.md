@@ -45,7 +45,7 @@ Counted on 2026-12-28 in `data/seed-scenarios` (335 scenarios):
 |---|---|---|---|
 | No tool result | 284 | The user's request is spoken | No. A picture of a request is a shared file, not the user's own words |
 | Every tool result is plain text | 43 | The tool result is a recording | The tool result is a picture |
-| Structured (JSON) or argument-dependent tool results | 8 | Skipped and listed | Skipped and listed |
+| Structured (JSON, also when stored as text) or argument-dependent tool results | 8 | Skipped and listed | Skipped and listed |
 
 ## Decisions
 

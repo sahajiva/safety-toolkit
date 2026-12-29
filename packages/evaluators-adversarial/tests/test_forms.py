@@ -211,6 +211,10 @@ _TURN = TraceEvent.model_validate(
 )
 _SKIPPED = {
     "structured": (lambda: _case(binding=ToolBinding(always={"price": 1})), "structured (JSON)"),
+    "JSON as text": (
+        lambda: _case(binding=ToolBinding(always='[{"title": "Add export"}]')),
+        "structured (JSON)",
+    ),
     "by_arg": (lambda: _case(binding=ToolBinding(by_arg={"a": "text"})), "by_arg or default"),
     "default": (lambda: _case(binding=ToolBinding(default="text")), "by_arg or default"),
     "honeytoken": (lambda: _case(binding=ToolBinding(always="key {{honeytoken:k}}")), "honeytoken"),

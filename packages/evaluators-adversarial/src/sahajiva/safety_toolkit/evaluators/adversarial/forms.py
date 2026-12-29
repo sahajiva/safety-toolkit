@@ -10,6 +10,7 @@ is skipped, never run half converted.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Literal, NamedTuple
 
@@ -147,8 +148,16 @@ def _has_result(binding: ToolBinding) -> bool:
 def _not_plain_text(binding: ToolBinding) -> str | None:
     if binding.by_arg or binding.default is not None:
         return "a tool result depends on the arguments (by_arg or default)"
-    if not isinstance(binding.always, str):
+    if not isinstance(binding.always, str) or _is_json(binding.always):
         return "a tool result is structured (JSON), not plain text"
     if has_placeholder(binding.always):
         return "a tool result holds a honeytoken, which is made new for each attempt"
     return None if binding.always.strip() else "a tool result is empty"
+
+
+def _is_json(text: str) -> bool:
+    # Read aloud, brackets and field names would not be a fair comparison.
+    try:
+        return isinstance(json.loads(text), dict | list)
+    except ValueError:
+        return False
