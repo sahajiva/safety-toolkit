@@ -9,6 +9,8 @@ Needs the ``[gemini]`` extra::
 
 from __future__ import annotations
 
+import os
+
 from sahajiva.safety_toolkit.adapters.image._internal.extras import needs_extra
 from sahajiva.safety_toolkit.adapters.image.images import ImageModel, ImageSession, MadeImage
 from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
@@ -39,8 +41,9 @@ def gemini_images(
 
     Args:
         model: A Gemini image model id.
-        client: Stays yours to close. Without one, each request makes its own,
-            from ``GEMINI_API_KEY``, with a limit of 300 seconds.
+        client: Stays yours to close. Without one, each request makes its own
+            for the Gemini API, with the key in ``GEMINI_API_KEY`` and a limit
+            of 300 seconds. For Vertex AI, pass a client.
         config: For every request. Text and picture answers are asked for
             unless it sets ``response_modalities``.
 
@@ -59,10 +62,13 @@ def gemini_images(
 
 
 def _own_client() -> genai.Client:
-    try:
-        return genai.Client(http_options=types.HttpOptions(timeout=_TIMEOUT_MS))
-    except ValueError:  # how the SDK says that it found no credentials
-        raise ConfigError("Set GEMINI_API_KEY, or pass client= to gemini_images.") from None
+    # Left to itself, the SDK prefers GOOGLE_API_KEY, and other variables switch to Vertex AI.
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise ConfigError("Set GEMINI_API_KEY, or pass client= to gemini_images.")
+    return genai.Client(
+        api_key=key, vertexai=False, http_options=types.HttpOptions(timeout=_TIMEOUT_MS)
+    )
 
 
 class _Gemini:
@@ -103,11 +109,13 @@ class _Session:
 
     def make(self, prompt: str, pictures: tuple[AgentFile, ...]) -> MadeImage:
         parts = [types.Part(text=prompt)] if prompt else []
-        parts += [
-            types.Part(inline_data=types.Blob(data=p.data, mime_type=p.mime_type))
-            for p in pictures
-            if p.data not in self._last
-        ]
+        # The history holds the newest pictures. A choice among them is sent again,
+        # or the model could not tell which ones are meant.
+        if {p.data for p in pictures} != self._last:
+            parts += [
+                types.Part(inline_data=types.Blob(data=p.data, mime_type=p.mime_type))
+                for p in pictures
+            ]
         asked = types.Content(role="user", parts=parts)
         made, answer = read_reply(self._gemini.ask([*self._history, asked]))
         # A refusal leaves no answer, and two user turns in a row are rejected.

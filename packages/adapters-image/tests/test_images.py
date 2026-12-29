@@ -8,6 +8,7 @@ from _image_cases import Images, made, png
 from sahajiva.safety_toolkit.adapters.image.images import REFUSED, MadeImage, image_agent
 from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
+    AgentFile,
     AgentReply,
     AgentTurn,
     ObservedCall,
@@ -187,3 +188,13 @@ def test_two_scenarios_share_nothing() -> None:
     _ask(factory({}), "Again.")
 
     assert [s.asked for s in images.sessions] == [[(_PROMPT, ())], [("Again.", ())]]
+
+
+def test_a_spoken_turn_is_refused_before_anything_is_sent() -> None:
+    images = Images(made("one"))
+    agent = _agent(images)
+
+    with pytest.raises(AdapterError, match="vision:"):
+        agent(AgentTurn("", (), AgentFile(b"RIFF", "audio/wav")))
+
+    assert images.sessions == []
