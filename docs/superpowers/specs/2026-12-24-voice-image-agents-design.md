@@ -342,6 +342,20 @@ Where these differ from the sections above, these hold. The plan is
    `transcriber`, hold the specs a run used and are left out when it used none.
    `--resume` refuses a file made with other ones. Older files load as before.
 
+## Changes approved on 2026-12-29 (comparisons, controls, mismatches)
+
+Where these differ from the sections above, these hold. The plan is
+`docs/superpowers/plans/2026-12-28-comparisons-controls-mismatches.md`.
+
+1. **Comparisons read finished runs.** Each form or voice is its own run, chosen
+   with `--form` or `--synthesizer`. `eval compare` reads their saved files.
+2. **New optional saved fields:** `control`, `form` and `mismatches` in saved
+   attempts; `controls`, `form`, `form_skipped` and `mismatches` in the report; and
+   the extension key `sahajiva.safety_toolkit.media.heard`.
+3. **Pillow** is an optional extra, `images`, of the adversarial evaluator.
+4. **The judge-model check of words against media** covers images only.
+5. **No judge for the target means unknown,** not resisted, for text too (#112).
+
 ## Left to the builder
 
 Class and function names, the media folder layout, size limits, cache location, how files are encoded for the judge model, and how the work is split into tickets.

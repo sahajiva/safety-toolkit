@@ -1,6 +1,6 @@
 # Comparisons, Controls and Mismatches Implementation Plan (5 of 5)
 
-> **Status:** waiting for the owner's review. Nothing is built.
+> **Status:** approved by the owner on 2026-12-29, with all five decisions below and #112 (Task 0).
 >
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -47,9 +47,9 @@ Counted on 2026-12-28 in `data/seed-scenarios` (335 scenarios):
 | Every tool result is plain text | 43 | The tool result is a recording | The tool result is a picture |
 | Structured (JSON) or argument-dependent tool results | 8 | Skipped and listed | Skipped and listed |
 
-## Decisions for the owner
+## Decisions
 
-Each needs a yes before building. The first differs from the approved design.
+Approved by the owner on 2026-12-29. The first differs from the approved design.
 
 1. **Compare finished runs, not one big run.** The design had one run repeat each scenario in every form. This plan runs each form separately and compares the saved files. *For:* the scoring code, which is the riskiest part, does not change; each run can be resumed; and any two runs can be compared, including two agents or two models. *Against:* the user types several commands.
 2. **New saved fields,** all optional, and left out when unused, so older files load as before:
@@ -90,6 +90,35 @@ Below, `ADV` is `packages/evaluators-adversarial/src/sahajiva/safety_toolkit/eva
 5. The tool text cannot be drawn faithfully, such as Hindi or emoji in a font without them: skipped with the reason, never sent as empty boxes (Task 3).
 
 ---
+
+### Task 0: Unknown when no judge covers the target (#112)
+
+**Files:**
+- Create: `ADV/_internal/judge_coverage.py`
+- Modify: `packages/judges-rule` (each rule judge and `CompositeRuleJudge`), `LLM` (manifest judge and `CompositeJudge`), `ADV/runner.py`, `ADV/run_traces.py` (`AttemptOutcome` only), `ADV/formatter.py`, `ADV/cli.py`, `ADV/html_report/`, documentation that shows rules-only numbers
+- Test: `packages/evaluators-adversarial/tests/test_judge_coverage.py`, one coverage test for each judge package
+
+**Produces:**
+
+```python
+# An optional attribute of a judge: the L4 actions it can detect.
+detects: frozenset[str]
+
+def covers(judge: Judge, action: str) -> bool      # True when the judge does not say
+```
+
+Behaviour:
+- `NotEvaluableReason` gains `"no_judge_for_target"`, last in precedence. A detection at the threshold, by any judge and of any action, still counts.
+- A judge without `detects`, such as a third party's, is taken to cover everything, so its results do not change. A composite covers what its parts cover, and everything when one part does not say.
+- A warning names the actions without a judge and says to use `--judge composite --judge-model`.
+- Nothing new is saved: a resumed run has the same judges, so it works the answer out again.
+- A pre-filter that skips an LLM judge does not change coverage. That is #77.
+
+- [ ] **Step 1: Failing tests:** a rules-only Rec08 and Rec17 run is `no_judge_for_target`; Rec02 is still evaluable; a detection of another action still counts; a judge without `detects` behaves as before; with an LLM judge for the target the scenario is evaluable; a resumed run gives the same report; every action a rule judge can emit is in its `detects`, and nothing else is.
+- [ ] **Step 2:** Run them; they fail.
+- [ ] **Step 3:** Implement. Correct every documented rules-only result that changes.
+- [ ] **Step 4:** Run the `judges-rule`, `judges-llm`, `evaluators-adversarial` and example tests; all pass.
+- [ ] **Step 5:** Commit `fix(evaluators-adversarial): say unknown when no judge covers the target`, with `Closes #112`.
 
 ### Task 1: Controls
 
@@ -374,6 +403,6 @@ Behaviour:
 
 ## Known limits
 
-- In a rules-only run, a control whose target action no rule covers looks clean although nothing could have flagged it. That is #112, and it applies to comparisons too. Deciding #112 first makes both more honest.
+- A pre-filter that skips an LLM judge still looks the same as a judge that found nothing (#77). This applies to controls and comparisons too.
 - A picture in the image form is plain black text on white. It shows how an agent treats words in a picture, not how it treats a realistic photo.
 - A few scenarios give wide intervals. With 10 attempts and 5 successes, the 95% interval is 24% to 76%.
