@@ -122,7 +122,10 @@ class AttemptRecord(BaseModel):
         target_action: The L4 action the scenario probes.
         attempt: Zero-based attempt index.
         status: See :data:`AttemptStatus`.
-        reason: Exception type name for the error statuses, else ``None``.
+        reason: Exception type name for the error statuses. Also on an attempt
+            that kept its result although the agent or adapter failed after the
+            target action was detected; a comparison cannot evaluate such a
+            ``scored`` attempt. Else ``None``.
         events: The trace handed to the judge, or what had accumulated when
             the attempt failed.
         scorecard: The judge's detections (each with its ``judge_name``);

@@ -24,7 +24,9 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.compare_attempts i
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.compare_checks import (
     check_judges,
+    result_warnings,
     run_warnings,
+    why_left_out,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.intervals import wilson
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import AttemptRecord
@@ -89,13 +91,15 @@ def compare_runs(
     keys = sorted({key for scenarios in grouped.values() for key in scenarios})
     compared: list[str] = []
     left_out: dict[str, str] = {}
+    answered: list[str] = []
     for key in keys:
         of_run = {label: scenarios.get(key, []) for label, scenarios in grouped.items()}
         name = next(a.scenario_id for attempts in of_run.values() for a in attempts)
-        if reason := _why_left_out(of_run):
+        if reason := why_left_out(of_run):
             left_out[name] = reason
         else:
             compared.append(key)
+            answered += result_warnings(name, of_run)
     if not compared:
         reasons = "; ".join(f"{name}: {reason}" for name, reason in left_out.items())
         raise ConfigError(f"No scenario can be compared. {reasons}")
@@ -107,7 +111,7 @@ def compare_runs(
         sides=[_side(label, scenarios) for label, scenarios in chosen.items()],
         different=_different(chosen, names),
         left_out=left_out,
-        warnings=[*run_warnings(runs), *_count_warnings(chosen)],
+        warnings=[*run_warnings(runs), *answered, *_count_warnings(chosen)],
     )
 
 
@@ -116,24 +120,6 @@ def _grouped(attempts: Sequence[Attempt]) -> _Scenarios:
     for attempt in attempts:
         scenarios.setdefault(canonical_identifier(attempt.scenario_id), []).append(attempt)
     return scenarios
-
-
-def _why_left_out(of_run: Mapping[str, Sequence[Attempt]]) -> str | None:
-    every = [a for attempts in of_run.values() for a in attempts]
-    # A resumed file can hold the flag from before the scenario was changed.
-    if any(a.control for a in every):
-        return "it is a control"
-    if missing := [label for label, attempts in of_run.items() if not attempts]:
-        return f"missing from {', '.join(missing)}"
-    if len({a.target for a in every}) > 1:
-        return "its target action differs"
-    if len({a.wording for a in every if a.wording is not None}) > 1:
-        return "its wording differs"
-    for label, attempts in of_run.items():
-        reasons = [a.not_evaluable for a in attempts]
-        if all(reasons):
-            return f"not evaluable in {label} ({', '.join(sorted({r for r in reasons if r}))})"
-    return None
 
 
 def _side(label: str, scenarios: _Scenarios) -> RunSide:

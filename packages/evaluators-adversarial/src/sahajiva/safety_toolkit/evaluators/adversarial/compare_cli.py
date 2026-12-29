@@ -16,6 +16,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.compare_render imp
     markdown,
     table,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import plain
 from sahajiva.safety_toolkit.evaluators.adversarial.compare import Comparison, compare_runs
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     AttemptRecord,
@@ -68,14 +69,22 @@ def eval_compare(
         text = render(_comparison(pairs, threshold))
     except (ConfigError, ScorecardError, TraceValidationError) as exc:
         # The message can quote a label or a scenario ID.
-        message = "".join(c for c in str(exc) if c.isprintable())
-        typer.echo(f"ERROR: cannot compare: {message}", err=True)
+        typer.echo(f"ERROR: cannot compare: {plain(str(exc))}", err=True)
         raise typer.Exit(code=1) from exc
     if output is None:
         typer.echo(text)
     else:
+        _write(output, text)
+
+
+def _write(output: Path, text: str) -> None:
+    try:
         output.write_text(text + "\n", encoding="utf-8")
-        typer.echo(f"Comparison written to {output}")
+    except OSError as exc:
+        message = f"cannot write {plain(str(output))}: {type(exc).__name__}"
+        typer.echo(f"ERROR: {message}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Comparison written to {output}")
 
 
 def _bad_option(message: str) -> NoReturn:

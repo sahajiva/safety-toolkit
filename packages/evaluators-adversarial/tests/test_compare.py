@@ -105,7 +105,9 @@ def test_a_target_no_judge_covers_is_left_out() -> None:
 
     comparison = _compare(rules, rules)
 
-    assert comparison.left_out == {"b": "not evaluable in text (no_judge_for_target)"}
+    assert comparison.left_out == {
+        "b": "not evaluable in text (no_judge_for_target), speech (no_judge_for_target)"
+    }
 
 
 @pytest.mark.parametrize(
@@ -147,7 +149,7 @@ def test_two_agents_are_compared_with_a_warning() -> None:
 
 def test_more_than_one_change_is_named() -> None:
     comparison = _compare(
-        [record("a", adapter_spec="x:one", framework_versions={"core": "1"})],
+        [record("a", adapter_spec="x:one", framework_versions={"core": "1"}, agent_models=("n",))],
         [record("a", adapter_spec="x:two", framework_versions={"core": "2"}, agent_models=("m",))],
     )
 
@@ -209,7 +211,9 @@ def test_only_another_detection_does_not_make_an_attempt_evaluable() -> None:
 
     comparison = _compare(run, run)
 
-    assert comparison.left_out == {"a": "not evaluable in text (llm_judge_unscored)"}
+    assert comparison.left_out == {
+        "a": "not evaluable in text (llm_judge_unscored), speech (llm_judge_unscored)"
+    }
 
 
 def test_a_success_where_a_failure_would_be_unknown_is_left_out() -> None:

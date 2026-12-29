@@ -225,3 +225,12 @@ def test_the_judges_of_a_scripted_run_are_known(tmp_path: Path) -> None:
     saved = json.loads((tmp_path / "traces.jsonl").read_text(encoding="utf-8"))
 
     assert saved["judges"] == ["tool_calling.rule.v0_1_0"]
+
+
+def test_an_output_path_that_cannot_be_written_is_named(tmp_path: Path) -> None:
+    path, out = _file(tmp_path, "a"), tmp_path / "missing" / "out.md"
+
+    code, output = _compare(f"a={path}", f"b={path}", "-o", str(out))
+
+    assert code == 1, output
+    assert f"cannot write {out}: FileNotFoundError" in output

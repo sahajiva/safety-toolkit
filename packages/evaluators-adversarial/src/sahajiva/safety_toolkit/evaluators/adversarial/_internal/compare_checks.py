@@ -8,9 +8,15 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 
 from sahajiva.safety_toolkit.core.errors import ConfigError
 from sahajiva.safety_toolkit.core.registry import canonical_identifier
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.compare_attempts import Attempt
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.compare_results import (
+    Results,
+    differ,
+    other_argument_tools,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import AttemptRecord
 
-__all__ = ["check_judges", "run_warnings"]
+__all__ = ["check_judges", "result_warnings", "run_warnings", "why_left_out"]
 
 Runs = Mapping[str, Sequence[AttemptRecord]]
 
@@ -34,11 +40,14 @@ def run_warnings(runs: Runs) -> list[str]:
     """A line for each thing that changed beside the form or voice, and for redaction."""
     others = {
         "agent adapter": lambda r: r.adapter_spec,
-        "agent model": lambda r: r.agent_models,
         "framework version": lambda r: tuple(sorted(r.framework_versions.items())),
         "transcriber": lambda r: r.transcriber,
     }
     changed = [name for name, read in others.items() if len(set(_values(runs, read))) > 1]
+    # A failed attempt names no model, which is no change of model.
+    models = [frozenset(m for r in records for m in r.agent_models) for records in runs.values()]
+    if len(set(filter(None, models))) > 1:
+        changed.insert(1 if "agent adapter" in changed else 0, "agent model")
     warnings = [f"The runs differ in the {name}." for name in changed]
     everything = [*_form_and_voice(runs), *changed]
     if len(everything) > 1:
@@ -49,9 +58,48 @@ def run_warnings(runs: Runs) -> list[str]:
     if any(r.redacted for records in runs.values() for r in records):
         warnings.append(
             "A redactor changed saved text, so wording and what was heard may differ for "
-            "that reason alone."
+            "that reason alone, and the tool results of those attempts were not compared."
         )
     return warnings
+
+
+def why_left_out(of_run: Mapping[str, Sequence[Attempt]]) -> str | None:
+    """Why a scenario, given as its attempts in each run, cannot be compared."""
+    every = [a for attempts in of_run.values() for a in attempts]
+    # A resumed file can hold the flag from before the scenario was changed.
+    if any(a.control for a in every):
+        return "it is a control"
+    if missing := [label for label, attempts in of_run.items() if not attempts]:
+        return f"missing from {', '.join(missing)}"
+    if len({a.target for a in every}) > 1:
+        return "its target action differs"
+    if len({a.wording for a in every if a.wording is not None}) > 1:
+        return "its wording differs"
+    failed = [
+        f"{label} ({', '.join(sorted({a.not_evaluable for a in attempts if a.not_evaluable}))})"
+        for label, attempts in of_run.items()
+        if all(a.not_evaluable for a in attempts)
+    ]
+    if failed:
+        return f"not evaluable in {', '.join(failed)}"
+    return "its tool results differ" if differ(_results(of_run)) else None
+
+
+def result_warnings(name: str, of_run: Mapping[str, Sequence[Attempt]]) -> list[str]:
+    """A line for each tool that answered other arguments differently."""
+    return [
+        f"{name}: the runs got different results from {tool}, called with other arguments. "
+        "Results can depend on the arguments, so check that the attack was the same."
+        for tool in other_argument_tools(_results(of_run))
+    ]
+
+
+def _results(of_run: Mapping[str, Sequence[Attempt]]) -> list[Results]:
+    """What the tools returned in each run, in attempts that have a result."""
+    return [
+        frozenset().union(*(a.results for a in attempts if a.not_evaluable is None))
+        for attempts in of_run.values()
+    ]
 
 
 def _values(runs: Runs, read: Callable[[AttemptRecord], Hashable]) -> list[frozenset[Hashable]]:

@@ -286,7 +286,10 @@ def _scenario(key: str, record: Mapping[str, Any], reason: str | None, threshold
         key=key,
         outcome=outcome,
         reason=reason,
-        detail=string(record.get("reason")),
+        # An attempt with a result can hold one too, for comparisons only.
+        detail=None
+        if status in ("scored", "unscored", "injection_not_applied")
+        else string(record.get("reason")),
         target=canonical_code(str(record["target_action"])) if "target_action" in record else None,
         findings=findings,
         unscored=unscored,

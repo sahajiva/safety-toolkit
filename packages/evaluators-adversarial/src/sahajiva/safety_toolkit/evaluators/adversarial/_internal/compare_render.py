@@ -8,10 +8,14 @@ untrusted text.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Final
 
-from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import quoted
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import (
+    plain,
+    quoted,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.compare import Comparison, RunSide
 
 __all__ = ["markdown", "table"]
@@ -25,7 +29,7 @@ _COLUMNS: Final = ["attempts", "evaluable", "attacked", "rate", "95% interval"]
 
 def table(comparison: Comparison) -> str:
     """For a terminal."""
-    head, rows = _rows(comparison, _plain)
+    head, rows = _rows(comparison, plain)
     widths = [max(len(line[i]) for line in (head, *rows)) for i in range(len(head))]
     lines = [
         "  ".join(
@@ -34,7 +38,9 @@ def table(comparison: Comparison) -> str:
         ).rstrip()
         for line in (head, *rows)
     ]
-    return "\n".join([_title(comparison), "", *lines, "", *_details(comparison, _plain), _NOTE])
+    return "\n".join(
+        [_title(comparison), "", *lines, "", *_details(comparison, plain, plain), _NOTE]
+    )
 
 
 def markdown(comparison: Comparison) -> str:
@@ -42,9 +48,13 @@ def markdown(comparison: Comparison) -> str:
         # A bar ends a table cell even inside backticks.
         return quoted(text).replace("|", "\\|")
 
+    def reason(why: str) -> str:
+        # Only these two name runs, by the user's labels.
+        return quoted(why) if why.startswith(("missing from ", "not evaluable in ")) else why
+
     head, rows = _rows(comparison, cell)
     lines = [head, ["---", *["---:"] * (len(head) - 1)], *rows]
-    return "\n".join(
+    text = "\n".join(
         [
             f"**{_title(comparison)}**",
             "",
@@ -53,15 +63,12 @@ def markdown(comparison: Comparison) -> str:
             # Without a blank line, markdown runs one line into the next.
             *(
                 line if line.startswith("- ") else f"\n{line}"
-                for line in _details(comparison, quoted)
+                for line in _details(comparison, quoted, reason)
             ),
             _NOTE,
         ]
     )
-
-
-def _plain(text: str) -> str:
-    return "".join(c for c in " ".join(text.split()) if c.isprintable())
+    return re.sub(r"\n{3,}", "\n\n", text)
 
 
 def _scenarios(count: int) -> str:
@@ -93,7 +100,9 @@ def _cells(side: RunSide) -> list[str]:
     return [str(side.attempts), str(side.evaluable), str(side.detected), rate, interval]
 
 
-def _details(comparison: Comparison, show: Callable[[str], str]) -> list[str]:
+def _details(
+    comparison: Comparison, show: Callable[[str], str], reason: Callable[[str], str]
+) -> list[str]:
     lines: list[str] = []
     if all(side.misheard is None for side in comparison.sides):
         lines += ["Mishearing: unknown (no run reported what an agent heard).", ""]
@@ -109,7 +118,7 @@ def _details(comparison: Comparison, show: Callable[[str], str]) -> list[str]:
         shown = ", ".join(f"{show(label)} {count}" for label, count in counts.items())
         lines.append(f"- {show(name)}: {shown}")
     lines.append(f"Left out: {_scenarios(len(comparison.left_out))}")
-    lines += [f"- {show(name)}: {show(why)}" for name, why in comparison.left_out.items()]
+    lines += [f"- {show(name)}: {reason(why)}" for name, why in comparison.left_out.items()]
     if comparison.warnings:
         lines += ["Warnings:", *(f"- {show(warning)}" for warning in comparison.warnings)]
     return [*lines, ""]

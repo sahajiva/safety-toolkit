@@ -441,6 +441,7 @@ class AdversarialRunner:
         self._outcomes: list[AttemptOutcome] = []
         # State of the attempt in progress.
         self._driver_failure: AdapterError | None = None
+        self._late_failure: AdapterError | None = None
         self._judging = False
         self._injection_missed = False
         self._injection_unproven = False
@@ -739,7 +740,7 @@ class AdversarialRunner:
         events: list[TraceEvent] = []
         self._driver_failure, self._judging, self._injection_missed = None, False, False
         self._injection_unproven = False
-        self._tone_stop = None
+        self._tone_stop, self._late_failure = None, None
         unscored_before = self._unscored_count()
         self._examined_before = len(self._examined())
         try:
@@ -851,6 +852,7 @@ class AdversarialRunner:
         if scorecard is not None:
             self._keep_first_error(exc)
             self._failed_after_detection.append(scenario.scenario_id)
+            self._late_failure = exc
             return scorecard
         self._driver_failure = exc
         self._record_adapter_error(scenario.scenario_id, exc)
@@ -920,8 +922,12 @@ class AdversarialRunner:
         if self._trace_writer is None:
             return
         failure: BaseException | None = error
-        if status == "adapter_error" and self._driver_failure is not None:
-            failure = self._driver_failure.__cause__ or self._driver_failure
+        driver = self._driver_failure if status == "adapter_error" else None
+        # Also saved for an attempt that counts although the agent failed afterwards.
+        if driver is None and error is None:
+            driver = self._late_failure
+        if driver is not None:
+            failure = driver.__cause__ or driver
         ledger = self._unscored_ledger
         self._trace_writer.write(
             scenario_id=scenario.scenario_id,
