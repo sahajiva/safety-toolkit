@@ -1,6 +1,6 @@
 # Image Model Helpers (`adapters-image`) Implementation Plan
 
-> **Status:** draft for the owner's review. Nothing is built.
+> **Status:** approved by the owner on 2026-12-29, with all six decisions below. The model download in decision 6 still needs its own yes.
 >
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
