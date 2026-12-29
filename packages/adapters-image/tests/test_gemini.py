@@ -177,9 +177,9 @@ def test_an_unknown_state_is_an_error(answer: dict[str, Any]) -> None:
 
 
 def test_a_picture_over_the_limit_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    from sahajiva.safety_toolkit.adapters.image._internal import gemini_reply
+    from sahajiva.safety_toolkit.adapters.image._internal import pictures
 
-    monkeypatch.setattr(gemini_reply, "MAX_AGENT_FILE_BYTES", 8)
+    monkeypatch.setattr(pictures, "MAX_AGENT_FILE_BYTES", 8)
 
     with pytest.raises(AdapterError, match="limit"):
         _session(_Service(_answer(_picture("one")))).make("a", ())
