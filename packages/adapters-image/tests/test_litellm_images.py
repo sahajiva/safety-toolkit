@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import socket
 import threading
 from collections.abc import Iterator
@@ -17,12 +16,8 @@ import pytest
 
 from _image_cases import png
 from sahajiva.safety_toolkit.adapters.image.images import MadeImage
-from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
-
-# Importing LiteLLM otherwise downloads its price list.
-os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
-
 from sahajiva.safety_toolkit.adapters.image.litellm_images import litellm_images
+from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 
 _REAL = (socket.socket.connect, socket.socket.connect_ex, socket.getaddrinfo)
 _MODEL = "openai/flux2-klein-4b"

@@ -49,8 +49,9 @@ ideogram = [
     "httpx>=0.27",
 ]
 litellm = [
-    # The first version checked to have ``image_edit``.
-    "litellm>=1.72",
+    # Up to 1.109 it repeats failed image requests despite max_retries=0, and up
+    # to 1.111 it hides that an edit was refused.
+    "litellm>=1.112",
 ]
 dev = [
     "pytest>=8.0",
