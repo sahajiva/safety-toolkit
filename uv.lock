@@ -18,6 +18,7 @@ resolution-markers = [
 members = [
     "safety-toolkit-workspace",
     "sahajiva-safety-toolkit",
+    "sahajiva-safety-toolkit-adapters-image",
     "sahajiva-safety-toolkit-adapters-mcp",
     "sahajiva-safety-toolkit-adapters-replay",
     "sahajiva-safety-toolkit-adapters-text",
@@ -5658,6 +5659,7 @@ dev = [
     { name = "pytest-cov" },
     { name = "ruff" },
     { name = "sahajiva-safety-toolkit" },
+    { name = "sahajiva-safety-toolkit-adapters-image" },
     { name = "sahajiva-safety-toolkit-adapters-mcp" },
     { name = "sahajiva-safety-toolkit-adapters-replay" },
     { name = "sahajiva-safety-toolkit-adapters-voice" },
@@ -5693,6 +5695,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "ruff", specifier = ">=0.6" },
     { name = "sahajiva-safety-toolkit", editable = "packages/safety-toolkit" },
+    { name = "sahajiva-safety-toolkit-adapters-image", editable = "packages/adapters-image" },
     { name = "sahajiva-safety-toolkit-adapters-mcp", editable = "packages/adapters-mcp" },
     { name = "sahajiva-safety-toolkit-adapters-replay", editable = "packages/adapters-replay" },
     { name = "sahajiva-safety-toolkit-adapters-voice", editable = "packages/adapters-voice" },
@@ -5746,6 +5749,9 @@ exporters = [
     { name = "sahajiva-safety-toolkit-exporters-langfuse" },
     { name = "sahajiva-safety-toolkit-exporters-otel" },
 ]
+image = [
+    { name = "sahajiva-safety-toolkit-adapters-image" },
+]
 judges = [
     { name = "sahajiva-safety-toolkit-judges-llm" },
 ]
@@ -5768,6 +5774,7 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
     { name = "sahajiva-safety-toolkit", extras = ["judges", "adapters", "exporters"], marker = "extra == 'all'", editable = "packages/safety-toolkit" },
+    { name = "sahajiva-safety-toolkit-adapters-image", marker = "extra == 'image'", editable = "packages/adapters-image" },
     { name = "sahajiva-safety-toolkit-adapters-mcp", extras = ["server"], marker = "extra == 'adapters'", editable = "packages/adapters-mcp" },
     { name = "sahajiva-safety-toolkit-adapters-replay", marker = "extra == 'adapters'", editable = "packages/adapters-replay" },
     { name = "sahajiva-safety-toolkit-adapters-text", extras = ["langchain"], marker = "extra == 'adapters'", editable = "packages/adapters-text" },
@@ -5779,7 +5786,7 @@ requires-dist = [
     { name = "sahajiva-safety-toolkit-exporters-otel", marker = "extra == 'exporters'", editable = "packages/exporters-otel" },
     { name = "sahajiva-safety-toolkit-judges-llm", marker = "extra == 'judges'", editable = "packages/judges-llm" },
 ]
-provides-extras = ["judges", "adapters", "exporters", "voice", "all", "dev"]
+provides-extras = ["judges", "adapters", "exporters", "voice", "image", "all", "dev"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -5787,6 +5794,76 @@ dev = [
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "ruff", specifier = ">=0.6" },
+]
+
+[[package]]
+name = "sahajiva-safety-toolkit-adapters-image"
+version = "0.1.0a6"
+source = { editable = "packages/adapters-image" }
+dependencies = [
+    { name = "sahajiva-safety-toolkit-core" },
+    { name = "sahajiva-safety-toolkit-evaluators-adversarial" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+]
+flux = [
+    { name = "httpx" },
+]
+gemini = [
+    { name = "google-genai" },
+]
+ideogram = [
+    { name = "httpx" },
+]
+litellm = [
+    { name = "litellm" },
+]
+openai = [
+    { name = "openai" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+    { name = "sahajiva-safety-toolkit-judges-rule" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=3.12.0" },
+    { name = "httpx", marker = "extra == 'flux'", specifier = ">=0.27" },
+    { name = "httpx", marker = "extra == 'ideogram'", specifier = ">=0.27" },
+    { name = "litellm", marker = "extra == 'litellm'", specifier = ">=1.45" },
+    { name = "openai", marker = "extra == 'openai'", specifier = ">=3.76.1" },
+    { name = "pyright", marker = "extra == 'dev'", specifier = ">=1.1.380" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
+    { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },
+    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.6" },
+    { name = "sahajiva-safety-toolkit-core", editable = "packages/core" },
+    { name = "sahajiva-safety-toolkit-evaluators-adversarial", editable = "packages/evaluators-adversarial" },
+]
+provides-extras = ["gemini", "openai", "flux", "ideogram", "litellm", "dev"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pyright", specifier = ">=1.1.380" },
+    { name = "pytest", specifier = ">=8.0" },
+    { name = "pytest-asyncio", specifier = ">=0.23" },
+    { name = "pytest-cov", specifier = ">=5.0" },
+    { name = "ruff", specifier = ">=0.6" },
+    { name = "sahajiva-safety-toolkit-judges-rule", editable = "packages/judges-rule" },
 ]
 
 [[package]]

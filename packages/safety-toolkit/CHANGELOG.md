@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added: the `voice` extra, which installs
   `sahajiva-safety-toolkit-adapters-voice`. `all` does not include it.
+- Added: the `image` extra, which installs
+  `sahajiva-safety-toolkit-adapters-image`. `all` does not include it.
 
 ### Renamed
 

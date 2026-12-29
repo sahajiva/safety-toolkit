@@ -31,6 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # The published packages, without the meta-package. Longest first in patterns.
 PARTS: Final = (
+    "adapters-image",
     "adapters-mcp",
     "adapters-replay",
     "adapters-text",

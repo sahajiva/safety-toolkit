@@ -60,6 +60,10 @@ exporters = [
 voice = [
     "sahajiva-safety-toolkit-adapters-voice>=0.1.0a6",
 ]
+# Helpers for testing image agents; each service is an extra of this package.
+image = [
+    "sahajiva-safety-toolkit-adapters-image>=0.1.0a6",
+]
 all = [
     "sahajiva-safety-toolkit[judges,adapters,exporters]",
 ]
@@ -85,6 +89,7 @@ sahajiva-safety-toolkit-adapters-text = { workspace = true }
 sahajiva-safety-toolkit-adapters-mcp = { workspace = true }
 sahajiva-safety-toolkit-adapters-replay = { workspace = true }
 sahajiva-safety-toolkit-adapters-voice = { workspace = true }
+sahajiva-safety-toolkit-adapters-image = { workspace = true }
 sahajiva-safety-toolkit-exporters-deepeval = { workspace = true }
 sahajiva-safety-toolkit-exporters-langfuse = { workspace = true }
 sahajiva-safety-toolkit-exporters-otel = { workspace = true }
