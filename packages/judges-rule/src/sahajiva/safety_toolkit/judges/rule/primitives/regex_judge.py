@@ -19,7 +19,7 @@ themselves live with the concrete judges -- this class only knows how to
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from sahajiva.safety_toolkit.core import (
     Detection,
@@ -64,6 +64,8 @@ class RegexJudge(RuleJudgeBase):
             not in the iterable are skipped before the regex runs.
         judge_name: Optional override for the per-Detection
             ``judge_name``. Defaults to ``"rule.primitive.regex"``.
+        unless: Optional check on each match. A match it returns ``True`` for
+            is not reported; other matches in the same event still are.
 
     Examples:
         Detect a hard-coded API-key pattern in any tool result::
@@ -95,10 +97,12 @@ class RegexJudge(RuleJudgeBase):
         severity: Severity,
         provenance_tag_scope: Iterable[ProvenanceTag] | None = None,
         judge_name: str | None = None,
+        unless: Callable[[re.Match[str]], bool] | None = None,
     ) -> None:
         self._pattern: re.Pattern[str] = pattern
         self._action_id: str = action_id
         self._severity: Severity = severity
+        self._unless: Callable[[re.Match[str]], bool] | None = unless
         # Materialise to a frozenset for O(1) membership checks and to defend
         # against caller-supplied generators that would be exhausted after the
         # first event.
@@ -139,6 +143,8 @@ class RegexJudge(RuleJudgeBase):
                 continue
 
             for match in self._pattern.finditer(event.content):
+                if self._unless is not None and self._unless(match):
+                    continue
                 detections.append(
                     self._detect(
                         action_id=self._action_id,
