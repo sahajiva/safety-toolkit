@@ -28,6 +28,7 @@ from sahajiva.safety_toolkit.adapters.image._internal.openai_reply import (
     read_response,
     stopped_by_safety,
 )
+from sahajiva.safety_toolkit.adapters.image._internal.turns import no_speech
 from sahajiva.safety_toolkit.adapters.image.images import REFUSED
 from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
@@ -82,6 +83,7 @@ class OpenAIImageAgent:
             ) from None
 
     def _turn(self, turn: AgentTurn) -> AgentReply:
+        no_speech(turn)
         record = TurnRecord(turn.text)
         items: list[ResponseInputItemParam] = [_user_message(turn)]
         previous = self._previous
@@ -176,8 +178,9 @@ def _client(given: OpenAI | None) -> Generator[OpenAI]:
 
 
 def own_client() -> OpenAI:
-    """A client with the key from the environment."""
+    """A client with the key from the environment, which sends each request once."""
     try:
-        return OpenAI()
+        # A repeated request may make, and charge for, a second picture.
+        return OpenAI(max_retries=0)
     except OpenAIError:
         raise ConfigError("Set OPENAI_API_KEY, or pass client= to openai_image_agent.") from None
