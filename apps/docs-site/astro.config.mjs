@@ -179,6 +179,7 @@ export default defineConfig({
                 { label: 'adapters-mcp', link: '/reference/adapters-mcp/' },
                 { label: 'adapters-replay', link: '/reference/adapters-replay/' },
                 { label: 'adapters-voice', link: '/reference/adapters-voice/' },
+                { label: 'adapters-image', link: '/reference/adapters-image/' },
               ],
             },
             { label: 'Glossary', link: '/reference/glossary/' },

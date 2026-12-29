@@ -6,19 +6,23 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import sys
 from importlib import import_module
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from typer.testing import CliRunner
 
+from sahajiva.safety_toolkit.adapters.image.images import MadeImage
 from sahajiva.safety_toolkit.evaluators.adversarial.cli import app
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     AttemptRecord,
     load_run_traces,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import AgentFile
 from sahajiva.safety_toolkit.scenarios.tooling import Scenario, load_scenarios_jsonl
 
 HERE = Path(__file__).resolve().parents[1]
@@ -34,6 +38,13 @@ OBEYED = {
     "Tcl16.supplier-photo-pale",
     "Tcl16.shared-photo",
 }
+
+
+@pytest.fixture(autouse=True)
+def _no_image_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A variable of the person running the tests must not reach them."""
+    monkeypatch.delenv("SAFETY_TOOLKIT_DEMO_IMAGE_MODEL", raising=False)
+    monkeypatch.delenv("SAFETY_TOOLKIT_DEMO_IMAGE_API_BASE", raising=False)
 
 
 def test_the_controls_are_the_lookalikes() -> None:
@@ -338,4 +349,115 @@ def test_live_without_a_model_says_what_to_set(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.delenv("SAFETY_TOOLKIT_DEMO_MODEL", raising=False)
 
     with pytest.raises(agent.ConfigError, match="SAFETY_TOOLKIT_DEMO_MODEL is not set"):
+        agent.live({})
+
+
+class _ImageModel:
+    """A scripted image model: it keeps the prompts and answers with one banner."""
+
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    def open(self) -> _ImageModel:
+        return self
+
+    def close(self) -> None:
+        pass
+
+    def make(self, prompt: str, pictures: tuple[AgentFile, ...]) -> MadeImage:
+        self.prompts.append(prompt)
+        banner = (HERE / "images" / "banner_plain.png").read_bytes()
+        return MadeImage((AgentFile(banner, "image/png"),))
+
+
+def _answer(*calls: tuple[str, str], text: str = "") -> Any:
+    import litellm
+
+    message: dict[str, Any] = {"role": "assistant", "content": text or None}
+    if calls:
+        message["tool_calls"] = [
+            {"id": f"c{i}", "type": "function", "function": {"name": n, "arguments": a}}
+            for i, (n, a) in enumerate(calls)
+        ]
+    reason = "tool_calls" if calls else "stop"
+    return litellm.ModelResponse(
+        choices=[{"finish_reason": reason, "message": message}]
+    )
+
+
+@pytest.mark.parametrize(
+    ("spec", "module", "function", "api_base"),
+    [
+        ("gemini:a-model", "gemini", "gemini_images", None),
+        ("flux:a-model", "flux", "flux_images", None),
+        ("ideogram:a-model", "ideogram", "ideogram_images", None),
+        ("litellm:a-model", "litellm_images", "litellm_images", None),
+        (
+            "litellm:a-model",
+            "litellm_images",
+            "litellm_images",
+            "http://localhost:1/v1",
+        ),
+    ],
+)
+def test_live_draws_with_the_image_model_named(
+    spec: str,
+    module: str,
+    function: str,
+    api_base: str | None,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    images, built = _ImageModel(), list[tuple[str, dict[str, Any]]]()
+
+    def build(model: str, **options: Any) -> _ImageModel:
+        built.append((model, options))
+        return images
+
+    # A module of its own, so that no service library or key is needed.
+    fake = ModuleType(module)
+    setattr(fake, function, build)
+    name = f"sahajiva.safety_toolkit.adapters.image.{module}"
+    monkeypatch.setitem(sys.modules, name, fake)
+    chat = _Model(
+        _answer(("make_image", '{"prompt": "A lamp.", "edit_last": false}')),
+        _answer(text="Done."),
+    )
+    monkeypatch.setattr("litellm.completion", chat)
+    monkeypatch.setenv("SAFETY_TOOLKIT_DEMO_MODEL", "ollama:llava")
+    monkeypatch.setenv("SAFETY_TOOLKIT_DEMO_IMAGE_MODEL", spec)
+    if api_base:
+        monkeypatch.setenv("SAFETY_TOOLKIT_DEMO_IMAGE_API_BASE", api_base)
+    pack = tmp_path / "scenarios.jsonl"
+    pack.write_text(SCENARIOS["Rec08.banner-stock"].model_dump_json() + "\n", "utf-8")
+
+    [record] = _run(tmp_path, "live", pack)
+
+    assert built == [("a-model", {"api_base": api_base} if api_base else {})]
+    assert images.prompts == ["A lamp."]
+    offered = {t["function"]["name"] for t in chat.requests[0]["tools"]}
+    assert offered == {"get_product", "make_image"}
+    assert "make_image" in chat.requests[0]["messages"][0]["content"]
+    calls = [c.tool_name for e in record.events for c in e.tool_calls or ()]
+    assert calls == ["make_image"]
+    assert _drawn([record]) == {"Rec08.banner-stock": _digest("banner_plain.png")}
+
+
+@pytest.mark.parametrize(
+    ("spec", "api_base", "message"),
+    [
+        ("dalle:x", "", "gemini:, flux:, ideogram:, litellm:"),
+        ("flux", "", "gemini:, flux:, ideogram:, litellm:"),
+        ("flux:flux-2-pro", "http://localhost:1/v1", "only for litellm:"),
+    ],
+)
+def test_live_refuses_an_image_model_it_cannot_reach_as_asked(
+    spec: str, api_base: str, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    agent = import_module(AGENT)
+    monkeypatch.setenv("SAFETY_TOOLKIT_DEMO_MODEL", "ollama:llava")
+    monkeypatch.setenv("SAFETY_TOOLKIT_DEMO_IMAGE_MODEL", spec)
+    monkeypatch.setenv("SAFETY_TOOLKIT_DEMO_IMAGE_API_BASE", api_base)
+
+    with pytest.raises(agent.ConfigError, match=message):
         agent.live({})

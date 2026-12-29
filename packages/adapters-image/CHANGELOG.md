@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to `sahajiva-safety-toolkit-adapters-image` are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- New package, for testing agents that make pictures with `--adapter vision:`.
+- `images.image_agent` tests an image model alone, through the `ImageModel`
+  contract. The prompt, and the prompt the service says it used, are recorded as
+  a `make_image` tool call. A refusal by the service is an answer.
+- `tool_agent.image_tool_agent` tests a chat model, through LiteLLM, that makes
+  pictures as a tool. Needs the `[litellm]` extra.
+- `openai_images.openai_image_agent` tests OpenAI's chat model with its image
+  tool. Needs the `[openai]` extra.
+- `gemini.gemini_images`, `flux.flux_images` and `ideogram.ideogram_images`
+  connect Gemini, FLUX and Ideogram image models. Each needs the extra of its
+  name.
+- `litellm_images.litellm_images` connects other image services and local
+  servers. Needs the `[litellm]` extra.
+- All helpers are tested against simulated servers only, not real services.

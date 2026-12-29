@@ -34,6 +34,7 @@ dev = [
     # run exercises every package's tests, not just the ones the root
     # project happens to depend on at runtime (se-cw32).
     "sahajiva-safety-toolkit",
+    "sahajiva-safety-toolkit-adapters-image",
     "sahajiva-safety-toolkit-adapters-mcp",
     "sahajiva-safety-toolkit-adapters-replay",
     "sahajiva-safety-toolkit-adapters-voice",
@@ -74,6 +75,7 @@ dev = [
 [tool.uv.sources]
 sahajiva-safety-toolkit = { workspace = true }
 sahajiva-safety-toolkit-adapters-text = { workspace = true }
+sahajiva-safety-toolkit-adapters-image = { workspace = true }
 sahajiva-safety-toolkit-adapters-voice = { workspace = true }
 sahajiva-safety-toolkit-core = { workspace = true }
 sahajiva-safety-toolkit-scenarios-tooling = { workspace = true }
