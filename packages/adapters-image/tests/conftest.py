@@ -36,6 +36,9 @@ _TESTS = str(Path(__file__).parent)
 if _TESTS not in sys.path:
     sys.path.insert(0, _TESTS)
 
+# A fixture of its own module, shared by the tests that need a server.
+from _loopback import server as server  # noqa: E402
+
 
 @pytest.fixture(autouse=True, scope="session")
 def _install_taxonomy_registry() -> Iterator[None]:  # pyright: ignore[reportUnusedFunction]

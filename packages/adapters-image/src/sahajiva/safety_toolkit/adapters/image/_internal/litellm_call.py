@@ -5,12 +5,18 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
-from typing import Final
+from typing import Any, Final
 
 import litellm
 from litellm.exceptions import ContentPolicyViolationError
+
+OWN_SERVERS: Final = ("openai", "hosted_vllm", "litellm_proxy")
+"""Providers that send only the key they are given to the ``api_base``."""
+NO_KEY: Final = "not-needed"
+# These send OPENAI_API_KEY to whatever address they are given.
+_OPENAI_STYLE: Final = (*OWN_SERVERS, "custom_openai", "text-completion-openai")
 
 _LOGGERS: Final = ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy")
 _REFUSAL_CODES: Final = frozenset(
@@ -22,6 +28,21 @@ _REFUSAL_WORDS: Final = (
     "Image generation failed: Content Moderated",
     "Image generation failed: Request Moderated",
 )
+
+
+def without_own_key(model: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
+    """``arguments``, with a placeholder key where LiteLLM would send one of yours.
+
+    That is for a server of your own: an ``api_base`` or ``base_url``, no
+    ``api_key``, and an OpenAI-style provider. A model name without a prefix
+    is taken to be one. Other providers need their own key.
+    """
+    provider = arguments.get("custom_llm_provider")
+    provider = provider or (model.partition("/")[0] if "/" in model else "openai")
+    elsewhere = arguments.get("api_base") or arguments.get("base_url")
+    if elsewhere and not arguments.get("api_key") and provider in _OPENAI_STYLE:
+        return {**arguments, "api_key": NO_KEY}
+    return dict(arguments)
 
 
 def _drop(record: logging.LogRecord) -> bool:
