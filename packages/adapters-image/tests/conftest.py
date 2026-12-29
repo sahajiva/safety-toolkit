@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import socket
 import sys
 from collections.abc import Iterator
@@ -16,6 +17,9 @@ from sahajiva.safety_toolkit.core.registry import (
     install_registry,
     reset_registry,
 )
+
+# LiteLLM otherwise fetches its price list from the network when it is imported.
+os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
 
 
 @pytest.fixture(autouse=True)
