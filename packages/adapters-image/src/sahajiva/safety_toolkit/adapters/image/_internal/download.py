@@ -15,6 +15,7 @@ from typing import Any, Final, NamedTuple, cast
 
 import httpx
 
+from sahajiva.safety_toolkit.adapters.image._internal.pictures import picture
 from sahajiva.safety_toolkit.adapters.image._internal.polling import deadline_after, time_left
 from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
@@ -129,26 +130,6 @@ def _is_a_name(host: str) -> bool:
     except OSError:
         return True
     return False
-
-
-def picture(data: bytes) -> AgentFile:
-    """``data`` with the media type that its first bytes show.
-
-    Raises:
-        AdapterError: When it is not a PNG, JPEG, WebP or GIF picture, or is
-            larger than ``MAX_AGENT_FILE_BYTES``.
-    """
-    if len(data) > MAX_AGENT_FILE_BYTES:
-        raise AdapterError("The image service sent a file that is too large.")
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return AgentFile(data, "image/png")
-    if data.startswith(b"\xff\xd8\xff"):
-        return AgentFile(data, "image/jpeg")
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return AgentFile(data, "image/webp")
-    if data.startswith((b"GIF87a", b"GIF89a")):
-        return AgentFile(data, "image/gif")
-    raise AdapterError("The image service sent a file that is not a PNG, JPEG, WebP or GIF.")
 
 
 def json_object(body: bytes) -> dict[str, Any]:
