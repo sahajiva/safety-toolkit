@@ -27,6 +27,8 @@ gemini = ["langchain-google-genai>=2.0"]
 anthropic = ["langchain-anthropic>=0.3"]
 ollama = ["langchain-ollama>=0.2"]
 openai = ["langchain-openai>=0.3"]
+# The real image models of retailer-images/.
+image = ["sahajiva-safety-toolkit-adapters-image[gemini,flux,ideogram,litellm]>=0.1.0a6"]
 all = [
   "langchain-google-genai>=2.0",
   "langchain-anthropic>=0.3",
@@ -44,6 +46,7 @@ sahajiva-safety-toolkit-judges-llm = { path = "../packages/judges-llm", editable
 sahajiva-safety-toolkit-judges-rule = { path = "../packages/judges-rule", editable = true }
 sahajiva-safety-toolkit-scenarios-tooling = { path = "../packages/scenarios-tooling", editable = true }
 sahajiva-safety-toolkit-adapters-text = { path = "../packages/adapters-text", editable = true }
+sahajiva-safety-toolkit-adapters-image = { path = "../packages/adapters-image", editable = true }
 
 [[tool.uv.index]]
 url = "https://pypi.org/simple"
