@@ -31,6 +31,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.markup import (
     join,
     script_json,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.mismatch import mismatch_section
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.names import Names
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.numbers import (
     compare,
@@ -98,6 +99,7 @@ def render_html(
             verdict.headline_section(report, outcomes, reason_texts(scenarios)),
             page.actions_section(report, names, scenarios, outcomes, linked=listed),
             tone_section(report, names),
+            mismatch_section(report),
             page.comparison_section(compare(report, baseline)) if baseline is not None else None,
             page.scenarios_section(scenarios, names, outcomes, listed=listed, traces=has_traces),
             page.coverage_section(report),

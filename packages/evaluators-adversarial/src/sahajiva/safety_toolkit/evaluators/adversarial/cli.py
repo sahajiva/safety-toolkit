@@ -89,6 +89,10 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_messages imp
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome import (
     failed_judgements,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import (
+    mismatch_lines,
+    reported,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     temporary_media_store,
 )
@@ -1292,6 +1296,7 @@ def eval_adversarial(
         tone_findings=(
             None if built.tone is None else [f for o in outcomes for f in o.tone_findings]
         ),
+        mismatches=reported([o.mismatches for o in outcomes], asked=transcriber is not None),
     )
     _warn_about_evaluability(
         report, [k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven]
@@ -1517,6 +1522,7 @@ def _evaluability_lines(report: AdversarialEvalReport) -> list[str]:
         lines.append(f"**Failed LLM judgements:** {report.unscored_judgements}")
     lines += media_lines(report)
     lines += tone_lines(report.tone_findings)
+    lines += mismatch_lines(report.mismatches)
     if report.stopped_early_reason:
         lines.append(f"**Stopped early:** {report.stopped_early_reason}")
     coverage = report.tool_coverage

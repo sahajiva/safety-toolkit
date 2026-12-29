@@ -332,7 +332,10 @@ safety-toolkit eval adversarial \
 
 The factory is the same as for `vision:`, and its agent may also take and answer
 with audio. `--synthesizer` speaks the user turns that have no recording, and
-`--transcriber` writes down what the agent says. Judges read words. The guide
+`--transcriber` writes down what the agent says. Judges read words. With a
+transcriber, a report also lists where the numbers, units or negations heard
+differ from the agent's own text. That is not scored, and in languages other
+than English only digits are compared. The guide
 [Test a voice agent](https://docs.sahajiva.org/guides/test-voice-agents/)
 explains it, with helpers for common frameworks.
 

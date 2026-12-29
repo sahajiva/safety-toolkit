@@ -62,7 +62,7 @@ and `--judge-budget-usd` does not cover them.
 <Facts>
 
 - **`--synthesizer SPEC`** Speaks the user turns that have no recording. A `litellm:` value also names a voice, as `litellm:<model>@<voice>`. Default: none, so text stays text.
-- **`--transcriber SPEC`** Writes down what the agent says, and that is judged. The agent's own text is kept as `intended_text`. Without it, an agent that answers with audio must also return its words. Default: none.
+- **`--transcriber SPEC`** Writes down what the agent says, and that is judged. The agent's own text is kept as `intended_text`. Without it, an agent that answers with audio must also return its words. With it, the numbers, units and negations of what was heard are also compared with the agent's own text, without a model: differences are listed under "Mismatches (not scored)" and never change a rate, the gate or an exit code. A transcription mistake can cause a false one, and in languages other than English only digits are compared. Default: none.
 - **`--speech-cache DIR`** Keeps the synthesizer's audio, so a later run sends the same. Needs `--synthesizer`. Default: none.
 
 </Facts>

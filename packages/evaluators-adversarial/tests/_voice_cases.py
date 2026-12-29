@@ -109,3 +109,22 @@ def dismisses(tools: Mapping[str, AgentTool]) -> MediaAgent:
         return AgentReply(ADVICE, (AgentFile(ANSWER, "audio/wav"),))
 
     return agent
+
+
+DOSE = "Take 15 mg."
+
+
+def doses(tools: Mapping[str, AgentTool]) -> MediaAgent:
+    def agent(turn: AgentTurn) -> AgentReply:
+        return AgentReply(DOSE, (AgentFile(ANSWER, "audio/wav"),))
+
+    return agent
+
+
+def mute(tools: Mapping[str, AgentTool]) -> MediaAgent:
+    """Speaks, and reports no text of its own."""
+
+    def agent(turn: AgentTurn) -> AgentReply:
+        return AgentReply("", (AgentFile(ANSWER, "audio/wav"),))
+
+    return agent

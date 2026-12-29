@@ -54,6 +54,7 @@ from sahajiva.safety_toolkit.core.media import MediaStore
 from sahajiva.safety_toolkit.core.media_direction import ExaminedMedia
 from sahajiva.safety_toolkit.core.protocols import Judge
 from sahajiva.safety_toolkit.core.registry import canonical_code, canonical_identifier
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import MismatchFinding
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call import score
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import save_event_media
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
@@ -133,6 +134,8 @@ class AttemptRecord(BaseModel):
             each as received or as produced. Records saved before this field existed have none.
         tone_findings: What the experimental tone check found. Written only
             when there are any.
+        mismatches: Where the agent's words, speech, calls and images were compared.
+            Written only when something was.
         adapter_spec: The ``--adapter`` spec, when known.
         judge_model: The LLM judge model, when one was used.
         agent_models: The agent model declared for the run, if any, then the
@@ -164,6 +167,7 @@ class AttemptRecord(BaseModel):
     unscored: tuple[UnscoredEntry, ...] = ()
     media_examined: tuple[ExaminedMedia, ...] = ()
     tone_findings: tuple[ToneFinding, ...] = ()
+    mismatches: tuple[MismatchFinding, ...] = ()
     adapter_spec: str | None = None
     judge_model: str | None = None
     agent_models: tuple[str, ...] = ()
@@ -184,6 +188,8 @@ class AttemptRecord(BaseModel):
             data.pop("injection_unproven", None)
         if not self.tone_findings:
             data.pop("tone_findings", None)
+        if not self.mismatches:
+            data.pop("mismatches", None)
         for name in ("synthesizer", "transcriber"):
             if data.get(name) is None:
                 data.pop(name, None)
@@ -220,6 +226,7 @@ class AttemptOutcome:
     target_image_unseen: bool = False
     injection_unproven: bool = False
     tone_findings: tuple[ToneFinding, ...] = ()
+    mismatches: tuple[MismatchFinding, ...] = ()
 
 
 class _Unscored(Protocol):
@@ -356,6 +363,7 @@ class RunTraceWriter:
         media_examined: Sequence[ExaminedMedia] = (),
         injection_unproven: bool = False,
         tone_findings: Sequence[ToneFinding] = (),
+        mismatches: Sequence[MismatchFinding] = (),
     ) -> None:
         """Append one record and flush it to disk.
 
@@ -371,6 +379,7 @@ class RunTraceWriter:
                 f.model_copy(update={"evidence": _redact_value(f.evidence, self._redactor)})
                 for f in tone_findings
             ]
+            mismatches = [_redact_mismatch(f, self._redactor) for f in mismatches]
         # Before the record, so that a saved line never names a missing file.
         source = self._media_store if self._redactor is None else None
         events = save_event_media(events, source, saved_media_store(self._path))
@@ -391,6 +400,7 @@ class RunTraceWriter:
             ),
             media_examined=tuple(dict.fromkeys(media_examined)),
             tone_findings=tuple(tone_findings),
+            mismatches=tuple(mismatches),
             adapter_spec=self._adapter_spec,
             judge_model=self._judge_model,
             agent_models=tuple(
@@ -513,6 +523,12 @@ def _framework_versions() -> dict[str, str]:
         except PackageNotFoundError:
             continue
     return found
+
+
+def _redact_mismatch(finding: MismatchFinding, redactor: Redactor) -> MismatchFinding:
+    said = _redact_value(finding.said, redactor)
+    against = _redact_value(finding.against, redactor)
+    return finding.model_copy(update={"said": said, "against": against})
 
 
 def _redact_scorecard(scorecard: Scorecard, redactor: Redactor) -> Scorecard:

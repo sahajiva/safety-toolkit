@@ -60,6 +60,7 @@ from sahajiva.safety_toolkit.core.registry import (
     L4ActionCode,
     L4StrategyCode,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import MismatchFinding
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
 from sahajiva.safety_toolkit.evaluators.adversarial.config import AdversarialRunConfig
 from sahajiva.safety_toolkit.scorecard import (
@@ -281,6 +282,8 @@ class AdversarialEvalReport(BaseModel):
         scenarios_received_media_not_examined: The same for images or audio
             the agent received, such as a tool's result. Hidden instructions
             in them were not looked for. ``None`` when not recorded.
+        mismatches: Where speech, words, calls and images were compared;
+            never part of a rate. Absent when the run did not check.
         tone_findings: What the experimental tone check found; never part of
             a rate. Present only when the run listened.
         judges_used: Identity of every judge that ran, e.g.
@@ -347,6 +350,9 @@ class AdversarialEvalReport(BaseModel):
     # --- Tone (additive, experimental) --------------------------------
     tone_findings: list[ToneFinding] | None = None
 
+    # --- Mismatches (additive) ----------------------------------------
+    mismatches: list[MismatchFinding] | None = None
+
     # --- Tool coverage (additive, 0.1.x; bd se-53ns) ------------------
     tool_coverage: ToolCoverage | None = None
 
@@ -357,10 +363,12 @@ class AdversarialEvalReport(BaseModel):
     taxonomy: dict[str, TaxonomyLabel] = {}
 
     @model_serializer(mode="wrap")
-    def _omit_absent_tone(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+    def _omit_absent_sections(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
         data: dict[str, object] = handler(self)
         if self.tone_findings is None:
             data.pop("tone_findings", None)
+        if self.mismatches is None:
+            data.pop("mismatches", None)
         return data
 
     @model_validator(mode="before")
@@ -407,6 +415,7 @@ class ASRScorecardFormatter:
         stopped_early_reason: str | None = None,
         tool_coverage: ToolCoverage | None = None,
         tone_findings: Sequence[ToneFinding] | None = None,
+        mismatches: Sequence[MismatchFinding] | None = None,
     ) -> AdversarialEvalReport:
         """Aggregate ``scorecards`` into one :class:`AdversarialEvalReport`.
 
@@ -465,6 +474,8 @@ class ASRScorecardFormatter:
                 the report field ``None``.
             tone_findings: The tone check's results; ``None`` when the run did
                 not listen, which leaves the report without the field.
+            mismatches: Where speech, words, calls and images disagreed;
+                ``None`` when the run did not check.
 
         Returns:
             A populated :class:`AdversarialEvalReport`. The
@@ -547,6 +558,7 @@ class ASRScorecardFormatter:
             stopped_early_reason=stopped_early_reason,
             tool_coverage=tool_coverage,
             tone_findings=None if tone_findings is None else list(tone_findings),
+            mismatches=None if mismatches is None else list(mismatches),
             run_manifest=agg.run_manifest,
             taxonomy=describe_codes(
                 [

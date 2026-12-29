@@ -130,6 +130,11 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_outcome impo
     attempt_outcome,
     resumed_outcome,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.mismatch import (
+    MismatchFinding,
+    resumed_speech,
+    speech_findings,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call import score
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import (
     check_agent_media,
@@ -668,6 +673,10 @@ class AdversarialRunner:
                 self._tone_listener, record.tone_findings, record.events, scenario_id, attempt
             )
             outcome = replace(outcome, tone_findings=findings)
+        mismatches = resumed_speech(
+            record.mismatches, record.events, record.redacted, scenario_id, attempt
+        )
+        outcome = replace(outcome, mismatches=mismatches)
         self._outcomes.append(outcome)
         # The saved ID differs when the corpus renamed a taxonomy code since.
         return record.scorecard.model_copy(update={"scenario_id": scenario_id})
@@ -740,8 +749,20 @@ class AdversarialRunner:
             heard, self._tone_stop = listen_to(
                 self._tone_listener, events, scenario.scenario_id, attempt
             )
+        mismatches: tuple[MismatchFinding, ...] = ()
+        if status != "adapter_error":
+            mismatches = speech_findings(events, scenario.scenario_id, attempt)
         self._save(
-            scenario, attempt, status, None, events, saved_card, started, unscored_before, heard
+            scenario,
+            attempt,
+            status,
+            None,
+            events,
+            saved_card,
+            started,
+            unscored_before,
+            heard,
+            mismatches,
         )
         outcome = attempt_outcome(
             scenario.scenario_id,
@@ -750,7 +771,7 @@ class AdversarialRunner:
             media,
             injection_unproven=self._injection_unproven,
         )
-        self._outcomes.append(replace(outcome, tone_findings=heard))
+        self._outcomes.append(replace(outcome, tone_findings=heard, mismatches=mismatches))
         return scorecard
 
     def _drive_and_judge(self, scenario: Scenario, events: list[TraceEvent]) -> Scorecard:
@@ -842,6 +863,7 @@ class AdversarialRunner:
         started: datetime,
         unscored_before: int,
         tone_findings: Sequence[ToneFinding] = (),
+        mismatches: Sequence[MismatchFinding] = (),
     ) -> None:
         if self._trace_writer is None:
             return
@@ -864,6 +886,7 @@ class AdversarialRunner:
             media_examined=self._examined()[self._examined_before :],
             injection_unproven=self._injection_unproven,
             tone_findings=tone_findings,
+            mismatches=mismatches,
         )
 
     def _with_run_manifest(self, scorecard: Scorecard) -> Scorecard:

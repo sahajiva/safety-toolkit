@@ -62,3 +62,11 @@ def keyless() -> Voice:
 
 def not_a_plug_in() -> object:
     return object()
+
+
+def hears_the_dose() -> Heard:
+    return Heard("take fifteen milligrams")
+
+
+def mishears_the_dose() -> Heard:
+    return Heard("take `fifty` <milligrams>")

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Mismatches
+
+- With a transcriber, numbers, units and negations of the words heard are
+  compared with the agent's own text, without a model. Differences are listed
+  under "Mismatches (not scored)" and in the optional `mismatches` of reports
+  and saved attempt records. They change no rate, gate or exit code.
+
 ### Images and audio
 
 The `vision:` adapter runs agents that see and make images, and the `voice:`
