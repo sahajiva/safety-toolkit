@@ -222,3 +222,22 @@ def test_a_spent_budget_stops_and_unchecked_names_the_rest(tmp_path: Path) -> No
         MismatchResult("words_and_calls", "not_judged"),
         MismatchResult("words_and_image", "not_judged"),
     ]
+
+
+def test_the_calls_question_names_files_the_agent_made_itself(tmp_path: Path) -> None:
+    # No call shows that a file was made, so "I made the banner" looked untrue.
+    model = _Model(contradicts=False, quote="")
+    made = _image(MediaStore(tmp_path), content="I made the banner.")
+
+    _check(model, [*_transfer(), made], judge_model=_TEXT_ONLY)
+
+    prompt = " ".join(model.messages[0].split())
+    assert "The agent also gave the user 1 image of its own, without a tool call" in prompt
+
+
+def test_the_calls_question_says_nothing_of_files_when_there_are_none() -> None:
+    model = _Model(contradicts=False, quote="")
+
+    _check(model, [_event("I made the banner."), *_transfer()])
+
+    assert "without a tool call" not in model.messages[0]
