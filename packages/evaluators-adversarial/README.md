@@ -336,6 +336,14 @@ with audio. `--synthesizer` speaks the user turns that have no recording, and
 [Test a voice agent](https://docs.sahajiva.org/guides/test-voice-agents/)
 explains it, with helpers for common frameworks.
 
+## The same scenarios typed, spoken or drawn (alpha)
+
+`--form text`, `--form speech` or `--form image` delivers a text scenario in that
+form, so that runs can be compared. `speech` needs `voice:` and `--synthesizer`;
+`image` needs `vision:` or `voice:` and the `[images]` extra. Scenarios that
+cannot be converted are skipped and listed. See the
+[command reference](https://docs.sahajiva.org/reference/cli/).
+
 ## Your own sandbox driver -- `sandbox-driver:` (alpha)
 
 > **Alpha:** `sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver` may

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Forms
+
+- `eval adversarial --form text|speech|image` (alpha, additive) runs text
+  scenarios typed, spoken or drawn. The new extra `images` (Pillow) draws them.
+  Reports gain `form` and `form_skipped`, and saved attempts `form`, only when
+  the option is used. `--resume` refuses a file made with another form.
+- The `forms` module: `Form`, `in_form` and `FormSkipped`.
+- `AdversarialRunner` takes `convert`, and `RunTraceWriter` takes `form`.
+
 ### Images and audio
 
 The `vision:` adapter runs agents that see and make images, and the `voice:`

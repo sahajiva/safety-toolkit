@@ -62,3 +62,12 @@ def keyless() -> Voice:
 
 def not_a_plug_in() -> object:
     return object()
+
+
+class NotAudio:
+    def synthesize(self, text: str) -> AgentFile:
+        return AgentFile(b"words", "text/plain")
+
+
+def not_audio() -> NotAudio:
+    return NotAudio()

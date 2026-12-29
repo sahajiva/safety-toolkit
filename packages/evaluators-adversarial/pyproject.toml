@@ -70,6 +70,10 @@ llm = [
 langgraph = [
     "langgraph>=1.2",
 ]
+# ``--form image``: draws a scenario's tool text as a picture.
+images = [
+    "pillow>=13.0.0",
+]
 # Mirrors ``[dependency-groups].dev`` for plain-pip installs.
 dev = [
     "pytest>=8.0",
@@ -79,6 +83,7 @@ dev = [
     "ruff>=0.6",
     "pyright>=1.1.380",
     "types-PyYAML>=6.0",
+    "pillow>=13.0.0",
 ]
 
 [project.urls]
@@ -101,6 +106,8 @@ dev = [
     "langchain>=1.3",
     # Exercises the [llm] extra in the CLI tests.
     "sahajiva-safety-toolkit-judges-llm",
+    # Exercises the [images] extra.
+    "pillow>=13.0.0",
 ]
 
 [tool.uv.sources]

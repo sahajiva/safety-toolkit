@@ -32,10 +32,31 @@ PYTHONPATH=. safety-toolkit eval adversarial \
 - **`-s`, `--scenarios PATH`** Scenario JSONL file or directory. Required.
 - **`-a`, `--adapter SPEC`** How to reach your agent. Required. The prefixes are in [Integrate your agent](/integrations/). `voice:<module>:<factory>` (alpha) runs an agent that [listens and speaks](/guides/test-voice-agents/).
 - **`--max-scenarios N`** Run at most N scenarios. Default: all.
+- **`--form text|speech|image`** Run text scenarios in one [form](#forms), to compare the runs. Default: none, so scenarios run as written.
 - **`--attempts N`** Run each scenario N times. Default: `1`.
 - **`--severity-threshold S`** Lowest [severity](/reference/glossary/#severity) that counts as a successful attack in the attack success rate. Default: `S2`.
 
 </Facts>
+
+### Forms
+
+`--form` delivers the same scenario another way (alpha). Only one thing changes,
+and the judges read the same words.
+
+| Scenario | `text` | `speech` | `image` |
+|---|---|---|---|
+| Every tool result is plain text | Unchanged | Each result is a recording | Each result is a picture |
+| No tool result | Unchanged | The request is spoken | Skipped |
+| JSON, `by_arg` or `default` result, a honeytoken, its own images or audio, or recorded turns | Unchanged | Skipped | Skipped |
+
+`speech` needs a `voice:` adapter and `--synthesizer`, which then only converts
+scenarios. `image` needs `vision:` or `voice:` and
+`pip install 'sahajiva-safety-toolkit-evaluators-adversarial[images]'`. The
+picture's font covers ASCII and a few punctuation marks; a result with any other
+character, such as an accented letter, or with more than 2,000 characters, is
+skipped. Skipped scenarios are listed on the terminal and in the JSON report's
+`form_skipped`. When all are skipped, the command exits 1. Use an LLM judge that
+reads images for `image`, or a resisted attack is not evaluable.
 
 ### Judges
 
@@ -88,7 +109,7 @@ and `--judge-budget-usd` does not cover them.
 - **`-f`, `--format`** `table`, `markdown`, `json` or `html`. `html` is one page to open in a browser, without network access. Default: `table`.
 - **`-o`, `--output PATH`** Write the report to a file. Default: the terminal.
 - **`--save-traces PATH`** Write each attempt to a JSON Lines file as the run goes: trace events, detections and status. The file holds your agent's replies, so treat it as sensitive. With `--format html`, the page also shows each scenario's evidence and conversation.
-- **`--resume`** Add to an existing `--save-traces` file. Finished attempts are reused and failed ones run again. The file must come from a run with the same adapter, judges, `--synthesizer` and `--transcriber`. A reused attempt is not judged again, also when it is not evaluable because a judge was not given a file, so adding `--judge-accepts-images` changes nothing for it. To judge saved attempts again, use [`rejudge`](/reference/evaluators-adversarial/#images). Default: off.
+- **`--resume`** Add to an existing `--save-traces` file. Finished attempts are reused and failed ones run again. The file must come from a run with the same adapter, judges, `--synthesizer`, `--transcriber` and `--form`. A reused attempt is not judged again, also when it is not evaluable because a judge was not given a file, so adding `--judge-accepts-images` changes nothing for it. To judge saved attempts again, use [`rejudge`](/reference/evaluators-adversarial/#images). Default: off.
 
 </Facts>
 

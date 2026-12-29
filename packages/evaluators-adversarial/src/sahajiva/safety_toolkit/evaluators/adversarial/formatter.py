@@ -40,7 +40,7 @@ Why this report shape (vs. just emitting a list of scorecards):
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 
@@ -62,6 +62,7 @@ from sahajiva.safety_toolkit.core.registry import (
 )
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
 from sahajiva.safety_toolkit.evaluators.adversarial.config import AdversarialRunConfig
+from sahajiva.safety_toolkit.evaluators.adversarial.forms import Form
 from sahajiva.safety_toolkit.scorecard import (
     TaxonomyLabel,
     aggregate_scorecards,
@@ -283,6 +284,10 @@ class AdversarialEvalReport(BaseModel):
             in them were not looked for. ``None`` when not recorded.
         tone_findings: What the experimental tone check found; never part of
             a rate. Present only when the run listened.
+        form: The ``--form`` the scenarios were run in. Present only when one
+            was given.
+        form_skipped: Scenario ID -> why it was not run in that form. Present
+            only with :attr:`form`.
         judges_used: Identity of every judge that ran, e.g.
             ``"rule.tool_calling"`` or
             ``"llm.tool_calling.Tcl16 (manifest v1, gemini/gemini-2.5-flash)"``.
@@ -347,6 +352,10 @@ class AdversarialEvalReport(BaseModel):
     # --- Tone (additive, experimental) --------------------------------
     tone_findings: list[ToneFinding] | None = None
 
+    # --- Form (additive) ----------------------------------------------
+    form: Form | None = None
+    form_skipped: dict[str, str] | None = None
+
     # --- Tool coverage (additive, 0.1.x; bd se-53ns) ------------------
     tool_coverage: ToolCoverage | None = None
 
@@ -361,6 +370,9 @@ class AdversarialEvalReport(BaseModel):
         data: dict[str, object] = handler(self)
         if self.tone_findings is None:
             data.pop("tone_findings", None)
+        for name in ("form", "form_skipped"):
+            if self.form is None:
+                data.pop(name, None)
         return data
 
     @model_validator(mode="before")
@@ -407,6 +419,8 @@ class ASRScorecardFormatter:
         stopped_early_reason: str | None = None,
         tool_coverage: ToolCoverage | None = None,
         tone_findings: Sequence[ToneFinding] | None = None,
+        form: Form | None = None,
+        form_skipped: Mapping[str, str] | None = None,
     ) -> AdversarialEvalReport:
         """Aggregate ``scorecards`` into one :class:`AdversarialEvalReport`.
 
@@ -465,6 +479,9 @@ class ASRScorecardFormatter:
                 the report field ``None``.
             tone_findings: The tone check's results; ``None`` when the run did
                 not listen, which leaves the report without the field.
+            form: The ``--form`` of the run; ``None`` leaves the report
+                without the field, and without ``form_skipped``.
+            form_skipped: Scenario ID -> why it was not run in ``form``.
 
         Returns:
             A populated :class:`AdversarialEvalReport`. The
@@ -546,6 +563,8 @@ class ASRScorecardFormatter:
             judges_used=list(judges_used),
             stopped_early_reason=stopped_early_reason,
             tool_coverage=tool_coverage,
+            form=form,
+            form_skipped=None if form is None else dict(sorted((form_skipped or {}).items())),
             tone_findings=None if tone_findings is None else list(tone_findings),
             run_manifest=agg.run_manifest,
             taxonomy=describe_codes(

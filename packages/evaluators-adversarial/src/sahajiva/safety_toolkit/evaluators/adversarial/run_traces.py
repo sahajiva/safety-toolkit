@@ -57,6 +57,7 @@ from sahajiva.safety_toolkit.core.registry import canonical_code, canonical_iden
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.planted_call import score
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.run_media import save_event_media
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.tone_finding import ToneFinding
+from sahajiva.safety_toolkit.evaluators.adversarial.forms import Form
 
 __all__ = [
     "RUN_TRACE_FORMAT_VERSION",
@@ -139,6 +140,7 @@ class AttemptRecord(BaseModel):
             ``model_fingerprint`` values found on the events.
         synthesizer: The ``--synthesizer`` spec. Written only when one was used.
         transcriber: The ``--transcriber`` spec. Written only when one was used.
+        form: The ``--form`` of the run. Written only when one was given.
         trace_schema_version: Trace schema version of the writer.
         framework_versions: Installed versions of the packages involved.
         redacted: Whether the writer passed this line through a redactor.
@@ -169,6 +171,7 @@ class AttemptRecord(BaseModel):
     agent_models: tuple[str, ...] = ()
     synthesizer: str | None = None
     transcriber: str | None = None
+    form: Form | None = None
     trace_schema_version: str
     framework_versions: dict[str, str]
     redacted: bool = False
@@ -184,7 +187,7 @@ class AttemptRecord(BaseModel):
             data.pop("injection_unproven", None)
         if not self.tone_findings:
             data.pop("tone_findings", None)
-        for name in ("synthesizer", "transcriber"):
+        for name in ("synthesizer", "transcriber", "form"):
             if data.get(name) is None:
                 data.pop(name, None)
         return data
@@ -254,6 +257,7 @@ class RunTraceWriter:
         synthesizer: Spec of the plug-in that speaks the user's turns, if one is used.
         transcriber: Spec of the plug-in that writes down what the agent says, if
             one is used.
+        form: The ``--form`` of the run, if one was given.
         redactor: Applied to event content and detection evidence before
             writing. Identifiers are left as they are (see
             :func:`sahajiva.safety_toolkit.core.redact_event`).
@@ -265,7 +269,7 @@ class RunTraceWriter:
     Raises:
         ConfigError: The file has content and ``resume`` is false; it is not a
             trace file; or it was written with another adapter, judge model,
-            synthesizer or transcriber.
+            synthesizer, transcriber or form.
     """
 
     def __init__(
@@ -281,7 +285,9 @@ class RunTraceWriter:
         redactor: Redactor | None = None,
         resume: bool = False,
         media_store: MediaStore | None = None,
+        form: Form | None = None,
     ) -> None:
+        self._form: Form | None = form
         self._path = Path(path)
         self._run_id = run_id
         self._adapter_spec = adapter_spec
@@ -309,6 +315,7 @@ class RunTraceWriter:
                 self._require_same("judge model", record.judge_model, judge_model)
                 self._require_same("synthesizer", record.synthesizer, synthesizer)
                 self._require_same("transcriber", record.transcriber, transcriber)
+                self._require_same("form", record.form, form)
             os.truncate(self._path, complete_bytes)
         else:
             # Fails now, not after the first agent call, if it cannot be written.
@@ -400,6 +407,7 @@ class RunTraceWriter:
             ),
             synthesizer=self._synthesizer,
             transcriber=self._transcriber,
+            form=self._form,
             trace_schema_version=TRACE_SCHEMA_VERSION,
             framework_versions=self._versions,
             redacted=self._redactor is not None,
