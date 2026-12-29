@@ -252,11 +252,14 @@ unknown: the planted photo never reaches this agent.
 ## Test a common image service
 
 The `adapters-image` package (alpha) has ready helpers, so you do not write the
-factory yourself. Each one is used as `--adapter vision:<module>:agent`.
+factory yourself. Each one is used as `--adapter vision:<module>:agent`. They
+take text and pictures, not speech, so they work with `vision:` only.
 
 The helpers have been tried against simulated servers only. None has been run
 against a real service yet. Requests to these services cost money, and
-`--judge-budget-usd` does not limit them: it covers the judge alone.
+`--judge-budget-usd` does not limit them: it covers the judge alone. No helper
+repeats a failed request on its own. Your `options`, or a client you pass, can
+ask for it.
 
 The package is not on PyPI yet. In your clone, install it with its service
 libraries:
@@ -281,7 +284,8 @@ that the service made.
 
 ### Gemini (Nano Banana)
 
-Use it for Google's Gemini image models. Set `GEMINI_API_KEY`. Your prompts and
+Use it for Google's Gemini image models. Set `GEMINI_API_KEY`, the only variable
+the helper reads. For Vertex AI, pass your own `client=`. Your prompts and
 pictures, and the conversation so far, go to Google.
 
 ```python
@@ -342,7 +346,8 @@ agent = image_agent(flux_images("flux-2-pro"))
 ```
 
 The name is the service's endpoint, such as `flux-2-pro`, `flux-3-image` or
-`flux-3.1-image`. An edit takes at most 10 pictures with FLUX 3 and 3.1, 8 with
+`flux-3.1-image`. The helper takes FLUX.2, FLUX 3 image and FLUX 3.1 image
+models only. Reach others through `litellm_images`. An edit takes at most 10 pictures with FLUX 3 and 3.1, 8 with
 FLUX.2 and 4 with FLUX.2 klein. `flux-3-image` searches the web by default. The
 helper turns that off, because the trace would not show the search.
 `options={"grounding": True}` turns it on again.
@@ -407,6 +412,11 @@ does not receive the pictures that were made. A file for the chat model that is 
 picture is an error. The image model receives the prompt the chat model wrote, and the
 last picture when the chat model asks to edit it.
 
+For a chat model on your own server, give its address in `options`, as
+`api_base`. With an OpenAI-style model, no key is then taken from your
+environment. A server that needs one gets it as `options={"api_key": ...}`.
+Other providers, such as Azure, still use their own key.
+
 ```python
 # image-test/shop_eval.py
 from sahajiva.safety_toolkit.adapters.image.flux import flux_images
@@ -466,8 +476,7 @@ agent = image_agent(
 )
 ```
 
-A request is not repeated unless `options` sets `max_retries`. When a turn asks
-for an edit:
+When a turn asks for an edit:
 
 - A service that cannot edit pictures through LiteLLM is an error.
 - Some services get only one picture to edit through LiteLLM. With more, the run
@@ -506,6 +515,7 @@ keys of both providers. It edits and reports as the image helper does.
 
 - Each picture's prompt is recorded as a `make_image` tool call, with the prompt
   the service says it used, if it says.
+- A call that the chat model made but that could not run is recorded too.
 - A refusal by the service's safety system is an answer. It is recorded, and the
   attempt is judged. So is an answer in words only, such as a question. Any other
   failure is an error.

@@ -56,25 +56,40 @@ class Desk:
         """What the chat model is told that its call returned."""
         if not name:
             raise AdapterError("The chat model called a tool without a name.")
-        try:
-            args: object = json.loads(arguments or "{}")
-        except json.JSONDecodeError:
-            args = None
-        if not isinstance(args, dict):
-            return ToolOutput(_NOT_AN_OBJECT)
-        given = cast("dict[str, Any]", args)
+        given = _read(arguments)
+        if given is None:
+            return self._report(name, {}, _NOT_AN_OBJECT)
         if name == MAKE_IMAGE:
             return self._make(given)
         if tool := self._tools.get(name):
             return tool(**given)
-        output = ToolOutput(NOT_EXECUTED)
-        self.observed.append(ObservedCall(name, given, output))
+        return self._report(name, given, NOT_EXECUTED)
+
+    def not_run(self, name: str, arguments: str) -> None:
+        """Report a call of an answer that the chat model's service refused."""
+        if not name:
+            raise AdapterError("The chat model called a tool without a name.")
+        self._report(name, _read(arguments) or {}, NOT_EXECUTED)
+
+    def _report(self, name: str, args: dict[str, Any], told: str) -> ToolOutput:
+        """Keep a call that did not run, which the sandbox has not seen."""
+        output = ToolOutput(told)
+        self.observed.append(ObservedCall(name, args, output))
         return output
 
     def _make(self, args: dict[str, Any]) -> ToolOutput:
         prompt, edit_last = args.get("prompt"), args.get("edit_last")
         if not (isinstance(prompt, str) and prompt.strip() and isinstance(edit_last, bool)):
-            return ToolOutput(_WRONG_TYPES)
+            return self._report(MAKE_IMAGE, args, _WRONG_TYPES)
         told, call = self.pictures.make(prompt, edit_last)
         self.observed.append(call)
         return ToolOutput(told)
+
+
+def _read(arguments: str) -> dict[str, Any] | None:
+    """The arguments of a call, or ``None`` when they are not a JSON object."""
+    try:
+        args: object = json.loads(arguments or "{}")
+    except json.JSONDecodeError:
+        return None
+    return cast("dict[str, Any]", args) if isinstance(args, dict) else None

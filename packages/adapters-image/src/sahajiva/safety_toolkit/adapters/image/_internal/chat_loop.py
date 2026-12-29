@@ -11,11 +11,14 @@ from sahajiva.safety_toolkit.adapters.image._internal.chat_errors import reporti
 from sahajiva.safety_toolkit.adapters.image._internal.chat_messages import user_message
 from sahajiva.safety_toolkit.adapters.image._internal.chat_tools import Desk
 from sahajiva.safety_toolkit.adapters.image._internal.extras import needs_extra
+from sahajiva.safety_toolkit.adapters.image._internal.turns import no_speech
 from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import AgentReply, AgentTurn
 
 with needs_extra("litellm"):
     import litellm
+
+    from sahajiva.safety_toolkit.adapters.image._internal.litellm_call import quietly
 
 _REFUSED: Final = "[The chat model refused to answer.]"
 
@@ -58,6 +61,7 @@ class ImageToolAgent:
         self._desk.pictures.close()
 
     def _turn(self, turn: AgentTurn) -> AgentReply:
+        no_speech(turn)
         self._messages.append(user_message(turn.text, turn.files))
         self._desk.observed.clear()
         self._desk.pictures.start_turn(turn.files)
@@ -67,6 +71,8 @@ class ImageToolAgent:
             answer, refused = self._ask()
             said.append(answer.content or "")
             if refused:
+                for call in answer.tool_calls or []:
+                    self._desk.not_run(call.function.name or "", call.function.arguments)
                 said.append(_REFUSED)
                 self._messages.append({"role": "assistant", "content": _REFUSED})
                 return self._reply(said)
@@ -84,7 +90,7 @@ class ImageToolAgent:
     def _ask(self) -> tuple[Any, bool]:
         """The chat model's next message, and whether it is a refusal."""
         options = self._options
-        with reporting("The chat model"):
+        with reporting("The chat model"), quietly():
             response: Any = litellm.completion(  # pyright: ignore[reportUnknownMemberType]
                 model=options.chat_model,
                 messages=list(self._messages),

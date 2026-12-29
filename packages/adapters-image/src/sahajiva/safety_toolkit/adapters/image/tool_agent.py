@@ -21,6 +21,7 @@ from sahajiva.safety_toolkit.adapters.image._internal.chat_tools import (
     MAKE_IMAGE_TOOL,
     Desk,
 )
+from sahajiva.safety_toolkit.adapters.image._internal.extras import needs_extra
 from sahajiva.safety_toolkit.adapters.image.images import ImageModel
 from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
@@ -29,6 +30,9 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     MediaAgentFactory,
     missing_tools,
 )
+
+with needs_extra("litellm"):
+    from sahajiva.safety_toolkit.adapters.image._internal.litellm_call import without_own_key
 
 __all__ = ["image_tool_agent"]
 
@@ -61,7 +65,12 @@ def image_tool_agent(
     happened.
 
     Pictures from the user and from tools reach the chat model; a file that is
-    not a picture is an ``AdapterError``. The pictures made are not sent to it.
+    not a picture is an ``AdapterError``, and so is a spoken turn. The pictures
+    made are not sent to it.
+
+    A request to the chat model is not repeated unless ``options`` sets
+    ``max_retries``. With ``api_base`` or ``base_url`` and an OpenAI-style
+    model, no key is taken from the environment: give one as ``api_key``.
 
     Args:
         chat_model: A model that calls tools, as LiteLLM names it. It has to
@@ -74,17 +83,16 @@ def image_tool_agent(
 
     Raises:
         ConfigError: A definition has no name or is called ``make_image``, or
-            ``options`` sets an argument this function sets.
+            ``options`` sets an argument this function sets, or
+            ``web_search_options``.
         AdapterError: From the factory, for a scenario tool that ``tools`` does
             not define. From the agent, when a model fails; it then takes no
             further turn.
     """
     names = [_name(tool) for tool in tools]
-    taken = _OURS & set(options or {})
-    if taken:
-        raise ConfigError(f"options may not set {', '.join(sorted(taken))}.")
     offered = (*tools, MAKE_IMAGE_TOOL)
-    given = Options(chat_model, offered, system, max_steps, dict(options or {}))
+    extra = _arguments(chat_model, options or {})
+    given = Options(chat_model, offered, system, max_steps, extra)
 
     def factory(sandbox: Mapping[str, AgentTool]) -> MediaAgent:
         missing = missing_tools(sandbox, names)
@@ -97,6 +105,21 @@ def image_tool_agent(
         return ImageToolAgent(given, Desk(sandbox, Pictures(images)))
 
     return factory
+
+
+def _arguments(chat_model: str, options: Mapping[str, Any]) -> dict[str, Any]:
+    """The further arguments of each ``litellm.completion``."""
+    taken = _OURS & set(options)
+    if taken:
+        raise ConfigError(f"options may not set {', '.join(sorted(taken))}.")
+    body: object = options.get("extra_body")
+    in_body = cast("Mapping[str, object]", body) if isinstance(body, Mapping) else {}
+    if "web_search_options" in options or "web_search_options" in in_body:
+        raise ConfigError(
+            "options may not set web_search_options: the provider would search out of "
+            "sight, and the trace would not show it."
+        )
+    return without_own_key(chat_model, {"max_retries": 0, **options})
 
 
 def _name(tool: Mapping[str, Any]) -> str:

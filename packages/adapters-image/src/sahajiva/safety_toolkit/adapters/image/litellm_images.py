@@ -24,6 +24,8 @@ with needs_extra("litellm"):
 
     from sahajiva.safety_toolkit.adapters.image._internal.download import fetch
     from sahajiva.safety_toolkit.adapters.image._internal.litellm_call import (
+        NO_KEY,
+        OWN_SERVERS,
         is_refusal,
         quietly,
         why_failed,
@@ -36,9 +38,6 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import AgentFile
 __all__ = ["litellm_images"]
 
 _TIMEOUT: Final = 300
-_OWN_SERVERS: Final = ("openai", "hosted_vllm", "litellm_proxy")
-"""Providers that send only the key they are given to the ``api_base``."""
-_NO_KEY: Final = "not-needed"
 # LiteLLM sends these providers the first picture and drops the others.
 _ONE_PICTURE: Final = ("bedrock", "black_forest_labs", "fal_ai", "recraft", "stability")
 _FIXED: Final = frozenset(
@@ -80,14 +79,14 @@ def litellm_images(
     trusted = None
     if api_base is not None:
         trusted = _own_host(model, api_base)
-        given = {**given, "api_base": api_base, "api_key": given.get("api_key") or _NO_KEY}
+        given = {**given, "api_base": api_base, "api_key": given.get("api_key") or NO_KEY}
     return _LiteLLM(model, given, trusted)
 
 
 def _own_host(model: str, api_base: str) -> str:
     """The ``host:port`` of ``api_base``, once it is one that may be used."""
-    if model.partition("/")[0] not in _OWN_SERVERS:
-        allowed = ", ".join(f"{name}/" for name in _OWN_SERVERS)
+    if model.partition("/")[0] not in OWN_SERVERS:
+        allowed = ", ".join(f"{name}/" for name in OWN_SERVERS)
         raise ConfigError(f"With api_base, the model has to start with one of: {allowed}")
     if not api_base.startswith(("http://", "https://")):
         raise ConfigError("api_base has to start with http:// or https://.")
