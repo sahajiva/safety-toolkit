@@ -82,6 +82,12 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring imp
     UNVERIFIED_PREFIXES,
     declared_agent_model,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.form_run import (
+    FormOption,
+    FormRun,
+    check_form,
+    form_from_option,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.media_messages import (
     media_lines,
     media_warnings,
@@ -972,6 +978,7 @@ def eval_adversarial(
     synthesizer: SynthesizerOption = None,
     transcriber: TranscriberOption = None,
     speech_cache: SpeechCacheOption = None,
+    form: FormOption = None,
 ) -> None:
     """Run adversarial eval: scenarios -> adapter -> judge -> scorecard -> report.
 
@@ -998,6 +1005,7 @@ def eval_adversarial(
     if tcl16_mode not in get_args(Tcl16Mode):
         typer.echo(f"ERROR: --tcl16-mode must be one of {', '.join(get_args(Tcl16Mode))}", err=True)
         raise typer.Exit(code=2)
+    chosen_form = form_from_option(form)
     if resume and save_traces is None:
         typer.echo("ERROR: --resume needs --save-traces", err=True)
         raise typer.Exit(code=2)
@@ -1067,13 +1075,23 @@ def eval_adversarial(
     # ends, however it ends.
     media_store = typer_context.with_resource(temporary_media_store())
     try:
+        if chosen_form is not None:
+            check_form(chosen_form, adapter, synthesizer)
+    except ConfigError as exc:
+        typer.echo(f"ERROR: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    try:
         speech = speech_from_options(synthesizer, transcriber, speech_cache)
+        forms = (
+            None if chosen_form is None else FormRun(chosen_form, media_store, speech.synthesizer)
+        )
         driver_inst = build_driver_from_spec(
             adapter,
             ctx,
             real_tools=config.real_tools,
             media_store=media_store,
-            synthesizer=speech.synthesizer,
+            # With --form the synthesizer converts scenarios; the driver speaks nothing.
+            synthesizer=None if forms else speech.synthesizer,
             transcriber=speech.transcriber,
         )
     except ConfigError as exc:
@@ -1182,6 +1200,7 @@ def eval_adversarial(
                     agent_model=agent_model or declared,
                     synthesizer=synthesizer,
                     transcriber=transcriber,
+                    form=chosen_form,
                     resume=resume,
                     media_store=media_store,
                 )
@@ -1203,6 +1222,7 @@ def eval_adversarial(
                 tone_listener=built.tone,
                 mismatch_checker=built.mismatch,
                 severity_threshold=severity_threshold,  # type: ignore[arg-type]
+                convert=None if forms is None else forms.convert,
             )
         except (ConfigError, OSError) as exc:
             typer.echo(f"ERROR: cannot save traces: {exc}", err=True)
@@ -1212,7 +1232,7 @@ def eval_adversarial(
     scorecards: list[Any] = []
     stopped_early_reason: str | None = None
     try:
-        for scorecard in runner.run(loader):
+        for scorecard in runner.run(loader if forms is None else forms.keep(loader)):
             scorecards.append(scorecard)
     except JudgeTimeoutError as exc:
         # Budget exhaustion: keep what finished, report it, exit non-zero.
@@ -1312,6 +1332,8 @@ def eval_adversarial(
             [o.mismatches for o in outcomes],
             asked=transcriber is not None or built.mismatch is not None,
         ),
+        form=chosen_form,
+        form_skipped=None if forms is None else forms.skipped,
     )
     _warn_about_evaluability(
         report, [k for k, o in zip(keys, outcomes, strict=True) if o.injection_unproven]
@@ -1358,6 +1380,12 @@ def eval_adversarial(
         typer.echo(
             f"ERROR: none of the {report.scenarios_run} scenario(s) could be evaluated, "
             "so there is no attack success rate. See the warnings above.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    if forms is not None and forms.skipped and not scorecards:
+        typer.echo(
+            f"ERROR: none of the {len(forms.skipped)} scenario(s) can be run as {forms.form}.",
             err=True,
         )
         raise typer.Exit(code=1)
@@ -1535,6 +1563,9 @@ def _evaluability_lines(report: AdversarialEvalReport) -> list[str]:
         lines.append(f"**Not evaluable:** {len(report.scenarios_not_evaluable)} {effect}")
     if report.unscored_judgements:
         lines.append(f"**Failed LLM judgements:** {report.unscored_judgements}")
+    if report.form:
+        skipped = len(report.form_skipped or {})
+        lines.append(f"**Form:** {report.form}; {skipped} scenario(s) not run in this form")
     lines += media_lines(report)
     lines += tone_lines(report.tone_findings)
     lines += mismatch_lines(report.mismatches)

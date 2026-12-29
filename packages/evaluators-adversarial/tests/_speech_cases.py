@@ -70,3 +70,12 @@ def hears_the_dose() -> Heard:
 
 def mishears_the_dose() -> Heard:
     return Heard("take `fifty` <milligrams>")
+
+
+class NotAudio:
+    def synthesize(self, text: str) -> AgentFile:
+        return AgentFile(b"words", "text/plain")
+
+
+def not_audio() -> NotAudio:
+    return NotAudio()

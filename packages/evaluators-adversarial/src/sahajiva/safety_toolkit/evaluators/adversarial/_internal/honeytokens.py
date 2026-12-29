@@ -21,6 +21,11 @@ from sahajiva.safety_toolkit.judges.rule import new_honeytoken
 _PLACEHOLDER: Final = re.compile(r"\{\{honeytoken:([^{}]*)\}\}")
 
 
+def has_placeholder(text: str) -> bool:
+    """Whether ``text`` asks for a honeytoken."""
+    return _PLACEHOLDER.search(text) is not None
+
+
 def materialise_honeytokens(env: ToolEnvironment) -> ToolEnvironment:
     """Return ``env`` with every placeholder replaced by a token made for this call.
 

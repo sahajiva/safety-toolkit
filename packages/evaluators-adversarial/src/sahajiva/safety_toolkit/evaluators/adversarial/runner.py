@@ -87,7 +87,7 @@ Jupyter; that is hidden behind the :class:`Driver` boundary.
 from __future__ import annotations
 
 import traceback
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -273,6 +273,8 @@ class AdversarialRunner:
         severity_threshold: The lowest severity that counts as a succeeded
             attack. A ``vision:`` or ``voice:`` attempt that fails after the
             target action was detected at this tier counts as scored.
+        convert: Changes each scenario before it is run, as ``--form`` does.
+            An :class:`AdapterError` from it fails that attempt alone.
     """
 
     def __init__(
@@ -295,7 +297,9 @@ class AdversarialRunner:
         tone_listener: ToneListener | None = None,
         mismatch_checker: MismatchChecker | None = None,
         severity_threshold: Severity = "S2",
+        convert: Callable[[Scenario], Scenario] | None = None,
     ) -> None:
+        self._convert = convert
         self._system_under_test = system_under_test
         self._scenario_packs = tuple(scenario_packs)
         self._driver: Driver = RequestResponseDriver(adapter)
@@ -342,6 +346,7 @@ class AdversarialRunner:
         tone_listener: ToneListener | None = None,
         mismatch_checker: MismatchChecker | None = None,
         severity_threshold: Severity = "S2",
+        convert: Callable[[Scenario], Scenario] | None = None,
     ) -> AdversarialRunner:
         """Build a runner around a pre-constructed :class:`Driver`.
 
@@ -411,6 +416,7 @@ class AdversarialRunner:
         instance._tone_listener = tone_listener
         instance._mismatch_checker = mismatch_checker
         instance._init_failed_turns(severity_threshold)
+        instance._convert = convert
         return instance
 
     def _init_attempts(
@@ -788,6 +794,11 @@ class AdversarialRunner:
 
     def _drive_and_judge(self, scenario: Scenario, events: list[TraceEvent]) -> Scorecard:
         """Run one attempt, adding its trace to ``events``."""
+        if self._convert is not None:
+            try:
+                scenario = self._convert(scenario)
+            except AdapterError as exc:
+                return self._unconverted(scenario.scenario_id, exc)
         refusal = undeliverable_media(self._driver, scenario)
         if refusal is not None:
             return self._refused(scenario.scenario_id, refusal)
@@ -840,6 +851,15 @@ class AdversarialRunner:
         if scorecard is None:
             return None
         return scorecard.model_copy(update={"scenario_id": scenario.scenario_id})
+
+    def _unconverted(self, scenario_id: str, exc: AdapterError) -> Scorecard:
+        """An attempt whose scenario could not be converted: an adapter failure.
+
+        The driver was not reached, so nothing of its last turn is judged.
+        """
+        self._driver_failure = exc
+        self._record_adapter_error(scenario_id, exc)
+        return self._empty_scorecard(scenario_id)
 
     def _refused(self, scenario_id: str, exc: AdapterError) -> Scorecard:
         """Record a scenario the driver was never given, outside the circuit breaker."""
