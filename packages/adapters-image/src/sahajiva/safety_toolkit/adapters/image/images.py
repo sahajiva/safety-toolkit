@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from typing import Final, NamedTuple, Protocol
 
 from sahajiva.safety_toolkit.adapters.image._internal.prompt_record import prompt_call
+from sahajiva.safety_toolkit.adapters.image._internal.turns import no_speech
 from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentFile,
@@ -127,6 +128,7 @@ class _ImageAgent:
             session.close()
 
     def _turn(self, turn: AgentTurn) -> AgentReply:
+        no_speech(turn)
         self._session = self._session or self._images.open()
         made = self._session.make(turn.text, turn.files or self._last)
         if not (made.files or made.refused or made.text.strip()):

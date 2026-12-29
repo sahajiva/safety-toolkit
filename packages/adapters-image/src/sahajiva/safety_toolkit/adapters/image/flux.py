@@ -31,12 +31,14 @@ from sahajiva.safety_toolkit.adapters.image._internal.polling import (
     poll,
     time_left,
 )
-from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import AgentFile
 
 __all__ = ["flux_images"]
 
 _API: Final = "https://api.bfl.ai/v1/"
+# Others take no picture in the fields sent here, or are not image models.
+_MODELS: Final = ("flux-2-", "flux-3-image", "flux-3.1-image")
 _DOMAINS: Final = (".bfl.ai", ".bfl.ml")
 _WAITING: Final = ("Pending", "Reasoning", "Generating")
 _MODERATED: Final = ("Request Moderated", "Content Moderated")
@@ -67,8 +69,14 @@ def flux_images(
         options: More fields of the request, such as ``seed`` or ``width``.
 
     Raises:
-        ConfigError: Without a key, or without the ``[flux]`` extra.
+        ConfigError: For another model (see ``litellm_images``), without a key,
+            or without the ``[flux]`` extra.
     """
+    if not model.startswith(_MODELS):
+        raise ConfigError(
+            f"flux_images takes models that start with {', '.join(_MODELS)}. "
+            "For others, use litellm_images."
+        )
     key = service_key(api_key, "BFL_API_KEY")
     quiet = {"grounding": False} if model == "flux-3-image" else {}
     return _Flux(model, key, timeout, {**quiet, **(options or {})})

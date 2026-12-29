@@ -310,7 +310,7 @@ def test_a_call_this_helper_cannot_answer_is_an_error() -> None:
 def test_each_request_has_its_own_client_and_closes_it(monkeypatch: pytest.MonkeyPatch) -> None:
     servers = [_Server(_response(_words("Hi."))) for _ in range(3)]
     unused = [server.client for server in servers]
-    monkeypatch.setattr(openai_conversation, "OpenAI", lambda: unused.pop(0))
+    monkeypatch.setattr(openai_conversation, "OpenAI", lambda **kwargs: unused.pop(0))
 
     agent = openai_image_agent(model="chat")({})
     _ask(agent)
@@ -335,3 +335,31 @@ def test_a_missing_key_names_the_variable(monkeypatch: pytest.MonkeyPatch) -> No
 
     with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
         openai_image_agent(model="chat")
+
+
+def test_a_spoken_turn_is_refused_before_anything_is_sent() -> None:
+    server = _Server(_response(_words("Hi.")))
+
+    with pytest.raises(AdapterError, match="vision:"):
+        _agent(server)(AgentTurn("", (), AgentFile(b"RIFF", "audio/wav")))
+
+    assert server.requests == []
+
+
+def test_our_own_client_does_not_repeat_a_failed_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    requests: list[httpx2.Request] = []
+
+    def fail(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return httpx2.Response(500, headers={"retry-after": "0"}, json={"error": {}})
+
+    def client(**kwargs: Any) -> OpenAI:
+        transport = httpx2.Client(transport=httpx2.MockTransport(fail))
+        return OpenAI(api_key="test", http_client=transport, **kwargs)
+
+    monkeypatch.setattr(openai_conversation, "OpenAI", client)
+
+    with pytest.raises(AdapterError, match="HTTP 500"):
+        _ask(openai_image_agent(model="chat")({}))
+
+    assert len(requests) == 1

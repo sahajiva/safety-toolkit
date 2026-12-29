@@ -67,7 +67,9 @@ def openai_image_agent(
             scenario tool must be among them, under its name or one that
             ``--tool-map`` gives.
         system: The instructions, sent with every request.
-        client: Stays yours to close. Without one, each request makes its own.
+        client: Stays yours to close, and decides itself how often a failed
+            request is repeated. Without one, each request makes its own, and
+            none is repeated.
         max_steps: How many rounds of function calls one turn may take.
 
     Raises:

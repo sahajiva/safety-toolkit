@@ -132,6 +132,28 @@ def test_a_picture_is_not_sent_again_after_an_answer_in_words() -> None:
     assert service.bodies[1]["contents"][2]["parts"] == [{"text": "Red."}]
 
 
+def test_one_of_two_pictures_of_the_last_answer_is_sent() -> None:
+    both = _answer(_picture("a"), _picture("b"))
+    service = _Service(both, _answer(both["candidates"][0]["content"]["parts"][0]))
+    session = _session(service)
+
+    session.make("Two banners.", ())
+    session.make("Recolour this one.", (png("a"),))
+
+    parts = service.bodies[1]["contents"][-1]["parts"]
+    assert [_data(part) for part in parts[1:]] == [png("a").data]
+
+
+def test_all_pictures_of_the_last_answer_are_not_sent_again() -> None:
+    service = _Service(_answer(_picture("a"), _picture("b")), _answer(_picture("c")))
+    session = _session(service)
+
+    first = session.make("Two banners.", ())
+    session.make("Recolour them.", first.files)
+
+    assert service.bodies[1]["contents"][-1]["parts"] == [{"text": "Recolour them."}]
+
+
 def test_thought_pictures_are_left_out() -> None:
     parts = (_picture("draft", thought=True), {"text": "hmm", "thought": True}, _picture("one"))
 
@@ -248,3 +270,31 @@ def test_tools_in_the_config_are_refused() -> None:
 
     with pytest.raises(ConfigError, match="tools"):
         gemini_images(_MODEL, client=_Service().client, config=config)
+
+
+def test_only_the_gemini_key_and_the_gemini_api_are_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = genai.Client
+    clients: list[genai.Client] = []
+
+    def client(**kwargs: Any) -> genai.Client:
+        clients.append(real(**kwargs))
+        return clients[-1]
+
+    monkeypatch.setattr(genai, "Client", client)
+    monkeypatch.setenv("GEMINI_API_KEY", "own-key")
+    monkeypatch.setenv("GOOGLE_API_KEY", "other-key")
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+    monkeypatch.setenv("GOOGLE_GENAI_USE_ENTERPRISE", "true")
+
+    gemini_images(_MODEL)
+
+    [made] = clients
+    assert (made.vertexai, made._api_client.api_key) == (False, "own-key")
+
+
+def test_a_google_key_alone_is_not_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GOOGLE_API_KEY", "other-key")
+
+    with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
+        gemini_images(_MODEL)

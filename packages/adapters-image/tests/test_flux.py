@@ -235,3 +235,9 @@ def test_a_key_that_cannot_be_sent_is_not_shown(monkeypatch: pytest.MonkeyPatch)
         flux_images(api_key="SECRET\u2603").open().make("x", ())
 
     assert "SECRET" not in str(caught.value) and caught.value.__suppress_context__
+
+
+@pytest.mark.parametrize("model", ["flux-pro-1.1", "flux-dev", "flux-3-video", "flux-3.1-video"])
+def test_a_model_this_helper_was_not_made_for_is_refused(model: str) -> None:
+    with pytest.raises(ConfigError, match="litellm_images"):
+        flux_images(model, api_key=_KEY)
