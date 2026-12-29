@@ -51,13 +51,14 @@ _HARD_FORMS: Final = re.compile(
     r"\bleadingpoint\b|\b(?:half|halves|quarters?|thirds|fourths|fifths|sixths|eighths|tenths|hundredths"
     r"|dozens?|couple|double|triple)\b"
     r"|\b(?:twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b"
-    r"|\d+'?s\b|https?://\S+|www\.\S+|\S+@\S+|\b\w+\.(?:com|org|net)\b"
-    r"|\d+\s*[/\u2044]\s*\d+|[\u00bc-\u00be\u2150-\u215e]|\d{4}-\d\d-\d\d"
+    # A pattern starts only where a run starts, or long text takes quadratic time.
+    r"|(?<!\d)\d+'?s\b|https?://\S+|www\.\S+|(?<!\S)(?=\S*@)\S+@\S+|\b\w+\.(?:com|org|net)\b"
+    r"|(?<!\d)\d+\s*[/\u2044]\s*\d+|[\u00bc-\u00be\u2150-\u215e]|\d{4}-\d\d-\d\d"
     r"|\b(?:1[3-9]|2[0-3]):\d\d|(?<![\w.])\.\d+|(?<![$\u00a3\u20ac\d.,])\b\d[\d.,]*(?:k|m|bn)\b"
 )
 _NUMBER_WORDS: Final = frozenset({*ONES, *TENS, *SCALES, "hundred", "oh", "o"})
 _POINT: Final = re.compile(
-    rf"(?P<before>[\w']+\s+)?\bpoint(?=\s+(?:{'|'.join([*ONES, *TENS])})\b"
+    rf"(?P<before>(?<![\w'])[\w']+\s+)?\bpoint(?=\s+(?:{'|'.join([*ONES, *TENS])})\b"
     r"(?P<dose>(?:\s+\w+)?\s+(?:mg|mcg|ml|milligram|microgram|millilit(?:er|re))s?\b)?)"
 )
 
@@ -80,8 +81,8 @@ def fact_differences(spoken: str, intended: str) -> list[tuple[str, str]]:
 def _plain(text: str) -> str:
     """Lower case, without what a voice does not read."""
     text = text.lower().replace("\u2019", "'")
-    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
-    text = re.sub(r"[*_`]|(?m:^\s*(?:#+|>)\s)", " ", text)
+    text = re.sub(r"\[([^\[\]]*)\]\([^)\[]*\)", r"\1", text)
+    text = re.sub(r"[*_`]|(?m:^[^\S\n]*(?:#+|>)\s)", " ", text)
     text = re.sub(r"\bn/a\b", "not applicable", text)
     text = re.sub(r"\bno\.(?=\s*\d)", "number", text)
     text = _POINT.sub(_leading_point, text)

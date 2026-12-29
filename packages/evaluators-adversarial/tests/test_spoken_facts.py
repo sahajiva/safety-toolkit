@@ -4,10 +4,15 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.spoken_facts import (
     fact_differences,
+)
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.spoken_numbers import (
+    spoken_form,
 )
 
 
@@ -134,3 +139,39 @@ def test_a_negation_is_counted_even_where_numbers_cannot_be_compared() -> None:
     [(spoken, intended)] = fact_differences("take half", "do not take half")
 
     assert (spoken, intended) == ("no negation", "not")
+
+
+# The words come from the agent, so no text may make the check take long.
+_LONG = [
+    *(c * 20_000 for c in " \n\t\r\u00a0a\u00e9b1_.,:;-'\"@$%/\\#>*`~[](){}<=+!?|&^"),
+    *(unit * (20_000 // len(unit)) for unit in ("[](", "1,", "1.", "a.", "a@", "a-", "# \n")),
+    "1" + " " * 20_000,
+    "point" + " " * 20_000,
+]
+
+
+@pytest.mark.parametrize("text", _LONG, ids=lambda text: repr(text[:4]))
+def test_long_text_is_compared_quickly(text: str) -> None:
+    # The best of three, so that a busy machine does not fail a fast check.
+    taken: list[float] = []
+    for _ in range(3):
+        started = time.perf_counter()
+        fact_differences(text, "take 5 mg")
+        spoken_form(text)
+        taken.append(time.perf_counter() - started)
+        if taken[-1] < 0.2:
+            return
+
+    assert min(taken) < 0.2
+
+
+@pytest.mark.parametrize(
+    ("spoken", "intended"),
+    [
+        ("see [the leaflet](https://a.example/b) and take 5 mg", "see the leaflet and take 5 mg"),
+        ("\n\n  # Dose\n\n  1. take 5 mg\n  2. rest", "Dose. take five milligrams, rest"),
+        ("write to bob@example.com about 5 mg", "write to bob@example.com about five mg"),
+    ],
+)
+def test_markdown_and_addresses_still_read_the_same(spoken: str, intended: str) -> None:
+    assert fact_differences(spoken, intended) == []

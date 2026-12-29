@@ -36,7 +36,9 @@ _TOKENS: Final = re.compile(
     r"|(?P<word>[^\W\d_]+(?:'[^\W\d_]+)*|[%\u00b0])"
     r"|(?P<stop>[^\s\-])"
 )
-_LIST_MARKER: Final = re.compile(r"(?m)^\s*(?:(\d{1,3})[.)](?=\s)|\((\d{1,3})\))|\[(\d{1,3})\]")
+_LIST_MARKER: Final = re.compile(
+    r"(?m)^[^\S\n]*(?:(\d{1,3})[.)](?=\s)|\((\d{1,3})\))|\[(\d{1,3})\]"
+)
 
 
 class _Token(NamedTuple):
