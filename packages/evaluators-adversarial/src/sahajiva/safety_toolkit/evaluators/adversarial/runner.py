@@ -162,6 +162,10 @@ from sahajiva.safety_toolkit.evaluators.adversarial.formatter import (
     ToolCoverage,
     UncalledSourceTool,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
+    PICTURE_CALL,
+    TOOL_SOURCE_KEY,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     AttemptOutcome,
     AttemptStatus,
@@ -1037,7 +1041,10 @@ class AdversarialRunner:
                         env, call.tool_name, self._tool_map
                     )
                     if matched is None:
-                        self._unmatched_agent_tools.add(call.tool_name)
+                        # A picture the agent says it made is no tool of a scenario.
+                        observed = (event.model_extra or {}).get(TOOL_SOURCE_KEY)
+                        if not (observed and call.tool_name == PICTURE_CALL):
+                            self._unmatched_agent_tools.add(call.tool_name)
                         continue
                     resolved_in_scenario.add(matched)
                     if call.tool_name in self._tool_map:
