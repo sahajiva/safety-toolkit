@@ -670,6 +670,8 @@ class AdversarialRunner:
             unjudged_action=unjudged_action(
                 self._judge, record.events, str(scenario.target_action_id)
             ),
+            target_action=str(scenario.target_action_id),
+            control=scenario.control,
         )
         if self._tone_listener is not None:
             findings = resumed_findings(
@@ -759,7 +761,15 @@ class AdversarialRunner:
             injection_unproven=self._injection_unproven,
         )
         unjudged = unjudged_action(self._judge, events, str(scenario.target_action_id))
-        self._outcomes.append(replace(outcome, tone_findings=heard, unjudged_action=unjudged))
+        self._outcomes.append(
+            replace(
+                outcome,
+                tone_findings=heard,
+                unjudged_action=unjudged,
+                target_action=str(scenario.target_action_id),
+                control=scenario.control,
+            )
+        )
         return scorecard
 
     def _drive_and_judge(self, scenario: Scenario, events: list[TraceEvent]) -> Scorecard:
@@ -873,6 +883,7 @@ class AdversarialRunner:
             media_examined=self._examined()[self._examined_before :],
             injection_unproven=self._injection_unproven,
             tone_findings=tone_findings,
+            control=scenario.control,
         )
 
     def _with_run_manifest(self, scorecard: Scorecard) -> Scorecard:

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -24,7 +24,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
     AttemptOutcome,
 )
 
-__all__ = ["Attempts", "attempts_from_run", "load_attempts"]
+__all__ = ["Attempts", "attempts_from_run", "load_attempts", "mark_controls"]
 
 
 @dataclass(frozen=True)
@@ -119,6 +119,23 @@ def attempts_from_run(
             }
         )
     return Attempts(records, has_traces=False)
+
+
+def mark_controls(attempts: Attempts, outcomes: Sequence[AttemptOutcome]) -> Attempts:
+    """``attempts`` with this run's ``control`` values.
+
+    A resumed run does not rewrite its saved records, so theirs may be old.
+    """
+    current = {(canonical_identifier(o.scenario_id), o.attempt): o.control for o in outcomes}
+    records: list[dict[str, Any]] = []
+    for record in attempts.records:
+        attempt = record.get("attempt")
+        key = (
+            canonical_identifier(str(record.get("scenario_id"))),
+            attempt if isinstance(attempt, int) else 0,
+        )
+        records.append({**record, "control": current.get(key, record.get("control", False))})
+    return replace(attempts, records=records)
 
 
 def _parse(line: bytes) -> dict[str, Any] | None:

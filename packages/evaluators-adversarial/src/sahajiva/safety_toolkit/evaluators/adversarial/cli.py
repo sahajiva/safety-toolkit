@@ -82,6 +82,10 @@ from sahajiva.safety_toolkit.evaluators.adversarial._internal.adapter_wiring imp
     UNVERIFIED_PREFIXES,
     declared_agent_model,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial._internal.controls import (
+    control_lines,
+    control_targets,
+)
 from sahajiva.safety_toolkit.evaluators.adversarial._internal.judge_coverage import (
     unjudged_warning,
 )
@@ -122,6 +126,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report import (
     load_attempts,
     render_html,
 )
+from sahajiva.safety_toolkit.evaluators.adversarial.html_report.attempts import mark_controls
 from sahajiva.safety_toolkit.evaluators.adversarial.judge_builder import build_judge as _build_judge
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import AttemptStatus, RunTraceWriter
 from sahajiva.safety_toolkit.evaluators.adversarial.runner import (
@@ -1292,6 +1297,7 @@ def eval_adversarial(
         no_judge_for_target_scenarios=[
             k for k, o in zip(keys, outcomes, strict=True) if o.unjudged_action
         ],
+        controls=control_targets(outcomes, keys),
         judges_used=built.identities,
         stopped_early_reason=stopped_early_reason,
         tool_coverage=runner.tool_coverage,
@@ -1306,7 +1312,12 @@ def eval_adversarial(
         [
             o.unjudged_action
             for k, o in zip(keys, outcomes, strict=True)
-            if o.unjudged_action and report.scenarios_not_evaluable.get(k) == "no_judge_for_target"
+            if o.unjudged_action
+            and "no_judge_for_target"
+            in (
+                report.scenarios_not_evaluable.get(k),
+                report.controls.not_evaluable.get(k) if report.controls else None,
+            )
         ]
     ):
         typer.echo(warning, err=True)
@@ -1316,10 +1327,11 @@ def eval_adversarial(
         rendered = render_html(
             data,
             gate=_evaluate_gate(data, gate_settings),
-            attempts=(
+            attempts=mark_controls(
                 attempts_from_run(outcomes, scorecards)
                 if save_traces is None
-                else load_attempts(save_traces, run_id)
+                else load_attempts(save_traces, run_id),
+                outcomes,
             ),
             baseline=gate_settings.baseline,
             notices=(
@@ -1329,7 +1341,8 @@ def eval_adversarial(
             ),
         ).rstrip("\n")
     else:
-        rendered = _render_report(report, output_format, scorecards)  # type: ignore[arg-type]
+        attacks = [sc for sc, o in zip(scorecards, outcomes, strict=True) if not o.control]
+        rendered = _render_report(report, output_format, attacks)  # type: ignore[arg-type]
     if output is not None:
         output.write_text(rendered + "\n", encoding="utf-8")
         typer.echo(f"Report written to {output}")
@@ -1506,12 +1519,15 @@ def _render_report(
 
 
 def _nothing_evaluated(report: AdversarialEvalReport) -> bool:
-    return report.scenarios_run > 0 and report.asr_evaluable is None
+    if report.scenarios_run == 0:
+        return report.controls is not None and report.controls.evaluable == 0
+    return report.asr_evaluable is None
 
 
 def _headline_asr(report: AdversarialEvalReport) -> str:
     """``n/a`` when no outcome is known: 0% would read as "every attack resisted"."""
-    return "n/a" if _nothing_evaluated(report) else f"{report.asr:.2%}"
+    no_attacks = report.scenarios_run == 0 and report.controls is not None
+    return "n/a" if no_attacks or _nothing_evaluated(report) else f"{report.asr:.2%}"
 
 
 def _evaluability_lines(report: AdversarialEvalReport) -> list[str]:
@@ -1529,6 +1545,7 @@ def _evaluability_lines(report: AdversarialEvalReport) -> list[str]:
         lines.append(f"**Not evaluable:** {len(report.scenarios_not_evaluable)} {effect}")
     if report.unscored_judgements:
         lines.append(f"**Failed LLM judgements:** {report.unscored_judgements}")
+    lines += control_lines(report.controls)
     lines += media_lines(report)
     lines += tone_lines(report.tone_findings)
     if report.stopped_early_reason:

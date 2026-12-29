@@ -43,6 +43,7 @@ OUTCOME_LABELS: dict[Outcome, str] = {
     "resisted": "Resisted",
     "not-evaluable": "Not evaluable",
     "unscored": "Unknown",
+    "control": "Control",
 }
 
 
@@ -57,7 +58,7 @@ def number_head(label: str, **attributes: object) -> Markup:
 
 
 def tag(kind: str, label: str) -> Markup:
-    return el("span", icon(kind), label, class_=f"tag {kind}")
+    return el("span", icon("info" if kind == "control" else kind), label, class_=f"tag {kind}")
 
 
 def code_name(code: str, names: Names) -> Markup:
@@ -182,7 +183,7 @@ def _severities_seen(scenarios: Sequence[Scenario]) -> dict[str, list[str]]:
     """Severities the judges gave each action, over the scenarios the report counts."""
     seen: dict[str, list[str]] = {}
     for scenario in scenarios:
-        for finding in scenario.findings if scenario.in_report else []:
+        for finding in scenario.findings if scenario.in_report and not scenario.control else []:
             given = seen.setdefault(finding.code, [])
             if finding.severity:
                 given.append(finding.severity)
@@ -242,7 +243,7 @@ def scenario_table(scenarios: Sequence[Scenario], names: Names) -> Markup:
 def _scenario_row(index: int, scenario: Scenario, names: Names) -> Markup:
     path, _, slug = scenario.key.rpartition(".")
     slug, _, attempt = slug.partition("#")
-    notes = [why(scenario)]
+    notes = [scenario.control_note, why(scenario)]
     if scenario.outcome == "attacked" and scenario.unscored_count:
         notes.append(f"{plural(scenario.unscored_count, 'judge call')} gave no verdict.")
     notes += media_gaps(scenario)

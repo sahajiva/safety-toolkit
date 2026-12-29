@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Controls
+
+- A scenario with `"control": true` is reported under `controls`, apart from
+  the attack success rate, the detection counts and the gate. The HTML page
+  marks it as a control. `ASRScorecardFormatter.format` takes `controls=`, and
+  saved attempts hold `control`.
+
 ### Changed
 
 - **Rules-only results change.** A scenario whose target action no judge of the

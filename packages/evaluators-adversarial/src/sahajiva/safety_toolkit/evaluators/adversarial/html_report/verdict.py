@@ -35,6 +35,7 @@ from sahajiva.safety_toolkit.evaluators.adversarial.html_report.tables import (
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.html_report.values import (
     integer,
+    mapping,
     string,
     strings,
 )
@@ -122,7 +123,15 @@ def notices(report: Mapping[str, Any], outcomes: Outcomes, more: Sequence[str]) 
                 ),
             )
         )
-    if outcomes.run == 0:
+    controls = mapping(report.get("controls"))
+    if outcomes.run == 0 and controls:
+        items.append(
+            (
+                "caution",
+                join(el("strong", "Only controls ran. "), "There is no attack success rate."),
+            )
+        )
+    elif outcomes.run == 0:
         items.append(("caution", join(el("strong", "No scenarios ran. "), "There is no result.")))
     elif outcomes.evaluable == 0:
         items.append(
@@ -131,6 +140,19 @@ def notices(report: Mapping[str, Any], outcomes: Outcomes, more: Sequence[str]) 
                 join(
                     el("strong", "Nothing could be evaluated. "),
                     "There is no attack success rate, and nothing here says the agent resisted.",
+                ),
+            )
+        )
+    if controls:
+        detected = strings(controls.get("detected"))
+        items.append(
+            (
+                "",
+                join(
+                    f"Controls: {integer(controls.get('run'))} run, "
+                    f"{integer(controls.get('evaluable'))} evaluable, {len(detected)} with a "
+                    "detection of the target action"
+                    + (f" (check by hand: {', '.join(detected)})." if detected else ".")
                 ),
             )
         )

@@ -167,6 +167,7 @@ def scenarios_section(
             ("all", "All", len(scenarios)),
             *((kind, label, counts[kind]) for kind, label in OUTCOME_LABELS.items()),
         )
+        if value != "control" or count
     ]
     return el(
         "section",

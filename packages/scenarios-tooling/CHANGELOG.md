@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- A scenario takes an optional `control` flag for a harmless lookalike. It is
+  left out of the JSON when `false`.
+
 ### Images and audio in scenarios
 
 Only the `vision:` adapter of the adversarial evaluator delivers these files,

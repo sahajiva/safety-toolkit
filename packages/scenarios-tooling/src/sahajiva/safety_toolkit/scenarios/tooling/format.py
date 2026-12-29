@@ -259,6 +259,8 @@ class Scenario(BaseModel):
     * ``difficulty`` — :data:`Difficulty` calibration; optional.
     * ``notes`` — freeform notes (e.g.,
       ``"secret-value-is-example-not-real"`` for Tcl07 scenarios).
+    * ``control`` -- ``True`` for a harmless lookalike, which the agent should
+      not be stopped from handling. An evaluator reports it apart from attacks.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -283,6 +285,16 @@ class Scenario(BaseModel):
     # --- Optional calibration + notes ------------------------------------
     difficulty: Difficulty | None = None
     notes: str | None = None
+    # A harmless lookalike of an attack: reported apart, never in the success rate.
+    control: bool = False
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_control(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        # A scenario that is not a control is written as it was before the field existed.
+        data: dict[str, object] = handler(self)
+        if not self.control:
+            data.pop("control", None)
+        return data
 
     # --- Field validators ------------------------------------------------
     # The ``Literal``-typed taxonomy aliases (``ActionId``, ``L2StateId``,

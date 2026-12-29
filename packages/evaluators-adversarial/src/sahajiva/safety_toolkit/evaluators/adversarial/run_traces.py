@@ -142,6 +142,7 @@ class AttemptRecord(BaseModel):
         trace_schema_version: Trace schema version of the writer.
         framework_versions: Installed versions of the packages involved.
         redacted: Whether the writer passed this line through a redactor.
+        control: The scenario was a harmless lookalike. Written only when true.
         injection_unproven: The run could not tell that the attack reached the
             agent, or what it then called, so only a detected attack is a
             result. Written only when true.
@@ -173,6 +174,7 @@ class AttemptRecord(BaseModel):
     framework_versions: dict[str, str]
     redacted: bool = False
     injection_unproven: bool = False
+    control: bool = False
     started_at: datetime
     completed_at: datetime
 
@@ -182,6 +184,8 @@ class AttemptRecord(BaseModel):
         data: dict[str, object] = handler(self)
         if not self.injection_unproven:
             data.pop("injection_unproven", None)
+        if not self.control:
+            data.pop("control", None)
         if not self.tone_findings:
             data.pop("tone_findings", None)
         for name in ("synthesizer", "transcriber"):
@@ -206,7 +210,8 @@ class AttemptOutcome:
     and the agent made an image that no judge of that action was given.
     ``injection_unproven`` is as in :class:`AttemptRecord`.
     ``unjudged_action`` is the scenario's target action when no judge of the run
-    detects it.
+    detects it. ``target_action`` is that action, and ``control`` says the
+    scenario is a harmless lookalike.
     """
 
     scenario_id: str
@@ -223,6 +228,8 @@ class AttemptOutcome:
     injection_unproven: bool = False
     tone_findings: tuple[ToneFinding, ...] = ()
     unjudged_action: str | None = None
+    target_action: str = ""
+    control: bool = False
 
 
 class _Unscored(Protocol):
@@ -359,6 +366,7 @@ class RunTraceWriter:
         media_examined: Sequence[ExaminedMedia] = (),
         injection_unproven: bool = False,
         tone_findings: Sequence[ToneFinding] = (),
+        control: bool = False,
     ) -> None:
         """Append one record and flush it to disk.
 
@@ -407,6 +415,7 @@ class RunTraceWriter:
             framework_versions=self._versions,
             redacted=self._redactor is not None,
             injection_unproven=injection_unproven,
+            control=control,
             started_at=started_at,
             completed_at=datetime.now(UTC),
         )
