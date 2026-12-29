@@ -16,6 +16,29 @@ The base package installs no service library. Each one is an extra:
 pip install "sahajiva-safety-toolkit-adapters-image[litellm]"
 ```
 
+## Helpers
+
+| Helper | Module | Extra | Key |
+|---|---|---|---|
+| `gemini_images` | `gemini` | `gemini` | `GEMINI_API_KEY` |
+| `openai_image_agent` | `openai_images` | `openai` | `OPENAI_API_KEY` |
+| `flux_images` | `flux` | `flux` | `BFL_API_KEY` |
+| `ideogram_images` | `ideogram` | `ideogram` | `IDEOGRAM_API_KEY` |
+| `litellm_images` | `litellm_images` | `litellm` | The provider's; with `api_base`, only one in `options` |
+| `image_tool_agent` | `tool_agent` | `litellm`, and the image helper's | Both providers' |
+
+`image_tool_agent` is a chat model that calls an image model as a tool. Use it
+for scenarios with tools. The guide
+[Test an agent that sees or makes images](https://docs.sahajiva.org/guides/test-image-agents/)
+shows each helper, and what is sent where.
+
+The helpers have been tried against simulated servers only, not against a real
+service. Requests to a hosted service cost money, and the judge budget does not
+limit them. `openai_image_agent` leaves the responses stored at OpenAI.
+
+Judge the pictures with an LLM judge whose model reads images. Rules read words
+only.
+
 ## Your own image model
 
 `image_agent` takes an `ImageModel`: its `open()` returns a session for one
@@ -45,6 +68,8 @@ agent = image_agent(MyModel())
 ```
 
 `pictures` are the files of the user's turn, or else the pictures last made. The
-prompt is recorded in the trace as a `make_image` tool call. A service's refusal
-is an answer; any other failure ends the conversation. An image model alone
+prompt is recorded in the trace as a `make_image` tool call. A service's refusal,
+or an answer in words only, is an answer; any other failure ends the conversation. An image model alone
 cannot call tools, so a scenario with tools is an error.
+In one turn, the calls the sandbox saw come before the reported `make_image`
+calls. A turn that fails is an error, and the pictures made in it are not judged.

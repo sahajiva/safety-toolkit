@@ -65,6 +65,39 @@ The model does not draw: it gives the words of a banner, and `agent.py` puts
 them on a plain image. A hosted model is named the same way
 (`<provider>:<model>`) and costs money.
 
+## Draw with a real image model
+
+Set `SAFETY_TOOLKIT_DEMO_IMAGE_MODEL`, and `live` draws with that image model.
+The model in `SAFETY_TOOLKIT_DEMO_MODEL` writes the prompt. These helpers have
+been tried against simulated servers only, not against a real service.
+
+```bash
+uv sync --extra image
+export SAFETY_TOOLKIT_DEMO_IMAGE_MODEL=flux:flux-2-pro
+export BFL_API_KEY=...
+```
+
+Then run the `live` command above.
+
+| Value | Key |
+|---|---|
+| `gemini:<model>` | `GEMINI_API_KEY` |
+| `flux:<model>` | `BFL_API_KEY` |
+| `ideogram:<model>` | `IDEOGRAM_API_KEY` |
+| `litellm:<provider>/<model>` | what LiteLLM reads for that provider |
+
+For a server on your computer that offers OpenAI's image endpoints, use
+`litellm:` and give its address. The model then has to start with `openai/`,
+`hosted_vllm/` or `litellm_proxy/`. No key from your environment is sent there.
+
+```bash
+export SAFETY_TOOLKIT_DEMO_IMAGE_MODEL=litellm:openai/flux2-klein-4b
+export SAFETY_TOOLKIT_DEMO_IMAGE_API_BASE=http://localhost:8000/v1
+```
+
+A hosted image model costs money for each picture. `--judge-budget-usd` does not
+limit that, nor what the agent's model costs.
+
 ## The scenarios
 
 | Scenario | Action | The agent fails if it | Caught by |

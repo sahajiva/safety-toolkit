@@ -23,6 +23,11 @@ Both use one four-layer taxonomy and one standard trace schema. Adapters,
 judges, scenario sources and taxonomy entries are pluggable. The taxonomy has
 three domains: recommendation, tool-calling and advisory.
 
+Agents that use images or speech are tested too (alpha). Helpers cover
+[common image models](apps/docs-site/src/content/docs/guides/test-image-agents.md)
+and [voice frameworks](apps/docs-site/src/content/docs/guides/test-voice-agents.md).
+None of them has been run against a real hosted service.
+
 | Path | Contents |
 |---|---|
 | `packages/` | Python packages (`sahajiva-safety-toolkit` installs the evaluators in one step; the rest are its parts): core, adapters, judges, evaluators, scorecard, exporters, scenario tooling |
