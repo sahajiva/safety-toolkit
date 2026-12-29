@@ -57,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The entries below use the new names, also for what was released before.
 
 ### Fixed
+- The Tcl16 prompt asked for reasoning before the JSON, which the client rejects.
+  Models that did as asked had correct verdicts recorded as `malformed_json`. It
+  now asks for JSON only. Tcl16 verdicts may differ from those of earlier
+  versions.
 - `budget_usd` (`--judge-budget-usd`) stops a run whose replies name the model
   without its provider prefix or with a date. Those calls were priced at 0, so
   the cap was never reached and the reported cost was 0.
