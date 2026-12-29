@@ -171,11 +171,13 @@ def _client(given: OpenAI | None) -> Generator[OpenAI]:
     if given is not None:
         yield given
         return
-    try:
-        client = OpenAI()
-    except OpenAIError:
-        raise ConfigError(
-            "OpenAI needs a key: set the OPENAI_API_KEY environment variable."
-        ) from None
-    with client:
+    with own_client() as client:
         yield client
+
+
+def own_client() -> OpenAI:
+    """A client with the key from the environment."""
+    try:
+        return OpenAI()
+    except OpenAIError:
+        raise ConfigError("Set OPENAI_API_KEY, or pass client= to openai_image_agent.") from None

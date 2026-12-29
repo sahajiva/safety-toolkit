@@ -99,7 +99,7 @@ class _Session:
         self._gemini = gemini
         self._history: list[types.Content] = []
         self._last: frozenset[bytes] = frozenset()
-        """The pictures of the last answer in the history."""
+        """The newest pictures in the history: made, or else sent."""
 
     def make(self, prompt: str, pictures: tuple[AgentFile, ...]) -> MadeImage:
         parts = [types.Part(text=prompt)] if prompt else []
@@ -113,7 +113,8 @@ class _Session:
         # A refusal leaves no answer, and two user turns in a row are rejected.
         if answer is not None:
             self._history += [asked, answer]
-            self._last = frozenset(f.data for f in made.files)
+            newest = made.files or pictures
+            self._last = frozenset(file.data for file in newest)
         return made
 
     def close(self) -> None:

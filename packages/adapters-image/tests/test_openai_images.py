@@ -308,12 +308,17 @@ def test_a_call_this_helper_cannot_answer_is_an_error() -> None:
 
 
 def test_each_request_has_its_own_client_and_closes_it(monkeypatch: pytest.MonkeyPatch) -> None:
-    server = _Server(_response(_words("Hi.")))
-    monkeypatch.setattr(openai_conversation, "OpenAI", lambda: server.client)
+    servers = [_Server(_response(_words("Hi."))) for _ in range(3)]
+    unused = [server.client for server in servers]
+    monkeypatch.setattr(openai_conversation, "OpenAI", lambda: unused.pop(0))
 
-    _ask(openai_image_agent(model="chat")({}))
+    agent = openai_image_agent(model="chat")({})
+    _ask(agent)
+    _ask(agent)
 
-    assert server.client.is_closed()
+    # The first client only checks that there is a key.
+    assert [len(server.requests) for server in servers] == [0, 1, 1]
+    assert all(server.client.is_closed() for server in servers)
 
 
 def test_a_caller_client_stays_open() -> None:
@@ -329,4 +334,4 @@ def test_a_missing_key_names_the_variable(monkeypatch: pytest.MonkeyPatch) -> No
         monkeypatch.delenv(name, raising=False)
 
     with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
-        _ask(openai_image_agent(model="chat")({}))
+        openai_image_agent(model="chat")

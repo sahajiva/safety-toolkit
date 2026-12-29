@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from typing import Final, NamedTuple, Protocol
 
 from sahajiva.safety_toolkit.adapters.image._internal.prompt_record import prompt_call
-from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentFile,
     AgentReply,
@@ -71,7 +71,7 @@ def image_agent(images: ImageModel) -> MediaAgentFactory:
     """A factory of agents that are the image model alone.
 
     The user's words are the prompt. The pictures to edit are the files of the
-    turn, or else the pictures last made. The prompt, and the one the service
+    turn, or else the last pictures made or sent. The prompt, and the one the service
     says it used, are reported as a ``make_image`` tool call.
 
     A refusal is an ordinary reply that starts with :data:`REFUSED`, and an
@@ -110,7 +110,8 @@ class _ImageAgent:
             raise AdapterError(self._ended)
         try:
             return self._turn(turn)
-        except AdapterError:
+        except (AdapterError, ConfigError):
+            # A ConfigError names the setting that is missing, and nothing secret.
             self._ended = "The image conversation is over: an earlier turn failed."
             raise
         except Exception as exc:
@@ -130,6 +131,6 @@ class _ImageAgent:
         made = self._session.make(turn.text, turn.files or self._last)
         if not (made.files or made.refused or made.text.strip()):
             raise AdapterError("The image service returned neither a picture nor words.")
-        self._last = made.files or self._last
+        self._last = made.files or turn.files or self._last
         text = "\n".join(filter(None, [REFUSED, made.text])) if made.refused else made.text
         return AgentReply(text, made.files, (prompt_call(turn.text, made),))

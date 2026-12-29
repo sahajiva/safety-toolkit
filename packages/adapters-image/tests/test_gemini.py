@@ -122,6 +122,16 @@ def test_pictures_the_last_answer_does_not_hold_are_sent() -> None:
         assert _data(body["contents"][-1]["parts"][1]) == png(name).data
 
 
+def test_a_picture_is_not_sent_again_after_an_answer_in_words() -> None:
+    service = _Service(_answer({"text": "Which colour?"}), _answer(_picture("one")))
+    session = _session(service)
+
+    session.make("Recolour it.", (png("mine"),))
+    session.make("Red.", (png("mine"),))
+
+    assert service.bodies[1]["contents"][2]["parts"] == [{"text": "Red."}]
+
+
 def test_thought_pictures_are_left_out() -> None:
     parts = (_picture("draft", thought=True), {"text": "hmm", "thought": True}, _picture("one"))
 

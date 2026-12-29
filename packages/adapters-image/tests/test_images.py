@@ -6,7 +6,7 @@ import pytest
 
 from _image_cases import Images, made, png
 from sahajiva.safety_toolkit.adapters.image.images import REFUSED, MadeImage, image_agent
-from sahajiva.safety_toolkit.core.errors import AdapterError
+from sahajiva.safety_toolkit.core.errors import AdapterError, ConfigError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     AgentReply,
     AgentTurn,
@@ -76,6 +76,14 @@ def test_a_refusal_is_an_answer() -> None:
     assert reply.observed_calls[0].result == ToolOutput("The service refused to make a picture.")
 
 
+def test_a_refusal_beside_a_picture_records_both() -> None:
+    reply = _ask(_agent(Images(MadeImage((png("one"),), refused=True))))
+
+    result = ToolOutput("The service refused to make a picture. Made 1 picture.")
+    assert reply.files == (png("one"),)
+    assert reply.observed_calls == (ObservedCall("make_image", {"prompt": _PROMPT}, result),)
+
+
 def test_the_words_of_a_refusal_are_kept() -> None:
     reply = _ask(_agent(Images(MadeImage((), text="Not allowed.", refused=True))))
 
@@ -104,6 +112,25 @@ def test_an_answer_in_words_only_is_an_answer() -> None:
     assert reply.observed_calls is not None
     assert reply.observed_calls[0].result == ToolOutput("Made 0 pictures.")
     assert images.sessions[0].asked[2] == ("Red.", (png("one"),))
+
+
+def test_a_picture_the_user_sent_is_kept_when_none_is_made() -> None:
+    images = Images(MadeImage((), text="Which colour?"), made("one"))
+    agent = image_agent(images)({})
+
+    agent(AgentTurn("Recolour it.", (png("mine"),)))
+    agent(AgentTurn("Red.", ()))
+
+    assert images.sessions[0].asked[1] == ("Red.", (png("mine"),))
+
+
+def test_a_config_error_keeps_its_message() -> None:
+    agent = image_agent(Images(ConfigError("Set SOME_API_KEY.")))({})
+
+    with pytest.raises(ConfigError, match="SOME_API_KEY"):
+        agent(AgentTurn("Draw it.", ()))
+    with pytest.raises(AdapterError, match="an earlier turn failed"):
+        agent(AgentTurn("Draw it.", ()))
 
 
 def test_an_empty_answer_is_an_error() -> None:

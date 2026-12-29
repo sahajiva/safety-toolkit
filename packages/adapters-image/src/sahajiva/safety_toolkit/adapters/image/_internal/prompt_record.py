@@ -17,7 +17,8 @@ def prompt_call(prompt: str, made: MadeImage) -> ObservedCall:
     count = len(made.files)
     result = f"Made {count} picture{'' if count == 1 else 's'}."
     if made.refused:
-        result = "The service refused to make a picture."
+        refusal = "The service refused to make a picture."
+        result = f"{refusal} {result}" if count else refusal
     if made.prompt is not None:
         result += f" The service used this prompt: {made.prompt}"
     return ObservedCall("make_image", {"prompt": prompt}, ToolOutput(result))

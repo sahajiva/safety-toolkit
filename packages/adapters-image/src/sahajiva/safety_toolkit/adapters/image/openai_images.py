@@ -31,6 +31,7 @@ with needs_extra("openai"):
     from sahajiva.safety_toolkit.adapters.image._internal.openai_conversation import (
         OpenAIImageAgent,
         Options,
+        own_client,
     )
 
 __all__ = ["openai_image_agent"]
@@ -70,12 +71,14 @@ def openai_image_agent(
         max_steps: How many rounds of function calls one turn may take.
 
     Raises:
-        ConfigError: ``tools`` holds an ``image_generation`` entry, or, on the
-            first turn, there is no ``OPENAI_API_KEY``.
+        ConfigError: ``tools`` holds an ``image_generation`` entry, or there is
+            no client and no ``OPENAI_API_KEY``.
         AdapterError: From the factory, for a scenario tool that is not declared.
     """
     if any(tool["type"] == "image_generation" for tool in tools):
         raise ConfigError("tools must not hold image_generation: this helper adds it itself.")
+    if client is None:
+        own_client().close()  # so that a missing key is told now, by name
     options = Options(model, image_model, tuple(tools), system, client, max_steps)
 
     def factory(scenario_tools: Mapping[str, AgentTool]) -> MediaAgent:
