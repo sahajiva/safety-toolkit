@@ -14,14 +14,14 @@ import { defineConfig } from 'vitest/config';
  * `environment: 'jsdom'` + `setupFiles` enable React Testing Library for the
  * embedded scorecard viewer island (see plan se-jzc).
  *
- * `esbuild.jsx = 'automatic'` overrides the project tsconfig's `jsx: preserve`
+ * `oxc.jsx.runtime = 'automatic'` overrides the project tsconfig's `jsx: preserve`
  * (inherited from `astro/tsconfigs/base`, which is correct for Astro itself but
- * leaks through to vitest's esbuild). The automatic runtime lets `.tsx` test
+ * leaks through to Vite's transform). The automatic runtime lets `.tsx` test
  * and component files use JSX without importing React in scope.
  */
 export default defineConfig({
-  esbuild: {
-    jsx: 'automatic',
+  oxc: {
+    jsx: { runtime: 'automatic' },
   },
   test: {
     fileParallelism: false,

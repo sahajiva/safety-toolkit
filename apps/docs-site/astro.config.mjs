@@ -1,3 +1,4 @@
+import { unified } from '@astrojs/markdown-remark';
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
 import mermaid from 'astro-mermaid';
@@ -15,10 +16,16 @@ const site = process.env.DOCS_SITE_URL || DEFAULT_DOCS_SITE_URL;
 export default defineConfig({
   site,
   markdown: {
+    // The remark/rehype pipeline rather than Astro's default processor: the
+    // Mermaid integration and the plugin below are written for it.
     // `### Heading {#anchor}` sets the heading's anchor (used by the
     // generated taxonomy pages).
-    rehypePlugins: [rehypeHeadingAnchors],
+    processor: unified({ rehypePlugins: [rehypeHeadingAnchors] }),
   },
+  // Scoped styles add no specificity, so custom.css can override them.
+  scopedStyleStrategy: 'where',
+  // Strip whitespace by HTML rules, so spaces between inline elements stay.
+  compressHTML: true,
   // Old URLs of pages that were merged or moved, so links elsewhere keep
   // working. The /taxonomy/* entries match the source_doc_url values in the
   // bundled taxonomy registry.
@@ -55,6 +62,8 @@ export default defineConfig({
       logo: { src: './src/assets/logo.svg', alt: 'Safety Toolkit' },
       favicon: '/favicon.svg',
       customCss: ['./src/styles/custom.css'],
+      // No link icon beside each heading.
+      markdown: { headingLinks: false },
       head: [
         {
           tag: 'meta',
@@ -75,9 +84,9 @@ export default defineConfig({
         { tag: 'meta', attrs: { name: 'twitter:image', content: `${site}/og.png` } },
         { tag: 'meta', attrs: { name: 'theme-color', content: '#0f172a' } },
       ],
-      social: {
-        github: 'https://github.com/sahajiva/safety-toolkit',
-      },
+      social: [
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/sahajiva/safety-toolkit' },
+      ],
       components: {
         // Global "Powered by safety-toolkit — try the docs over MCP" footer.
         // See src/components/MCPFooter.astro and spec task 08.
@@ -153,7 +162,7 @@ export default defineConfig({
             {
               label: 'Taxonomy IDs',
               collapsed: true,
-              autogenerate: { directory: 'reference/taxonomy' },
+              items: [{ autogenerate: { directory: 'reference/taxonomy' } }],
             },
             {
               label: 'Packages',

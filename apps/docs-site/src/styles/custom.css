@@ -1,10 +1,7 @@
-/* Brand colours. Text and accent pairs meet WCAG AA (4.5:1) in both themes. */
-:root {
-  --sl-color-accent-low: #dbeafe;
-  --sl-color-accent: #1d4ed8;
-  --sl-color-accent-high: #1e3a8a;
-}
-
+/*
+ * Brand colours for the dark theme. The light theme uses Starlight's own
+ * accent. Text and accent pairs meet WCAG AA (4.5:1) in both.
+ */
 :root[data-theme='dark'] {
   --sl-color-accent-low: #0c2d48;
   --sl-color-accent: #38bdf8;
@@ -48,6 +45,19 @@
 
 [data-has-hero] main {
   padding-bottom: 0;
+}
+
+/*
+ * Starlight's styles are in cascade layers, so the unlayered styles of the
+ * Mermaid integration and of the scorecard viewer now win over its spacing
+ * rules. These keep the spacing between blocks.
+ */
+.sl-markdown-content * + pre.mermaid.mermaid {
+  margin-top: var(--sl-content-gap-y);
+}
+
+.sl-markdown-content astro-island > div {
+  margin-top: 0;
 }
 
 /*
@@ -138,7 +148,7 @@
   margin-block: 1rem;
   display: grid;
   gap: 0.75rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
 }
 
 .sl-markdown-content .cards[data-columns='2'] > ul {

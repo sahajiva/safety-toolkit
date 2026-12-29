@@ -5,23 +5,17 @@
 // always appends a one-line footer with the lab link and a pointer to the
 // "Docs over MCP" setup page for running the docs MCP server.
 //
-// Why the `pagination` guard: splash (`template: splash`) and 404 routes
-// don't pass a `pagination` prop, and the default Footer's `Pagination`
-// child destructures `pagination` directly — rendering it on those
-// routes crashes the build with
-// `Cannot destructure property 'prev' of 'pagination' as it is undefined`.
-// See bd issue se-6i6.
+// The splash home page has no pagination or edit link to show, and it has
+// to fit one screen, so it gets only the one-line footer below.
 //
 // Wired in `astro.config.mjs` via `starlight({ components: { Footer: ... } })`.
 // Spec: docs/superpowers/specs/components/docs-site/08-mcp-footer-and-research.md
 import Default from '@astrojs/starlight/components/Footer.astro';
 
-// The splash home page has no pagination or edit link to show, and it has
-// to fit one screen, so it gets only the one-line footer below.
-const isSplash = Boolean(Astro.props.entry?.data?.hero);
+const isSplash = Boolean(Astro.locals.starlightRoute.entry.data.hero);
 ---
 
-{Astro.props.pagination && !isSplash && <Default {...Astro.props} />}
+{!isSplash && <Default />}
 
 <footer class="mcp-footer">
   <p>
