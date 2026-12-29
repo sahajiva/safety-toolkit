@@ -18,6 +18,7 @@ pip install 'sahajiva-safety-toolkit[adapters]'     # + LangChain, MCP server an
 pip install 'sahajiva-safety-toolkit[exporters]'    # + deepeval, Langfuse and OpenTelemetry exporters
 pip install 'sahajiva-safety-toolkit[all]'          # all of the above
 pip install 'sahajiva-safety-toolkit[voice]'        # + voice agent helpers, without their frameworks
+pip install 'sahajiva-safety-toolkit[image]'        # + image agent helpers, without their service libraries
 ```
 
 ## What the base install contains
@@ -37,7 +38,8 @@ LLM judges are an extra because they pull in `litellm` and need a model you
 provide. The adapters extra installs the LangChain, MCP and replay packages;
 framework and vendor SDKs beyond those stay behind each package's own extras.
 For a voice framework, install its extra, for example
-`sahajiva-safety-toolkit-adapters-voice[livekit]`.
+`sahajiva-safety-toolkit-adapters-voice[livekit]`. For an image service, install
+its extra, for example `sahajiva-safety-toolkit-adapters-image[gemini]`.
 `sahajiva-safety-toolkit-exporters-phoenix` is not part of the first release.
 
 ## License

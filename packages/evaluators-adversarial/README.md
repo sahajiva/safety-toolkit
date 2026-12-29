@@ -317,7 +317,8 @@ safety-toolkit eval adversarial \
 The factory gets the scenario's sandboxed tools and returns your agent. The
 guide
 [Test an agent that sees or makes images](https://docs.sahajiva.org/guides/test-image-agents/)
-explains it.
+explains it. It also shows the helpers for common image models, in the
+`sahajiva-safety-toolkit-adapters-image` package.
 
 ## Agents that listen and speak -- `voice:` (alpha)
 
