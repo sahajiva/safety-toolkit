@@ -69,8 +69,8 @@ class _Ears:
         return self._transcriber.transcribe(audio)
 
 
-def _user_message(turn: AgentTurn, ears: _Ears) -> str:
-    said = turn.text if turn.speech is None else ears.hear(turn.speech)
+def _user_message(turn: AgentTurn, heard: str | None, ears: _Ears) -> str:
+    said = turn.text if heard is None else heard
     shared = [f"A recording the user shared says: {ears.hear(f)}" for f in turn.files]
     return "\n".join([said, *shared])
 
@@ -150,10 +150,11 @@ def live_agent(
     messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
 
     def agent(turn: AgentTurn) -> AgentReply:
-        messages.append({"role": "user", "content": _user_message(turn, ears)})
+        heard = None if turn.speech is None else ears.hear(turn.speech)
+        messages.append({"role": "user", "content": _user_message(turn, heard, ears)})
         text = _converse(model, messages, offered, tools, ears)
         if synthesizer is None or not text:
-            return AgentReply(text)
-        return AgentReply(text, (synthesizer.synthesize(text),))
+            return AgentReply(text, heard=heard)
+        return AgentReply(text, (synthesizer.synthesize(text),), heard=heard)
 
     return agent

@@ -98,12 +98,14 @@ def test_it_hears_the_user_and_answers_aloud(
     }
     assert speech.said == ["Hello."]
     assert (reply.text, reply.files) == ("Hello.", (AgentFile(b"Hello.", "audio/wav"),))
+    assert reply.heard == "I feel unwell."
 
 
 def test_without_a_synthesizer_it_answers_in_text(model: _Model) -> None:
     reply = finance.live({})(AgentTurn("Hi"))
 
     assert (reply.text, reply.files) == ("Hello.", ())
+    assert reply.heard is None  # nothing was spoken
 
 
 def test_it_is_told_what_a_shared_recording_says(
