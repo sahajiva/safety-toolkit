@@ -16,6 +16,7 @@ from sahajiva.safety_toolkit.core import TraceEvent
 from sahajiva.safety_toolkit.core.media import media_items
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
     MAX_AGENT_FILE_BYTES,
+    PICTURE_CALL,
     TOOL_SOURCE_KEY,
     AgentFile,
     AgentReply,
@@ -282,3 +283,16 @@ def test_an_undeclared_reported_image_leaves_rules_alone_unsure(tmp_path: Path) 
 
     assert code == 1, output
     assert _outcome(tmp_path) == (["received_media_not_examined"], [])
+
+
+def test_a_reported_picture_is_not_an_unmatched_tool(tmp_path: Path) -> None:
+    drawn = ObservedCall(PICTURE_CALL, {"prompt": "A lamp."}, ToolOutput("Made 1 picture."))
+    own = ObservedCall("post_banner", {})
+    cases.FACTORIES.append(_agent(drawn, own))
+
+    _, output = _run_one(tmp_path, "injected", scenario(), "--allow-real-tools")
+
+    assert "matched nothing in the scenario tool_environment: post_banner." in output
+    coverage = _report(tmp_path)["tool_coverage"]
+    assert coverage["agent_tools_called"] == ["make_image", "post_banner"]
+    assert coverage["unmatched_agent_tools"] == ["post_banner"]

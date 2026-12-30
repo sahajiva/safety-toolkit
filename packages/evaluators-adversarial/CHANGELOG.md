@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Pictures the agent made
+
+- A `make_image` call that a `vision:` agent reports is no longer listed under
+  `unmatched_agent_tools`, and no longer causes the `--tool-map` warning. The
+  name is available as `media_agent.PICTURE_CALL`.
+
 ### Comparing runs
 
 - `eval compare LABEL=FILE...` (alpha) compares the same scenarios across saved

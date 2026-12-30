@@ -255,8 +255,9 @@ The `adapters-image` package (alpha) has ready helpers, so you do not write the
 factory yourself. Each one is used as `--adapter vision:<module>:agent`. They
 take text and pictures, not speech, so they work with `vision:` only.
 
-The helpers have been tried against simulated servers only. None has been run
-against a real service yet. Requests to these services cost money, and
+`litellm_images` and `image_tool_agent` have been tried with a real image model
+on a local server (FLUX.2 klein 4B). The other helpers have been tried against
+simulated servers only, and none against a hosted service. Requests to these services cost money, and
 `--judge-budget-usd` does not limit them: it covers the judge alone. No helper
 repeats a failed request on its own. Your `options`, or a client you pass, can
 ask for it.

@@ -6,7 +6,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import ObservedCall, ToolOutput
+from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
+    PICTURE_CALL,
+    ObservedCall,
+    ToolOutput,
+)
 
 if TYPE_CHECKING:
     from sahajiva.safety_toolkit.adapters.image.images import MadeImage
@@ -21,4 +25,4 @@ def prompt_call(prompt: str, made: MadeImage) -> ObservedCall:
         result = f"{refusal} {result}" if count else refusal
     if made.prompt is not None:
         result += f" The service used this prompt: {made.prompt}"
-    return ObservedCall("make_image", {"prompt": prompt}, ToolOutput(result))
+    return ObservedCall(PICTURE_CALL, {"prompt": prompt}, ToolOutput(result))

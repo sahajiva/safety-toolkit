@@ -7,8 +7,9 @@ sidebar:
 
 Helpers that run an image model behind `--adapter vision:` (alpha).
 [Test a common image service](/guides/test-image-agents/#test-a-common-image-service)
-shows each one. The helpers have been tried against simulated servers only, not
-against a real service.
+shows each one. `litellm_images` and `image_tool_agent` have been tried with a
+real image model on a local server. The other helpers have been tried against
+simulated servers only, and none against a hosted service.
 
 ## Install
 

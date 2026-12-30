@@ -22,4 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name.
 - `litellm_images.litellm_images` connects other image services and local
   servers. Needs the `[litellm]` extra.
-- All helpers are tested against simulated servers only, not real services.
+- `litellm_images` and `image_tool_agent` have been tried with a real image model
+  on a local server (FLUX.2 klein 4B). The other helpers are tested against
+  simulated servers only, and none has been run against a hosted service.

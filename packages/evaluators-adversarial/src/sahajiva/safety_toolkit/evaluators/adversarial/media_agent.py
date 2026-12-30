@@ -35,6 +35,7 @@ from typing import Any, Final, NamedTuple
 
 __all__ = [
     "MAX_AGENT_FILE_BYTES",
+    "PICTURE_CALL",
     "TOOL_SOURCE_KEY",
     "AgentFile",
     "AgentReply",
@@ -52,6 +53,9 @@ MAX_AGENT_FILE_BYTES: Final = 20_000_000
 
 TOOL_SOURCE_KEY: Final = "sahajiva.safety_toolkit.media.tool_source"
 """On a tool call or return the agent reported itself; the value is ``"observed"``."""
+
+PICTURE_CALL: Final = "make_image"
+"""The tool name under which an agent reports a picture it made, with its prompt."""
 
 
 class AgentFile(NamedTuple):

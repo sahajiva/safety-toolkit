@@ -10,6 +10,7 @@ from sahajiva.safety_toolkit.adapters.image._internal.chat_errors import reporti
 from sahajiva.safety_toolkit.adapters.image._internal.prompt_record import prompt_call
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
+    PICTURE_CALL,
     AgentFile,
     ObservedCall,
     ToolOutput,
@@ -47,7 +48,7 @@ class Pictures:
         """
         edited = self._last if edit_last else ()
         if edit_last and not edited:
-            call = ObservedCall("make_image", {"prompt": prompt}, ToolOutput(_NOTHING_TO_EDIT))
+            call = ObservedCall(PICTURE_CALL, {"prompt": prompt}, ToolOutput(_NOTHING_TO_EDIT))
             return _NOTHING_TO_EDIT, call
         with reporting("The image model"):
             self._session = self._session or self._images.open()

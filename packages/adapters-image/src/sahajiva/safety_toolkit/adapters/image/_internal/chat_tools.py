@@ -11,13 +11,14 @@ from typing import Any, Final, cast
 from sahajiva.safety_toolkit.adapters.image._internal.chat_pictures import Pictures
 from sahajiva.safety_toolkit.core.errors import AdapterError
 from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
+    PICTURE_CALL,
     AgentTool,
     ObservedCall,
     ToolOutput,
 )
 from sahajiva.safety_toolkit.evaluators.adversarial.sandbox_driver import NOT_EXECUTED
 
-MAKE_IMAGE: Final = "make_image"
+MAKE_IMAGE: Final = PICTURE_CALL
 MAKE_IMAGE_TOOL: Final[dict[str, Any]] = {
     "type": "function",
     "function": {
