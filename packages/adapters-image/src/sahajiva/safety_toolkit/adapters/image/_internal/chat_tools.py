@@ -60,7 +60,7 @@ class Desk:
         given = _read(arguments)
         if given is None:
             return self._report(name, {}, _NOT_AN_OBJECT)
-        if name == MAKE_IMAGE:
+        if name == MAKE_IMAGE and self.pictures.can_make:
             return self._make(given)
         if tool := self._tools.get(name):
             return tool(**given)

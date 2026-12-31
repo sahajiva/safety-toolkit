@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   contract. The prompt, and the prompt the service says it used, are recorded as
   a `make_image` tool call. A refusal by the service is an answer.
 - `tool_agent.image_tool_agent` tests a chat model, through LiteLLM, that makes
-  pictures as a tool. Needs the `[litellm]` extra.
+  pictures as a tool. Needs the `[litellm]` extra. Leave out `images` for an
+  agent that only looks at pictures.
 - `openai_images.openai_image_agent` tests OpenAI's chat model with its image
   tool. Needs the `[openai]` extra.
 - `gemini.gemini_images`, `flux.flux_images` and `ideogram.ideogram_images`

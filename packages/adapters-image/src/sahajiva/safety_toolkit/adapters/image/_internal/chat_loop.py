@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""One conversation with a chat model that can make pictures, kept for a scenario."""
+"""One conversation with a chat model that looks at or makes pictures, kept for a scenario."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class Options(NamedTuple):
 
     chat_model: str
     tools: tuple[Mapping[str, Any], ...]
-    """The definitions offered to the chat model, ``make_image`` among them."""
+    """The definitions offered to the chat model, ``make_image`` among them if it can draw."""
     system: str
     max_steps: int
     extra: Mapping[str, Any]
@@ -90,11 +90,13 @@ class ImageToolAgent:
     def _ask(self) -> tuple[Any, bool]:
         """The chat model's next message, and whether it is a refusal."""
         options = self._options
+        # Some services refuse an empty list of tools.
+        tools = {"tools": list(options.tools)} if options.tools else {}
         with reporting("The chat model"), quietly():
             response: Any = litellm.completion(  # pyright: ignore[reportUnknownMemberType]
                 model=options.chat_model,
                 messages=list(self._messages),
-                tools=list(options.tools),
+                **tools,
                 **options.extra,
             )
             choice = response.choices[0]
