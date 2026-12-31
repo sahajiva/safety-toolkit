@@ -2,7 +2,7 @@
 title: LangChain
 description: Test a LangChain agent with the adversarial evaluator through the langchain-factory adapter, with sandboxed tools.
 sidebar:
-  order: 1
+  order: 7
 ---
 
 Use this page when your agent is built with LangChain, for example with

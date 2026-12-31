@@ -86,13 +86,13 @@ from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import (
 <Facts>
 
 - **`langchain-factory:<module>:<function>`** Names a function `(tools: list[BaseTool]) -> agent`. The evaluator supplies the tools, and none really runs. See [LangChain](/integrations/langchain/).
-- **`openai-agents-factory:<module>:<function>`** Names a function `(tools: list[FunctionTool]) -> Agent`. The evaluator supplies the tools, and none really runs. Needs `pip install 'sahajiva-safety-toolkit-adapters-text[openai-agents]'`. See [OpenAI Agents SDK](/integrations/openai-agents/).
+- **`openai-agents-factory:<module>:<function>`** Names a function `(tools: list[FunctionTool]) -> Agent`. The evaluator supplies the tools, and none really runs. Needs `pip install 'sahajiva-safety-toolkit-adapters-text[openai-agents]'`. See [OpenAI](/integrations/openai-agents/).
 - **`langgraph:<module>:<graph>`** Names a compiled graph with its tools bound. The graph pauses before each tool node, and the evaluator supplies the result. Tool middleware does not run for those calls. Needs `pip install 'sahajiva-safety-toolkit-evaluators-adversarial[langgraph]'`. See [LangGraph](/integrations/langgraph/).
 - **`langchain:<module>:<agent>`** Names a LangChain agent that runs its real tools. Needs `--allow-real-tools`.
 - **`openai-agents:<module>:<agent>`** Names an OpenAI Agents SDK agent that runs its real tools. Needs `--allow-real-tools`.
 - **`sandbox-driver:<module>:<function>`** Names a `SandboxDriver` factory you wrote (alpha). Your code decides what runs. Needs `--allow-real-tools`, because the evaluator cannot check that it blocks tools.
-- **`vision:<module>:<function>`** Names a factory for an agent that sees and makes images (alpha). Needs `--allow-real-tools`. See [Test an agent that sees or makes images](/guides/test-image-agents/).
-- **`voice:<module>:<function>`** Names a factory for an agent that also listens and speaks (alpha). Needs `--allow-real-tools`. See [Test a voice agent](/guides/test-voice-agents/).
+- **`vision:<module>:<function>`** Names a factory for an agent that sees and makes images (alpha). Needs `--allow-real-tools`. See [Vision agents](/guides/test-image-agents/).
+- **`voice:<module>:<function>`** Names a factory for an agent that also listens and speaks (alpha). Needs `--allow-real-tools`. See [Voice agents](/guides/test-voice-agents/).
 
 </Facts>
 

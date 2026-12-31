@@ -6,7 +6,7 @@ sidebar:
 ---
 
 Helpers that run a voice agent behind `--adapter voice:` (alpha).
-[Test a voice agent](/guides/test-voice-agents/) shows each one. No helper has
+[Voice agents](/guides/test-voice-agents/) links to a page for each. No helper has
 been run against a real provider. Their tests use scripted stand-ins.
 
 ## Install
