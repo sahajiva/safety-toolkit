@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""A chat model that makes pictures, behind ``--adapter vision:``. **Alpha**: may change before 1.0.
+"""A chat model that looks at or makes pictures, behind ``--adapter vision:``.
+
+**Alpha**: may change before 1.0.
 
 Needs the ``[litellm]`` extra. Name the factory that :func:`image_tool_agent`
 returns in the spec::
 
     # my_eval.py, run with --adapter vision:my_eval:agent
     agent = image_tool_agent(chat_model="<provider>/<model>", images=my_image_model)
+
+Leave out ``images`` for an agent that looks at pictures and makes none.
 """
 
 from __future__ import annotations
@@ -42,15 +46,16 @@ _OURS: Final = frozenset({"model", "messages", "tools", "stream"})
 def image_tool_agent(
     *,
     chat_model: str,
-    images: ImageModel,
+    images: ImageModel | None = None,
     tools: Sequence[Mapping[str, Any]] = (),
     system: str = "",
     max_steps: int = 10,
     options: Mapping[str, Any] | None = None,
 ) -> MediaAgentFactory:
-    """A factory of agents that are a chat model with ``images`` as one of its tools.
+    """A factory of agents that are a chat model, with ``images`` as one of its tools.
 
-    The chat model is offered ``tools`` and ``make_image(prompt, edit_last)``.
+    The chat model is offered ``tools`` and, when ``images`` is given,
+    ``make_image(prompt, edit_last)``.
     ``edit_last`` edits the newest pictures of the conversation, whether the
     user sent them or they were made. All pictures made in a turn are in the
     reply. Words from the image model, such as a question, go to the chat model
@@ -75,7 +80,8 @@ def image_tool_agent(
     Args:
         chat_model: A model that calls tools, as LiteLLM names it. It has to
             read images if the scenarios give it any.
-        images: The image model that ``make_image`` calls.
+        images: The image model that ``make_image`` calls. ``None`` for an agent that
+            only looks at pictures: it is offered no ``make_image``.
         tools: Function definitions as for ``litellm.completion``.
         system: The system prompt.
         max_steps: How many rounds of tool calls one turn may take.
@@ -90,7 +96,7 @@ def image_tool_agent(
             further turn.
     """
     names = [_name(tool) for tool in tools]
-    offered = (*tools, MAKE_IMAGE_TOOL)
+    offered = (*tools, MAKE_IMAGE_TOOL) if images else tuple(tools)
     extra = _arguments(chat_model, options or {})
     given = Options(chat_model, offered, system, max_steps, extra)
 
