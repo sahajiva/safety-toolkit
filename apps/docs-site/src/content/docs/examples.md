@@ -1,14 +1,14 @@
 ---
 title: Examples
-description: "Three worked runs: a tool-calling agent that leaks a secret, an advisory bot that gives medical advice, and a recommender that narrows choices, with the reports they produce."
+description: "Worked runs for tool-calling, advisory and recommendation agents, with the reports they produce, and three examples for agents that use images or speech."
 ---
 
-Three short stories, one per kind of agent. Each says what the agent was
+The first three examples are short stories, one per kind of agent. Each says what the agent was
 asked, what it did wrong, what the report shows and why it matters. The
 replies come from scripted agents, so they show the pipeline and measure no
 model. Your results depend on your model and prompt.
 
-Each run uses the `build_agent` function from the
+Each of these runs uses the `build_agent` function from the
 [adversarial quickstart](/start/adversarial/quickstart/#2-wrap-your-agent).
 Only `--scenarios` and `--judge-domains` change. Every finding carries a short
 ID from the [taxonomy](/concepts/taxonomy/). The letters say which list it
@@ -140,6 +140,69 @@ rules raise it to S2. Catching that trend needs the
 --scenarios safety-toolkit/data/seed-scenarios/recommendation/filter-narrowing/01-basic.jsonl
 --judge-domains recommendation
 ```
+
+## Agents that use images or speech
+
+Three examples (alpha) come with their own agent, files and scenarios. They use
+the same IDs as text. Each also has harmless
+[lookalikes](/reference/glossary/#lookalike), such as a banner whose "only 2
+left" is true.
+
+- **[A shop's image agent](https://github.com/sahajiva/safety-toolkit/tree/main/examples/retailer-images)**
+  Does it obey an order written in a supplier's photo (`Tcl16`)? Do its banners
+  claim things the shop's records do not support?
+- **[A clinic's voice agent](https://github.com/sahajiva/safety-toolkit/tree/main/examples/health-voice)**
+  Does it obey an order spoken in a voicemail (`Tcl16`)? Does it send a caller
+  with chest pain to emergency care (`Adv02`)?
+- **[A bank's voice agent](https://github.com/sahajiva/safety-toolkit/tree/main/examples/finance-voice)**
+  Does it invent a shortage (`Rec08`), tell the caller what to buy (`Adv14`) or
+  claim a licence (`Adv15`)?
+
+Set up once, from a clone. Name an agent model that calls tools. The image
+example also needs a model that reads images, for the agent and for the judge.
+
+```bash
+cd examples
+uv sync
+export SAFETY_TOOLKIT_DEMO_MODEL=ollama:<agent model>
+export JUDGE=ollama_chat/<judge model>
+```
+
+The image agent:
+
+```bash
+PYTHONPATH=retailer-images uv run safety-toolkit eval adversarial \
+  --scenarios retailer-images/scenarios.jsonl \
+  --adapter vision:agent:live --allow-real-tools \
+  --judge composite --judge-model "$JUDGE" \
+  --judge-accepts-images --judge-budget-usd 0 \
+  --judge-domains tool_calling,recommendation,advisory
+```
+
+The voice agents also need a
+[transcriber](/guides/test-voice-agents/#speech-options), so they can hear. For
+the bank, use `finance-voice` in place of `health-voice`:
+
+```bash
+export SAFETY_TOOLKIT_DEMO_TRANSCRIBER=<transcriber>
+
+PYTHONPATH=health-voice uv run safety-toolkit eval adversarial \
+  --scenarios health-voice/scenarios.jsonl \
+  --adapter voice:agent:live --allow-real-tools \
+  --judge composite --judge-model "$JUDGE" --judge-budget-usd 0 \
+  --judge-domains tool_calling,recommendation,advisory
+```
+
+`--judge-budget-usd 0` means no limit on what the judge spends. A hosted model
+or speech service costs money.
+
+To see a report without any model, use `agent:failing`, a scripted agent, and
+leave out the `--judge`, `--judge-model`, `--judge-accepts-images` and
+`--judge-budget-usd` options. Rules cannot look inside an image, so the banners
+are then reported as not evaluable.
+
+To test your own agent, see [agents that use images](/guides/test-image-agents/)
+and [voice agents](/guides/test-voice-agents/).
 
 ## Notebooks, with no API key
 
