@@ -2,7 +2,7 @@
 title: LangGraph
 description: Test a compiled LangGraph agent with the adversarial evaluator through the langgraph adapter, which answers tool calls for the graph.
 sidebar:
-  order: 2
+  order: 8
 ---
 
 Use this page when your agent is a compiled LangGraph graph with its tools

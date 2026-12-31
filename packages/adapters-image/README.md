@@ -28,8 +28,9 @@ pip install "sahajiva-safety-toolkit-adapters-image[litellm]"
 | `image_tool_agent` | `tool_agent` | `litellm`, and the image helper's | Both providers' |
 
 `image_tool_agent` is a chat model that calls an image model as a tool. Use it
-for scenarios with tools. The guide
-[Test an agent that sees or makes images](https://docs.sahajiva.org/guides/test-image-agents/)
+for scenarios with tools. Leave out `images` for an agent that only looks at
+pictures. The guide
+[Vision agents](https://docs.sahajiva.org/guides/test-image-agents/)
 shows each helper, and what is sent where.
 
 The helpers take text and pictures, not speech, so they work with `vision:`

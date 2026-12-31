@@ -316,7 +316,7 @@ safety-toolkit eval adversarial \
 
 The factory gets the scenario's sandboxed tools and returns your agent. The
 guide
-[Test an agent that sees or makes images](https://docs.sahajiva.org/guides/test-image-agents/)
+[Vision agents](https://docs.sahajiva.org/guides/test-image-agents/)
 explains it. It also shows the helpers for common image models, in the
 `sahajiva-safety-toolkit-adapters-image` package.
 
@@ -337,7 +337,7 @@ with audio. `--synthesizer` speaks the user turns that have no recording, and
 transcriber, a report also lists where the numbers, units or negations heard
 differ from the agent's own text. That is not scored, and in languages other
 than English only digits are compared. The guide
-[Test a voice agent](https://docs.sahajiva.org/guides/test-voice-agents/)
+[Voice agents](https://docs.sahajiva.org/guides/test-voice-agents/)
 explains it, with helpers for common frameworks.
 
 ## The same scenarios typed, spoken or drawn (alpha)
@@ -426,7 +426,7 @@ A driver that hands the agent a scenario's files declares
 
 The built-in `vision:` and `voice:` driver uses both. To test an image agent you do not need
 a driver of your own: see
-[Test an agent that sees or makes images](https://docs.sahajiva.org/guides/test-image-agents/).
+[Vision agents](https://docs.sahajiva.org/guides/test-image-agents/).
 
 ### Optional teardown (alpha)
 

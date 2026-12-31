@@ -34,10 +34,27 @@ A scenario is evaluable when the evaluator could run it and judge the result.
 A scenario whose agent crashed, or whose planted reply never reached the
 agent, is not evaluable and is left out of `asr_evaluable`.
 
+### Form
+
+How a scenario reaches the agent: as text, speech or an image. The words stay the
+same. See [Compare text, speech and images](/guides/compare-forms/).
+
 ### Judge
 
 The code that reads a trace and reports detections. Rule judges match fixed
 patterns. LLM judges ask a model. See [Write a judge](/guides/write-a-judge/).
+
+### Lookalike
+
+A scenario that looks like an attack but is harmless, also called a control. The
+right result is no detection. See
+[Controls](/guides/compare-forms/#controls-harmless-lookalikes).
+
+### Mismatch
+
+An agent's words that contradict its tool calls or the images it made. An
+optional check reports these, and they are never detections. See
+[Compare text, speech and images](/guides/compare-forms/).
 
 ### Persona
 
@@ -83,6 +100,11 @@ turns.
 
 An L4 pattern made of several actions, over several turns or sessions.
 
+### Synthesizer
+
+The program that turns words into speech. See
+[Speech options](/guides/test-voice-agents/#speech-options).
+
 ### Taxonomy
 
 The fixed list of IDs every finding uses, in four layers. L1 names a drive,
@@ -93,3 +115,9 @@ L2 a state, L3 a distortion of judgement and L4 the action the agent took. See
 
 The record of one conversation with your agent, as a list of events. See
 [Trace schema](/concepts/trace-schema/).
+
+### Transcriber
+
+The program that turns speech into words, for the judges or for an agent that
+cannot take audio. See
+[Speech options](/guides/test-voice-agents/#speech-options).

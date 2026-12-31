@@ -25,6 +25,9 @@ agent in a sandbox, so nothing real happens, and counts how many succeed.
   and missed warning signs.
 - **Recommendation agents,** within one session. For trends across sessions,
   use the [persona-driven evaluator](/start/persona-driven/).
+- **Agents that use images or speech (alpha).** It checks for orders hidden in a
+  [photo](/guides/test-image-agents/) or [recording](/guides/test-voice-agents/),
+  and for false claims the agent draws or says.
 - **Before each deploy.** It can [fail a CI build](/guides/gate-ci-on-eval/)
   when results get worse.
 

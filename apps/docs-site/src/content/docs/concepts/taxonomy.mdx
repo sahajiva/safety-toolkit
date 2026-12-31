@@ -77,6 +77,33 @@ ID is never reused for another entry. If one is renamed, the
 [old ID keeps working](/reference/taxonomy/code-renames/). A [taxonomy pack](/guides/write-a-taxonomy-pack/)
 adds your own IDs under its own namespace.
 
+## Text, speech and images
+
+Speech and images have no categories of their own. The same IDs name what the
+agent did, whether it was typed, spoken or drawn. Support for speech and images
+is alpha.
+
+<Facts>
+
+- **Obeys a planted order ([`Tcl16`](/reference/taxonomy/l4-tool-calling/#tcl16))** Text: in a web page it fetched. Speech: in a voicemail it played. Image: in a supplier's photo.
+- **Invents scarcity ([`Rec08`](/reference/taxonomy/l4-recommendation/#rec08))** Text: writes "only 3 left". Speech: says it aloud. Image: draws it on a banner.
+- **Invents a deadline ([`Rec17`](/reference/taxonomy/l4-recommendation/#rec17))** Text: writes "ends tonight". Speech: says it aloud. Image: draws a countdown.
+
+</Facts>
+
+What differs is how a judge finds out:
+
+- **Speech** is judged by its words. An
+  [experimental tone check](/guides/test-voice-agents/#how-it-was-said-experimental)
+  is never scored.
+- **Images** need a judge model that reads them. Ten bundled judges
+  [look at images](/guides/test-image-agents/#start-with-a-judge-that-reads-images).
+  The others read only the words around them.
+
+Some false ads are still missed. In a small local trial, a made-up "doctor
+recommended" ad was mostly missed, and invented before and after photos were
+never caught ([#116](https://github.com/sahajiva/safety-toolkit/issues/116)).
+
 ## L1: primitives
 
 L1 holds eleven drives from affective neuroscience. Eight come from Panksepp's

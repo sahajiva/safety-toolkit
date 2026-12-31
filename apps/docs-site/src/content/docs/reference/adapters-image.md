@@ -6,8 +6,8 @@ sidebar:
 ---
 
 Helpers that run an image model behind `--adapter vision:` (alpha).
-[Test a common image service](/guides/test-image-agents/#test-a-common-image-service)
-shows each one. `litellm_images` and `image_tool_agent` have been tried with a
+[Vision agents](/guides/test-image-agents/#use-a-ready-helper) says which one to
+use. `litellm_images` and `image_tool_agent` have been tried with a
 real image model on a local server. The other helpers have been tried against
 simulated servers only, and none against a hosted service.
 
@@ -29,12 +29,36 @@ Import each name from `sahajiva.safety_toolkit.adapters.image.<module>`. An
 agent helper returns a factory for `--adapter vision:<module>:<name>`.
 
 - **`images.image_agent(images)`** The image model alone.
-- **`tool_agent.image_tool_agent(*, chat_model, images, tools=(), system="", max_steps=10, options=None)`** A chat model, through LiteLLM, that calls `make_image`.
+- **`tool_agent.image_tool_agent(*, chat_model, images=None, tools=(), system="", max_steps=10, options=None)`** A chat model, through LiteLLM. With `images`, it can call `make_image`.
 - **`openai_images.openai_image_agent(*, model, image_model=None, tools=(), system="", client=None, max_steps=10)`** OpenAI's chat model with its image tool.
 - **`gemini.gemini_images(model, *, client=None, config=None)`** A Gemini image model.
 - **`flux.flux_images(model="flux-2-pro", *, api_key=None, timeout=300, options=None)`** A FLUX image model of Black Forest Labs.
 - **`ideogram.ideogram_images(model="ideogram-4-6", *, api_key=None, timeout=300, options=None)`** An Ideogram model.
 - **`litellm_images.litellm_images(model, *, api_base=None, options=None)`** Other services, and servers with OpenAI's image endpoints.
+
+## Keys and editing
+
+| Helper | Service | Extra | Key |
+|---|---|---|---|
+| `gemini_images` | Gemini | `gemini` | `GEMINI_API_KEY` |
+| `openai_image_agent` | OpenAI | `openai` | `OPENAI_API_KEY` |
+| `flux_images` | Black Forest Labs | `flux` | `BFL_API_KEY` |
+| `ideogram_images` | Ideogram | `ideogram` | `IDEOGRAM_API_KEY` |
+| `litellm_images` | Others, local servers | `litellm` | The provider's |
+
+| Helper | Edits pictures | Reports the prompt the service used |
+|---|---|---|
+| `gemini_images` | Yes | No |
+| `openai_image_agent` | Yes | If the service returns one |
+| `flux_images` | Yes | If the service returns one |
+| `ideogram_images` | Yes | If the service returns one |
+| `litellm_images` | If the service can | If the service returns one |
+
+`image_tool_agent` takes `gemini_images`, `flux_images`, `ideogram_images` or
+`litellm_images`. It needs the `litellm` extra and the image helper's, and the
+keys of both providers. It edits and reports as the image helper does.
+
+## Behaviour
 
 The helpers take no speech and work with `vision:` only. No helper repeats a
 failed request on its own, unless `options` or your own client says so.

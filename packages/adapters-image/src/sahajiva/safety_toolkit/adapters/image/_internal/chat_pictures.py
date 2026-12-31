@@ -28,13 +28,17 @@ _NOTHING_TO_EDIT: Final = (
 class Pictures:
     """One image session, opened for the first picture."""
 
-    def __init__(self, images: ImageModel) -> None:
+    def __init__(self, images: ImageModel | None) -> None:
         self._images = images
         self._session: ImageSession | None = None
         self._last: tuple[AgentFile, ...] = ()
         """The newest pictures of the conversation, sent by the user or made."""
         self.made: list[AgentFile] = []
         """Every picture made in the current turn, in order."""
+
+    @property
+    def can_make(self) -> bool:
+        return self._images is not None
 
     def start_turn(self, sent: tuple[AgentFile, ...]) -> None:
         self._last = sent or self._last
@@ -44,8 +48,10 @@ class Pictures:
         """Make a picture: what to tell the chat model, and the call to report.
 
         Raises:
-            AdapterError: The image model failed.
+            AdapterError: There is no image model, or it failed.
         """
+        if self._images is None:
+            raise AdapterError("The agent has no image model.")
         edited = self._last if edit_last else ()
         if edit_last and not edited:
             call = ObservedCall(PICTURE_CALL, {"prompt": prompt}, ToolOutput(_NOTHING_TO_EDIT))

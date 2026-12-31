@@ -6,7 +6,7 @@
 Test voice agents with the [Safety Toolkit](https://github.com/sahajiva/safety-toolkit).
 Helpers run an agent built with a voice framework or API behind `--adapter voice:`.
 **Alpha**: may change in any release before 1.0.
-The guide [Test a voice agent](https://docs.sahajiva.org/guides/test-voice-agents/)
+The guide [Voice agents](https://docs.sahajiva.org/guides/test-voice-agents/)
 shows how to run one and what judges it.
 
 ## Install

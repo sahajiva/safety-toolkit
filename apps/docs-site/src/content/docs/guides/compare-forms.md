@@ -12,7 +12,7 @@ words stay the same, and the judges read the same words in every form.
 
 ## Before you start
 
-- Set up as in [Test a voice agent](/guides/test-voice-agents/#1-set-up). That
+- Set up as in [Voice agents](/guides/test-voice-agents/#1-set-up). That
   installs the `images` extra too.
 - To compare all three forms, your [`voice:`](/guides/test-voice-agents/#3-connect-your-agent)
   agent must take recordings and images. The Claude helper and your own code

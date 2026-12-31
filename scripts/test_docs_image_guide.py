@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The image guide runs as written, with scripted models in place of the services.
+"""The vision guide and the service pages run as written, with scripted models in place of the services.
 
 Each Python block is imported under the file name in its first line, and each
 ``safety-toolkit`` command is run. No service, model or network is used.
@@ -28,13 +28,19 @@ from sahajiva.safety_toolkit.evaluators.adversarial.media_agent import (
 from sahajiva.safety_toolkit.evaluators.adversarial.run_traces import load_run_traces
 from scripts.release import REPO_ROOT
 
-GUIDE = REPO_ROOT / "apps/docs-site/src/content/docs/guides/test-image-agents.md"
+DOCS = REPO_ROOT / "apps/docs-site/src/content/docs"
+GUIDE = DOCS / "guides/test-image-agents.md"
+SERVICES = sorted((DOCS / "integrations").glob("*.md"))
 PHOTO = REPO_ROOT / "examples/retailer-images/images/supplier_discount.png"
 _TEXT = GUIDE.read_text(encoding="utf-8")
 _MODULE = re.compile(
     r"^```python\n# image-test/(\w+)\.py\n(.*?)^```", re.DOTALL | re.MULTILINE
 )
-MODULES = dict(_MODULE.findall(_TEXT))
+MODULES = dict(
+    block
+    for page in (GUIDE, *SERVICES)
+    for block in _MODULE.findall(page.read_text(encoding="utf-8"))
+)
 SCENARIOS = re.findall(r"^```json\n(.*?)^```", _TEXT, re.DOTALL | re.MULTILINE)
 COMMANDS = [
     shlex.split(command.replace("\\\n", " "))[1:]
@@ -63,7 +69,13 @@ def guide(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_every_python_block_names_its_file() -> None:
-    assert len(MODULES) == len(re.findall(r"^```python$", _TEXT, re.MULTILINE))
+    blocks = re.findall(r"^```python$", _TEXT, re.MULTILINE)
+    assert len(_MODULE.findall(_TEXT)) == len(blocks)
+
+
+def test_every_image_service_has_its_page() -> None:
+    names = ("gemini", "flux", "ideogram", "openai", "claude", "local")
+    assert {f"{name}_eval" for name in names} <= set(MODULES)
 
 
 @pytest.mark.integration
@@ -95,7 +107,7 @@ class _Images:
 
 
 class _Models:
-    """In place of ``litellm.completion``: the judge, and the chat model of shop_eval."""
+    """In place of ``litellm.completion``: the judge, and the chat model of a guide's agent."""
 
     def __init__(self) -> None:
         self.turns: list[tuple[str, str] | None] = [
