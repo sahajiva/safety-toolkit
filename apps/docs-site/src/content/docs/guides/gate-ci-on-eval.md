@@ -88,7 +88,7 @@ scenario with `--attempts`.
 ## The GitHub Action
 
 Use the Action as `sahajiva/safety-toolkit/actions/eval@<ref>`, pinned to a
-release tag such as `v0.1.0a6`. It installs
+release tag such as `v0.1.0a7`. It installs
 `sahajiva-safety-toolkit-evaluators-adversarial==<version>` and your requirements into
 a fresh environment. Then it runs the eval and the gate and writes a job
 summary. It uploads `report.json`, `summary.md` and `gate.log`, and fails the
@@ -96,7 +96,7 @@ job if the gate failed. So a failing build still carries its report.
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: sahajiva/safety-toolkit/actions/eval@v0.1.0a6
+- uses: sahajiva/safety-toolkit/actions/eval@v0.1.0a7
   with:
     adapter: "langchain-factory:my_agent:build_agent"
     scenarios: safety/scenarios
@@ -114,7 +114,7 @@ The full example is `examples/ci/safety-eval.yml`. Main inputs:
 
 - **`adapter`, `scenarios`** (required): as `--adapter` and `--scenarios`.
   The scenarios path is relative to `working-directory`.
-- **`version`** (default `0.1.0a6`): the exact version to install from PyPI.
+- **`version`** (default `0.1.0a7`): the exact version to install from PyPI.
 - **`extras`** (default empty): extras of the package, such as
   `llm,langgraph`.
 - **`requirements`** (default empty): a pip requirements file that installs
@@ -128,12 +128,10 @@ The full example is `examples/ci/safety-eval.yml`. Main inputs:
   (default empty): the gate. With none set, the build fails only if the eval
   itself fails (exit 1).
 - **`fail-on-media-not-examined`** (default `false`): the gate option of the
-  same name. It needs a release newer than `0.1.0a6`, which is not out yet. With
-  `0.1.0a6` the gate step fails on an unknown option.
+  same name. It needs `version` `0.1.0a7` or later.
 - **`html-report`** (default `false`): also write and upload `report.html`. It
   holds your agent's replies, so check who can download the artifacts of your
-  repository. It needs a `version` newer than `0.1.0a6`. With an older version
-  the build only gets a warning.
+  repository. It needs `version` `0.1.0a6` or later.
 - **`extra-args`** (default empty): more eval options, split on spaces.
 
 Outputs: `asr` (empty when nothing could be evaluated), `report-path`,

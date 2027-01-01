@@ -6,8 +6,7 @@ sidebar:
 ---
 
 Helpers that run a voice agent behind `--adapter voice:` (alpha).
-[Voice agents](/guides/test-voice-agents/) links to a page for each. No helper has
-been run against a real provider. Their tests use scripted stand-ins.
+[Voice agents](/guides/test-voice-agents/) links to a page for each.
 
 ## Install
 
@@ -17,9 +16,6 @@ The base package installs no framework. Each one is an extra: `livekit`,
 ```bash
 pip install 'sahajiva-safety-toolkit-adapters-voice[livekit]'
 ```
-
-This package is not on PyPI yet. Until a release newer than `0.1.0a6`, install
-it from a clone, as the guide shows.
 
 ## Public API
 

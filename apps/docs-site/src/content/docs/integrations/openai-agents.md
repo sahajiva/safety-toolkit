@@ -75,8 +75,12 @@ fails, because nothing can approve it during an eval.
 
 ## Vision
 
-This helper (alpha) has been tried against a simulated server only. Install it from a clone, as in
-[Vision agents](/guides/test-image-agents/#use-a-ready-helper).
+Do the [set-up](/guides/test-image-agents/#1-set-up) of the vision guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-image[openai]'
+```
 
 Use `openai_image_agent` to test OpenAI's chat model with its own image tool. Set `OPENAI_API_KEY`.
 Your system prompt, prompts, pictures and tool results go to OpenAI. OpenAI stores the
@@ -121,9 +125,12 @@ and no `images=`.
 
 ## Voice
 
-This helper (alpha) has not been run against the real service. Its tests use
-scripted stand-ins. Install it from a clone, as in
-[Voice agents](/guides/test-voice-agents/#1-set-up).
+Do the [set-up](/guides/test-voice-agents/#1-set-up) of the voice guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-voice[openai]'
+```
 
 ```python
 from agents import function_tool

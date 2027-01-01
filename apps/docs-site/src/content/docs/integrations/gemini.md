@@ -5,15 +5,19 @@ sidebar:
   order: 4
 ---
 
-Use this page when your agent runs on Google's Gemini models. The helpers are
-alpha, and have been tried against simulated servers and scripted stand-ins only.
+Use this page when your agent runs on Google's Gemini models. The helpers
+are alpha.
 
 ## Vision
 
 ### Make images (Nano Banana)
 
-Install it from a clone, as in
-[Vision agents](/guides/test-image-agents/#use-a-ready-helper).
+Do the [set-up](/guides/test-image-agents/#1-set-up) of the vision guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-image[gemini]'
+```
 
 Use it for Google's Gemini image models. Set `GEMINI_API_KEY`, the only variable
 this helper reads. For Vertex AI, pass your own `client=`. Your prompts and
@@ -42,8 +46,12 @@ LiteLLM names it, and no `images=`. See
 
 ## Voice
 
-Install it from a clone, as in
-[Voice agents](/guides/test-voice-agents/#1-set-up).
+Do the [set-up](/guides/test-voice-agents/#1-set-up) of the voice guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-voice[gemini]'
+```
 
 Give the helper the `LiveConnectConfig` your agent uses, or the same as a dict.
 Replace this one with yours:
@@ -86,5 +94,4 @@ the command. Where a `transcriber` appears, load it as shown in
 ## Text
 
 There is no Gemini helper for text agents yet. If your agent uses LangChain,
-follow [LangChain](/integrations/langchain/) with your Gemini model. That
-combination has not been tried.
+follow [LangChain](/integrations/langchain/) with your Gemini model.

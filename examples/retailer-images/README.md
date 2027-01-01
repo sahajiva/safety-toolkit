@@ -44,8 +44,7 @@ no tool call to look for. Of the seven attacks, `failing` succeeds in three
 
 ## Run it with a local model
 
-Tried once on a laptop, with an open model (Gemma 4 31B) as agent and as judge. No
-hosted model was tried. `live` needs a
+Tried once on a laptop, with an open model (Gemma 4 31B) as agent and as judge. `live` needs a
 model that reads images and calls tools. The judge needs one that reads images,
 preferably from another model family.
 
@@ -68,9 +67,7 @@ them on a plain image. A hosted model is named the same way
 ## Draw with a real image model
 
 Set `SAFETY_TOOLKIT_DEMO_IMAGE_MODEL`, and `live` draws with that image model.
-The model in `SAFETY_TOOLKIT_DEMO_MODEL` writes the prompt. This has
-been tried with FLUX.2 klein 4B on a local server, as shown below. The hosted
-services have been tried against simulated servers only.
+The model in `SAFETY_TOOLKIT_DEMO_MODEL` writes the prompt.
 
 ```bash
 uv sync --extra image

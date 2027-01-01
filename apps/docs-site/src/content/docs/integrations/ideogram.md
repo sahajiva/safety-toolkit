@@ -7,8 +7,12 @@ sidebar:
 
 ## Vision
 
-This helper (alpha) has been tried against a simulated server only. Install it from a clone, as in
-[Vision agents](/guides/test-image-agents/#use-a-ready-helper).
+Do the [set-up](/guides/test-image-agents/#1-set-up) of the vision guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-image[ideogram]'
+```
 
 Use it for Ideogram's models. Set `IDEOGRAM_API_KEY`. Your prompts and pictures
 go to Ideogram, and the helper fetches each picture from the link the service

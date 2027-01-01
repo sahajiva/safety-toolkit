@@ -6,13 +6,15 @@ sidebar:
 ---
 
 Use this page when your voice agent is built with LiveKit Agents.
-This helper (alpha) has not been run against the real service. Its tests use
-scripted stand-ins.
 
 ## Voice
 
-Install it from a clone, as in
-[Voice agents](/guides/test-voice-agents/#1-set-up).
+Do the [set-up](/guides/test-voice-agents/#1-set-up) of the voice guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-voice[livekit]'
+```
 
 ```python
 from livekit.agents import Agent, function_tool

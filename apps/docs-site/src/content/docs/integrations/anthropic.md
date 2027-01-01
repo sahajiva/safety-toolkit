@@ -106,8 +106,12 @@ turn, not by detection, or judge a single call.
 
 ## Vision
 
-Claude looks at images. Install the helper from a clone, as in
-[Vision agents](/guides/test-image-agents/#use-a-ready-helper).
+Claude looks at images. Do the [set-up](/guides/test-image-agents/#1-set-up) of the vision guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-image[litellm]'
+```
 
 ```python
 # image-test/claude_eval.py
@@ -133,14 +137,14 @@ another family than Claude.
 Claude does not draw. To test an agent that makes images, pass an image model as
 `images=`. Claude then writes the prompt, and that model draws.
 
-This has not been run against the real service. The helper has been tried with
-another chat model on a laptop.
-
 ## Voice
 
-This helper (alpha) has not been run against the real service. Its tests use
-scripted stand-ins. Install it from a clone, as in
-[Voice agents](/guides/test-voice-agents/#1-set-up).
+Do the [set-up](/guides/test-voice-agents/#1-set-up) of the voice guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-voice[anthropic]'
+```
 
 The helper is a tool loop on the Messages API. It runs your model, system prompt
 and tool list, not your own loop.

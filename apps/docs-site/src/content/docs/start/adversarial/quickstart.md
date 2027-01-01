@@ -32,7 +32,7 @@ This installs both evaluators, the rule and LLM judges, the scenario tooling,
 the scorecard and the adapters, LangChain included.
 
 :::caution[Alpha]
-The packages are alpha (`0.1.0a6`). Until 1.0, the Python APIs and the command
+The packages are alpha (`0.1.0a7`). Until 1.0, the Python APIs and the command
 line may change in any release without a deprecation period. So pin the
 version you use. The trace schema and taxonomy IDs only ever grow.
 :::

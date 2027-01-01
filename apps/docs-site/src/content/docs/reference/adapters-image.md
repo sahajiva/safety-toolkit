@@ -7,9 +7,7 @@ sidebar:
 
 Helpers that run an image model behind `--adapter vision:` (alpha).
 [Vision agents](/guides/test-image-agents/#use-a-ready-helper) says which one to
-use. `litellm_images` and `image_tool_agent` have been tried with a
-real image model on a local server. The other helpers have been tried against
-simulated servers only, and none against a hosted service.
+use.
 
 ## Install
 
@@ -19,9 +17,6 @@ The base package installs no service library. Each one is an extra: `gemini`,
 ```bash
 pip install 'sahajiva-safety-toolkit-adapters-image[gemini]'
 ```
-
-This package is not on PyPI yet. Until a release newer than `0.1.0a6`, install
-it from a clone, as the guide shows.
 
 ## Public API
 

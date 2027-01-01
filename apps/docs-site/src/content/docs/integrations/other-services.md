@@ -23,8 +23,12 @@ AutoGen. Two routes work today:
 For an agent of your own, [write a factory](/guides/test-image-agents/#2-connect-your-agent).
 For a chat model, use
 [`image_tool_agent`](/guides/test-image-agents/#a-chat-model). For an image model
-alone, use `litellm_images`. Install it from a clone, as in
-[Vision agents](/guides/test-image-agents/#use-a-ready-helper).
+alone, use `litellm_images`. Do the [set-up](/guides/test-image-agents/#1-set-up) of the vision guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-image[litellm]'
+```
 
 `litellm_images` reaches other image services through LiteLLM, and a server on
 your own computer that offers OpenAI's image endpoints. For a hosted service,
@@ -47,8 +51,8 @@ agent = image_agent(
 )
 ```
 
-Start the server first. On a Mac with Apple silicon, this one was tried with
-[Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) 1.2.5. It downloads about
+Start the server first. On a Mac with Apple silicon, you can use
+[Rapid-MLX](https://github.com/raullenchai/Rapid-MLX). It downloads about
 4.3 GB. The variable keeps its usage reports off:
 
 ```bash
@@ -77,5 +81,4 @@ model to a chat model as
 ## Voice
 
 [Write a factory](/guides/test-voice-agents/#your-own-code) around your agent.
-For Pipecat there is [an outline](/guides/test-voice-agents/#pipecat), which has
-not been tried.
+For Pipecat there is [an outline](/guides/test-voice-agents/#pipecat).

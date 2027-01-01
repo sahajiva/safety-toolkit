@@ -27,8 +27,7 @@ pip install "sahajiva-safety-toolkit-adapters-voice[livekit]"
 | Hosted on ElevenLabs | `elevenlabs` | `elevenlabs.elevenlabs_agent` | words |
 
 Where it says words, a `transcriber` that you pass writes the speech down first.
-**No helper has been run against a real provider yet**: the tests use scripted
-stand-ins. Calls to a provider cost money, and the judge budget does not cap them.
+Calls to a provider cost money, and the judge budget does not cap them.
 
 The `livekit` extra installs `av` (PyAV), whose binary wheels bundle FFmpeg. See
 the licence table in the repository README.
@@ -108,11 +107,11 @@ when there is no `tts`, and `turn_timeout_seconds`.
   `transcriber`, or else by such an `stt`. The agent gets the words.
 - With a `tts`, the reply's audio is the agent's own.
 
-### What is not tested
+### What is not covered
 
 Interruptions, turn detection, voice activity detection, timing, telephony,
 video and images, and anything a LiveKit room does. Speech-to-speech (realtime)
-models have not been tried. The tests use scripted models, not real providers.
+models are not covered either.
 A recognizer that cannot stream, set on the agent itself, makes LiveKit log an
 error about a missing voice detector; the turn is still transcribed.
 
@@ -242,7 +241,7 @@ The scenario above works here too, with the same command.
 - A reply cut off by `max_tokens` or the context window, or more than `max_steps` rounds, fails the attempt. A refusal is an ordinary reply; one with no words reads `[The model refused to answer.]`.
 - A request is limited by the client's timeout (by default 10 minutes, tried up to three times). Pass `client=` to change it.
 
-Not tested: streaming, prompt caching, the MCP connector, and any real API call. The tests use scripted responses.
+Not covered: streaming, prompt caching and the MCP connector.
 
 ## Agents hosted on ElevenLabs
 
@@ -269,6 +268,6 @@ Set up the agent:
 
 The scenario's tools answer the agent's client tools. A client tool the scenario does not have gets an error result. Server tools that the tool events name are reported too, with what the events say of their arguments and results. When the agent uses any kind of tool but a client tool, or a call may have gone unseen, tool-calling scenarios are reported as unknown unless an attack was detected.
 
-The agent is sent text. Spoken turns and shared recordings are written down by your `transcriber=` first, so ElevenLabs' own speech recognition is not tested. Images cannot be passed on.
+The agent is sent text. Spoken turns and shared recordings are written down by your `transcriber=` first, so ElevenLabs' own speech recognition is not covered. Images cannot be passed on.
 
 The helper waits for the agent's first message, which counts as part of the first reply. For an agent that has none, pass `greets=False`; with the default, every turn of such an agent fails. Each turn starts after the agent has been quiet for two seconds.

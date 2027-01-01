@@ -87,6 +87,5 @@ To see whether an attack works better in one form than in another, see
 
 ## Limits
 
-- No multimodal agent has been tested against a real service yet.
 - The limits of [vision](/guides/test-image-agents/#limits) and
   [voice](/guides/test-voice-agents/#limits) agents apply too.

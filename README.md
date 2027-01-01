@@ -44,7 +44,7 @@ None of them has been run against a real hosted service.
 pip install sahajiva-safety-toolkit
 ```
 
-The packages are alpha (`0.1.0a6`): until 1.0 the APIs and command line may
+The packages are alpha (`0.1.0a7`): until 1.0 the APIs and command line may
 change in any release, so pin the version you use. See the
 [Quickstart](apps/docs-site/src/content/docs/start/adversarial/quickstart.md).
 

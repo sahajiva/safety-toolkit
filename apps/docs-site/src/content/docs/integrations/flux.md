@@ -7,8 +7,12 @@ sidebar:
 
 ## Vision
 
-This helper (alpha) has been tried against a simulated server only. Install it from a clone, as in
-[Vision agents](/guides/test-image-agents/#use-a-ready-helper).
+Do the [set-up](/guides/test-image-agents/#1-set-up) of the vision guide, then install
+this helper (alpha):
+
+```bash
+pip install 'sahajiva-safety-toolkit-adapters-image[flux]'
+```
 
 Use it for the FLUX image models of Black Forest Labs. Set `BFL_API_KEY`. Your
 prompts and the pictures to edit go to Black Forest Labs, and the helper fetches

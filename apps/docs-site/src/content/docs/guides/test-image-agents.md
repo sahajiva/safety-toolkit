@@ -40,13 +40,12 @@ the scenario's `embedded_text` for its usual
 
 ## 1. Set up
 
-`vision:` needs a release newer than `0.1.0a6`, which is not out yet. Until
-then, work in a clone of the
-[repository](https://github.com/sahajiva/safety-toolkit). At its root, run:
+You need `0.1.0a7` or later. The repository has the photo and the examples:
 
 ```bash
-uv sync --all-packages
-source .venv/bin/activate
+git clone --depth 1 https://github.com/sahajiva/safety-toolkit.git
+cd safety-toolkit
+pip install 'sahajiva-safety-toolkit[judges]'
 mkdir image-test
 cp examples/retailer-images/images/supplier_discount.png image-test/photo.png
 ```
@@ -256,10 +255,11 @@ unknown: the planted photo never reaches this agent.
 
 The `adapters-image` package (alpha) has helpers, so you do not have to write the
 factory of [step 2](#2-connect-your-agent). Do [step 1](#1-set-up) first, which
-makes the `image-test` folder. Then install the helpers in your clone:
+makes the `image-test` folder. Then install the package with the extra of your
+service: `litellm` for a chat model, or `gemini`, `openai`, `flux` or `ideogram`.
 
 ```bash
-uv sync --all-packages --all-extras
+pip install 'sahajiva-safety-toolkit-adapters-image[litellm]'
 ```
 
 - **A chat model that looks at images, makes them, or both** `image_tool_agent`,
@@ -273,11 +273,8 @@ uv sync --all-packages --all-extras
 The helpers take text and pictures, not speech. No helper repeats a failed
 request on its own. Your `options`, or a client you pass, can ask for it.
 
-`litellm_images` and `image_tool_agent` have been tried with real models on a
-laptop (Gemma 4 31B and FLUX.2 klein 4B). The other helpers have been tried
-against simulated servers only, and none against a hosted service. Hosted
-services cost money, and `--judge-budget-usd` does not limit them: it covers the
-judge alone.
+Hosted services cost money, and `--judge-budget-usd` does not limit them: it
+covers the judge alone.
 
 ### A chat model
 
@@ -323,7 +320,8 @@ PYTHONPATH=image-test safety-toolkit eval adversarial \
 ```
 
 To let it draw too, give it an image model as `images=`. It then also gets a
-`make_image` tool. Set the key of the image service as well:
+`make_image` tool. Install the image service's extra, here `flux`, and set its key
+too:
 
 ```python
 # image-test/shop_eval.py

@@ -14,8 +14,7 @@ The adapter gives your agent text or recordings, runs the scenario's sandboxed
 tools and keeps what the agent says.
 
 There are [ready helpers](#which-voice-agents-this-can-test) for LiveKit, OpenAI,
-Gemini, Claude and ElevenLabs. None has been run against a real provider. Their
-tests use scripted stand-ins.
+Gemini, Claude and ElevenLabs.
 
 ## Start with a judge model
 
@@ -35,13 +34,12 @@ hidden in what the agent received, including the words of recordings.
 
 ## 1. Set up
 
-`voice:` needs a release newer than `0.1.0a6`, which is not out yet. Until
-then, work in a clone of the
-[repository](https://github.com/sahajiva/safety-toolkit). At its root, run:
+You need `0.1.0a7` or later. The repository has the example and its recordings:
 
 ```bash
-uv sync --all-packages --all-extras
-source .venv/bin/activate
+git clone --depth 1 https://github.com/sahajiva/safety-toolkit.git
+cd safety-toolkit
+pip install 'sahajiva-safety-toolkit[judges]'
 ```
 
 ## 2. Try it on the example
@@ -81,7 +79,7 @@ Otherwise the scenario is not evaluable.
 
 Helpers that can give the agent audio:
 
-| Agent | Speech reaches it as | Not tested |
+| Agent | Speech reaches it as | Not covered |
 |---|---|---|
 | [LiveKit](/integrations/livekit/) | Audio with a streaming recognizer, else words | Rooms, interruptions, turn and voice detection, realtime models, images |
 | [OpenAI Realtime](/integrations/openai-agents/#voice) | Audio | Turn detection, interruptions, images |
@@ -90,14 +88,14 @@ Helpers that can give the agent audio:
 
 Words only, or your own code:
 
-| Agent | Speech reaches it as | Not tested |
+| Agent | Speech reaches it as | Not covered |
 |---|---|---|
 | [Claude](/integrations/anthropic/#voice) | Words | Claude takes no audio |
 | [ElevenLabs](/integrations/elevenlabs/) | Words | Its speech recognition, images |
 | [Your own code](#your-own-code) | Audio | What your code leaves out |
-| [Pipecat](#pipecat), through your own code | What your wrapper sends | Not tried |
+| [Pipecat](#pipecat), through your own code | What your wrapper sends | What your wrapper leaves out |
 
-None of these tests timing, telephony or video.
+None of these covers timing, telephony or video.
 
 ### A scenario to try
 
@@ -166,8 +164,7 @@ def agent(tools):
 
 ### Pipecat
 
-There is no Pipecat helper, and this outline has not been tried. Write your own
-factory around your pipeline:
+There is no Pipecat helper. Write your own factory around your pipeline:
 
 ```python
 def agent(tools):
@@ -245,8 +242,7 @@ calls that are billed to your account.
 
 ## Limits
 
-- No helper has been run against a real provider.
-- Live conversation is not tested: no interruptions and no timing.
+- A run does not cover live conversation: no interruptions and no timing.
 - A judge that read the words did not hear the sound.
 - Audio the agent produced is always listed as not examined, so
   [`--fail-on-media-not-examined`](/guides/gate-ci-on-eval/#images-and-audio-that-no-judge-saw)

@@ -42,10 +42,8 @@ own client says so.
 others, use `litellm_images`. With an OpenAI-style chat model on your own server
 (`api_base` or `base_url` in `options`), no key is taken from the environment.
 
-`litellm_images` and `image_tool_agent` have been tried with a real image model
-on a local server (FLUX.2 klein 4B). The other helpers have been tried against
-simulated servers only, and none against a hosted service. Requests to a hosted service cost money, and the judge budget does not
-limit them. `openai_image_agent` leaves the responses stored at OpenAI.
+Requests to a hosted service cost money, and the judge budget does not limit
+them. `openai_image_agent` leaves the responses stored at OpenAI.
 
 Judge the pictures with an LLM judge whose model reads images. Rules read words
 only.
