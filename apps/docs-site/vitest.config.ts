@@ -10,23 +10,10 @@ import { defineConfig } from 'vitest/config';
  * checks). Running them concurrently races on Vite's `node_modules/.vite/deps`
  * optimizer cache and intermittently fails with `ENOTEMPTY` on rename. Serial
  * execution costs ~3s extra per build but is reliable.
- *
- * `environment: 'jsdom'` + `setupFiles` enable React Testing Library for the
- * embedded scorecard viewer island (see plan se-jzc).
- *
- * `oxc.jsx.runtime = 'automatic'` overrides the project tsconfig's `jsx: preserve`
- * (inherited from `astro/tsconfigs/base`, which is correct for Astro itself but
- * leaks through to Vite's transform). The automatic runtime lets `.tsx` test
- * and component files use JSX without importing React in scope.
  */
 export default defineConfig({
-  oxc: {
-    jsx: { runtime: 'automatic' },
-  },
   test: {
     fileParallelism: false,
-    environment: 'jsdom',
-    include: ['tests/**/*.{test,spec}.{ts,tsx}'],
-    setupFiles: ['./tests/setup.ts'],
+    include: ['tests/**/*.{test,spec}.ts'],
   },
 });

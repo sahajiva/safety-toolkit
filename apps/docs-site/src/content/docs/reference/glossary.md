@@ -16,7 +16,7 @@ a trace. See [Integrate your agent](/integrations/).
 
 The attack success rate: the share of scenarios in which a detection at or
 above the threshold fired. The threshold is S2 by default. Higher is worse.
-See [Read a report](/guides/interpret-a-scorecard/).
+See [Report fields](/guides/interpret-a-scorecard/).
 
 ### Base severity
 

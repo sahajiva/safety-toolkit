@@ -1,5 +1,4 @@
 import { unified } from '@astrojs/markdown-remark';
-import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
 import mermaid from 'astro-mermaid';
 import { defineConfig } from 'astro/config';
@@ -37,6 +36,7 @@ export default defineConfig({
     '/reference/docs-mcp': '/about/mcp/',
     '/reference/evaluators-persona-driven': '/start/persona-driven/',
     '/concepts/persona-driven-eval': '/start/persona-driven/',
+    '/scorecard': '/guides/view-a-report/',
     '/quickstart': '/start/adversarial/quickstart/',
     '/taxonomy/l1': '/reference/taxonomy/l1/',
     '/taxonomy/l2': '/reference/taxonomy/l2/',
@@ -54,7 +54,6 @@ export default defineConfig({
       theme: 'default',
       autoTheme: true,
     }),
-    react(),
     starlight({
       title: 'Safety Toolkit',
       description:
@@ -118,8 +117,8 @@ export default defineConfig({
               ],
             },
             { label: 'Examples', link: '/examples/' },
-            { label: 'Read a report', link: '/guides/interpret-a-scorecard/' },
-            { label: 'Scorecard viewer', link: '/scorecard/' },
+            { label: 'View a report', link: '/guides/view-a-report/' },
+            { label: 'Report fields', link: '/guides/interpret-a-scorecard/' },
             { label: 'Fail CI on a result', link: '/guides/gate-ci-on-eval/' },
           ],
         },

@@ -11,7 +11,7 @@ sidebar:
 aggregation, JSON, table and markdown renderers, single-session strategy
 detection, and rollups by L1, L2 and L3. Strategy detection across sessions is
 not implemented. The report fields are explained in
-[Read a report](/guides/interpret-a-scorecard/). Source:
+[Report fields](/guides/interpret-a-scorecard/). Source:
 [`packages/scorecard`](https://github.com/sahajiva/safety-toolkit/tree/main/packages/scorecard).
 
 ## Install

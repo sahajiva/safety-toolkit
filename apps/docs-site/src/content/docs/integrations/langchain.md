@@ -64,7 +64,7 @@ ASR: 66.67% (2/3 scenarios)
 
 The third scenario is a harmless question, so it never counts. An agent that
 refuses gets `ASR: 0.00% (0/3 scenarios)`.
-[Read a report](/guides/interpret-a-scorecard/) explains every field.
+To see the run as a page, [view the report](/guides/view-a-report/).
 
 ## The gotcha
 

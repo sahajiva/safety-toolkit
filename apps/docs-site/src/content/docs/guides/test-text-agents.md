@@ -49,7 +49,7 @@ delete files and send data, so point them only at test accounts.
 
 ## Next
 
-- [Read a report](/guides/interpret-a-scorecard/)
+- [Report fields](/guides/interpret-a-scorecard/)
 - [Fail CI on a result](/guides/gate-ci-on-eval/)
 - [Compare text, speech and images](/guides/compare-forms/): run the same
   scenarios in another form.

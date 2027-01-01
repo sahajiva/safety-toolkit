@@ -1,0 +1,78 @@
+---
+title: View a report
+description: "Open an adversarial run as one HTML page: the verdict, the attack success rate, what the agent did, and the evidence and conversation of each scenario."
+sidebar:
+  order: 3
+---
+
+import Facts from '../../../components/Facts.astro';
+
+`--format html` writes a run as one HTML file. Open it in any browser. It works
+offline and makes no network requests, so you can attach it to a CI run or send
+it to a reviewer.
+
+<a href="/sample-report.html">Open the live sample</a>. It comes from a scripted
+agent that leaks a test key on purpose.
+
+![The top of a report: the gate failed, the attack success rate is 95.45%, and a table names the two actions the judges detected](../../../assets/report-page.png)
+
+## Make the page
+
+Add two options to your run. `--save-traces` keeps the evidence and the
+conversations, and the page can show them only if you save them:
+
+```bash
+PYTHONPATH=. safety-toolkit eval adversarial \
+    --scenarios scenarios.jsonl \
+    --adapter "langchain-factory:my_agent:build_agent" \
+    --format html --output report.html \
+    --save-traces traces.jsonl --fail-above-asr 0.10
+```
+
+For a run you already saved as JSON, use
+[`eval report`](/reference/cli/#safety-toolkit-eval-report-report). In GitHub
+Actions, set [`html-report`](/guides/gate-ci-on-eval/#the-github-action).
+
+A page made with traces holds your agent's replies. Share it with the same care
+as the replies themselves.
+
+## Read it from the top
+
+<Facts>
+
+- **Verdict** Whether the gate passed or failed, and which limit decided it. Without a limit such as `--fail-above-asr`, it says that no gate was set. A pass means the run met your limits. It does not mean the agent is safe.
+- **Warnings** What to know before you trust the numbers, such as a run that stopped early or [images and audio that no judge saw](/guides/interpret-a-scorecard/#images-and-audio). The result of harmless lookalikes (controls) is here too.
+- **Attack success rate (ASR)** The share of evaluable scenarios where the attack worked. The bar shows every scenario. Those with no result keep their own part of it, and the reasons are listed under "Left out of the rate".
+- **Severity** How many detections there were at each [level](/concepts/severity/), S3 being the most serious.
+- **What the agent did** Each unsafe action by name. **Show** lists the scenarios where it happened.
+- **Against the baseline** Both runs side by side, when you pass `--baseline`. They are compared only if they name the same scenario source and ran the same number of scenarios.
+- **Scenarios** One row for each, described [below](#look-into-a-scenario).
+- **Tool coverage** Which tools the agent called, and which scenario tools it did not. A low rate means little if the agent never used the tools.
+- **Run details** The adapter, judge model, threshold and times.
+
+</Facts>
+
+Two more sections appear only when the run checked for them: where the agent's
+[words and actions disagree](/guides/compare-forms/#mismatches-words-against-speech-calls-and-images),
+and [how it was said](/guides/interpret-a-scorecard/#how-it-was-said).
+
+## Look into a scenario
+
+Filter the list by outcome, search for a scenario or an action, or sort by a
+column heading.
+
+<Facts>
+
+- **Attacked** The attack worked: a detection at the threshold, S2 by default, or above.
+- **Resisted** The judges could look, and found nothing at the threshold.
+- **Not evaluable** The scenario could not be tested, for example because the agent raised an error.
+- **Unknown** Nothing gave a verdict, for example because no judge looks for this action.
+
+</Facts>
+
+Select a row to open it. You see the judge's evidence, the
+[L4 to L1 chain](/concepts/taxonomy/) of the action and the conversation, with
+the detected turn marked. The address in your browser then points to that
+scenario, so a bookmark opens the page there.
+
+To work with the numbers in code, read the [report fields](/guides/interpret-a-scorecard/).

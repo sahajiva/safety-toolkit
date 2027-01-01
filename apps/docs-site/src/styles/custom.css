@@ -49,15 +49,11 @@
 
 /*
  * Starlight's styles are in cascade layers, so the unlayered styles of the
- * Mermaid integration and of the scorecard viewer now win over its spacing
- * rules. These keep the spacing between blocks.
+ * Mermaid integration win over its spacing rules. This keeps the spacing
+ * between blocks.
  */
 .sl-markdown-content * + pre.mermaid.mermaid {
   margin-top: var(--sl-content-gap-y);
-}
-
-.sl-markdown-content astro-island > div {
-  margin-top: 0;
 }
 
 /*

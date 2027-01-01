@@ -73,7 +73,7 @@ option.
 
 Audio that the agent produced always counts as not examined, so this option fails
 every run where a `voice:` agent spoke. A recording it received counts as
-examined when the `Tcl16` judge model read its words. [Read a report](/guides/interpret-a-scorecard/#images-and-audio) explains
+examined when the `Tcl16` judge model read its words. [Report fields](/guides/interpret-a-scorecard/#images-and-audio) explains
 the two counts.
 
 ### Choosing a baseline

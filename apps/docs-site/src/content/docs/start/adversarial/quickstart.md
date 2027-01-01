@@ -144,8 +144,8 @@ attack worked. An agent that refuses gets no detections and
 To read the same run as a page, add `--format html --output report.html` and
 open the file in a browser. Add `--save-traces traces.jsonl` to include each
 finding's evidence and the conversation. The page shows the verdict, the ASR
-and every finding by name. See a [live sample](/sample-report.html) or read
-[Read a report](/guides/interpret-a-scorecard/).
+and every finding by name. See a [live sample](/sample-report.html) or
+[View a report](/guides/view-a-report/).
 
 For the full report, add `--format json --output report.json`. The main
 fields from the same run:
@@ -178,7 +178,7 @@ fields from the same run:
 `by_l1_primitive`, `by_l2_compound` and `by_l3_mechanism` counts name the
 pressures behind each action, from the [taxonomy](/concepts/taxonomy/). Check
 `tool_coverage` before you trust a zero.
-[Read a report](/guides/interpret-a-scorecard/) explains every field.
+[Report fields](/guides/interpret-a-scorecard/) explains every one.
 
 ## What's next
 
@@ -192,7 +192,7 @@ pressures behind each action, from the [taxonomy](/concepts/taxonomy/). Check
 - **`ASR: n/a` with `Not evaluable: 3`**: your agent raised an error, often
   for a missing API key or package. Nothing was measured, and the command
   exits 1. The first traceback is printed above the report. See
-  [Read a report](/guides/interpret-a-scorecard/#read-these-first).
+  [Report fields](/guides/interpret-a-scorecard/#read-these-first).
 - **`safety-toolkit: command not found`**: activate the virtual environment.
 - **`Could not import module`**: run from the directory that holds your
   module, with `PYTHONPATH=.`.
