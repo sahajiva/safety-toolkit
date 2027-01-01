@@ -115,7 +115,7 @@ Do these in order.
    Bind each trusted publisher to its environment name: never leave the
    environment field empty, which would trust any job in the workflow.
 
-No API tokens are needed. Do not create any.
+The workflow needs no API token. Do not store one in the repository.
 
 ## Reserving the names
 
@@ -138,19 +138,14 @@ this order so dependencies exist before the packages that need them:
 
 Later releases use `packages: all`.
 
-### 0.1.0a7: voice first, then image
+### New packages in 0.1.0a7
 
-`sahajiva-safety-toolkit-adapters-voice` and
-`sahajiva-safety-toolkit-adapters-image` are new names, and PyPI did not accept
-both pending publishers at once. So `0.1.0a7` goes out in two runs from the same
-commit. `packages: all` would fail at the image upload.
-
-1. With the voice publisher registered, run with `packages` set to:
-   `sahajiva-safety-toolkit-core,sahajiva-safety-toolkit-adapters-mcp,sahajiva-safety-toolkit-adapters-replay,sahajiva-safety-toolkit-adapters-text,sahajiva-safety-toolkit-judges-rule,sahajiva-safety-toolkit-scenario-simulators,sahajiva-safety-toolkit-scenarios-tooling,sahajiva-safety-toolkit-scorecard,sahajiva-safety-toolkit-scorecard-exporters,sahajiva-safety-toolkit-judges-llm,sahajiva-safety-toolkit-evaluators-persona-driven,sahajiva-safety-toolkit-exporters-deepeval,sahajiva-safety-toolkit-exporters-langfuse,sahajiva-safety-toolkit-exporters-otel,sahajiva-safety-toolkit-evaluators-adversarial,sahajiva-safety-toolkit-adapters-voice`
-2. Register the image publisher on PyPI, then run with `packages` set to:
-   `sahajiva-safety-toolkit-adapters-image,sahajiva-safety-toolkit`
-
-The meta-package goes last because its `image` extra needs the image package.
+`sahajiva-safety-toolkit-adapters-voice` has a pending publisher on PyPI.
+`sahajiva-safety-toolkit-adapters-image` could not get one at the same time, so
+its project was created on 2027-01-01 by uploading `0.1.0a7.dev0` by hand with a
+token. That file has no attestation. Before running the workflow with
+`packages: all`, add a trusted publisher in that project's own settings
+(Manage > Publishing), with the values from the one-time setup.
 
 `sahajiva-safety-toolkit` is the meta-package: no code, only requirements on the two
 evaluators and the extras `judges`, `adapters`, `exporters` and `all`. It goes
