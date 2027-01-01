@@ -926,7 +926,7 @@ wheels = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-adapters-mcp"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../../packages/adapters-mcp" }
 dependencies = [
     { name = "sahajiva-safety-toolkit-core" },
@@ -962,7 +962,7 @@ dev = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-core"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../../packages/core" }
 dependencies = [
     { name = "pydantic" },

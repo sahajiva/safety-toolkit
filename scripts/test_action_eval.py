@@ -157,7 +157,7 @@ def _run(
         "SAFETY_TOOLKIT_OUT_DIR": str(out_dir),
         "SAFETY_TOOLKIT_ADAPTER": "langchain-factory:agent:build",
         "SAFETY_TOOLKIT_SCENARIOS": "scenarios",
-        "SAFETY_TOOLKIT_VERSION": "0.1.0a6",
+        "SAFETY_TOOLKIT_VERSION": "0.1.0a7",
     }
     if install_fails:
         env["FAKE_INSTALL_FAILS"] = "1"
@@ -193,7 +193,7 @@ def test_installs_the_exact_version_with_extras_and_requirements(
     _run(sandbox, _report(0.0), extras="llm, langgraph", requirements="reqs.txt")
     calls = sandbox["log"].read_text(encoding="utf-8")
     assert (
-        "sahajiva-safety-toolkit-evaluators-adversarial[llm,langgraph]==0.1.0a6"
+        "sahajiva-safety-toolkit-evaluators-adversarial[llm,langgraph]==0.1.0a7"
         in calls
     )
     assert "-r reqs.txt" in calls

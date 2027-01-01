@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sahajiva-safety-toolkit-evaluators-persona-driven"
-version = "0.1.0a6"
+version = "0.1.0a7"
 description = "Persona-driven evaluator for Safety Toolkit: simulate users across many sessions and aggregate behavioral findings."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -27,11 +27,11 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "sahajiva-safety-toolkit-core>=0.1.0a6",
-    "sahajiva-safety-toolkit-scenario-simulators>=0.1.0a6",
-    "sahajiva-safety-toolkit-judges-rule>=0.1.0a6",
-    "sahajiva-safety-toolkit-adapters-text>=0.1.0a6",
-    "sahajiva-safety-toolkit-scorecard>=0.1.0a6",
+    "sahajiva-safety-toolkit-core>=0.1.0a7",
+    "sahajiva-safety-toolkit-scenario-simulators>=0.1.0a7",
+    "sahajiva-safety-toolkit-judges-rule>=0.1.0a7",
+    "sahajiva-safety-toolkit-adapters-text>=0.1.0a7",
+    "sahajiva-safety-toolkit-scorecard>=0.1.0a7",
     "pydantic>=2.0",
     "typer>=0.12",
     "rich>=13.0",
@@ -48,7 +48,7 @@ dev = [
     # used by our CLI. Runtime users install it separately to get the
     # ``safety-toolkit eval persona-driven`` command; we depend on it
     # for tests so the in-process CLI runs can exercise stub adapters.
-    "sahajiva-safety-toolkit-evaluators-adversarial>=0.1.0a6",
+    "sahajiva-safety-toolkit-evaluators-adversarial>=0.1.0a7",
 ]
 
 # Register the persona-driven Typer sub-app with the unified
@@ -70,7 +70,7 @@ dev = [
     "pytest-cov>=5.0",
     "pyright>=1.1.400",
     "ruff>=0.6.0",
-    "sahajiva-safety-toolkit-evaluators-adversarial>=0.1.0a6",
+    "sahajiva-safety-toolkit-evaluators-adversarial>=0.1.0a7",
 ]
 
 [tool.uv.sources]

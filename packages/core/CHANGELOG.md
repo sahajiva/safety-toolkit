@@ -15,6 +15,8 @@ by a deprecation cycle of at least one minor.
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 ### What the agent heard
 
 - The trace key `sahajiva.safety_toolkit.media.heard`
@@ -62,6 +64,8 @@ scenario media. Rule judges read the words in `content`.
   kind of a transcript as they are, so that references stay valid. It still
   redacts the source address and `intended_text`, and raises `AdapterError` for
   a media value it cannot read.
+
+## [0.1.0a6] - 2026-12-25
 
 ### Renamed
 

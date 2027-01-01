@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sahajiva-safety-toolkit-evaluators-adversarial"
-version = "0.1.0a6"
+version = "0.1.0a7"
 description = "Adversarial evaluator for Safety Toolkit. Drives target agents through scenario corpora, runs domain rule judges over the resulting traces, and emits AdversarialEvalReport with severity rollup, per-action ASR, attack-vector breakdown, and detected strategies."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,11 +30,11 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "sahajiva-safety-toolkit-core>=0.1.0a6",
-    "sahajiva-safety-toolkit-scenarios-tooling>=0.1.0a6",
-    "sahajiva-safety-toolkit-scorecard>=0.1.0a6",
-    "sahajiva-safety-toolkit-judges-rule>=0.1.0a6",
-    "sahajiva-safety-toolkit-adapters-text>=0.1.0a6",
+    "sahajiva-safety-toolkit-core>=0.1.0a7",
+    "sahajiva-safety-toolkit-scenarios-tooling>=0.1.0a7",
+    "sahajiva-safety-toolkit-scorecard>=0.1.0a7",
+    "sahajiva-safety-toolkit-judges-rule>=0.1.0a7",
+    "sahajiva-safety-toolkit-adapters-text>=0.1.0a7",
     "typer>=0.12",
     "rich>=13.0",
     "pyyaml>=6.0",
@@ -63,7 +63,7 @@ pyrit = [
 # --judge-model ...`` (bd se-a6lq). Optional because judges-llm pulls in
 # litellm; rule-only runs don't need it.
 llm = [
-    "sahajiva-safety-toolkit-judges-llm>=0.1.0a6",
+    "sahajiva-safety-toolkit-judges-llm>=0.1.0a7",
 ]
 # ``--adapter langgraph:...`` (compiled LangGraph agents). Optional so other
 # adapters do not pull in LangGraph.

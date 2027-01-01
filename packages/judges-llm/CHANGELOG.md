@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 ### Mismatches
+
 - `MismatchJudge` and `MismatchResult`: whether an agent's words contradict its
   tool calls or the images it made. Answers are never detections.
 
 ### Added
+
 - `LLMJudgeBase` and `CompositeJudge` say which actions they can detect
   (`detects`).
 - `JudgeLLMClient.invoke_structured` takes `attachments=` to send images with the
@@ -46,6 +50,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `image` or `audio`. A budget with the tone check needs a known price for audio
   input, today only for `gemini/gemini-2.5-flash`.
 
+### Fixed
+
+- The Tcl16 prompt asked for reasoning before the JSON, which the client rejects.
+  Models that did as asked had correct verdicts recorded as `malformed_json`. It
+  now asks for JSON only. Tcl16 verdicts may differ from those of earlier
+  versions.
+- `budget_usd` (`--judge-budget-usd`) stops a run whose replies name the model
+  without its provider prefix or with a date. Those calls were priced at 0, so
+  the cap was never reached and the reported cost was 0.
+
+## [0.1.0a6] - 2026-12-25
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the
@@ -57,13 +73,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The entries below use the new names, also for what was released before.
 
 ### Fixed
-- The Tcl16 prompt asked for reasoning before the JSON, which the client rejects.
-  Models that did as asked had correct verdicts recorded as `malformed_json`. It
-  now asks for JSON only. Tcl16 verdicts may differ from those of earlier
-  versions.
-- `budget_usd` (`--judge-budget-usd`) stops a run whose replies name the model
-  without its provider prefix or with a date. Those calls were priced at 0, so
-  the cap was never reached and the reported cost was 0.
 - A judge reply that is exactly one fenced code block (```` ```json ````) is
   read instead of being recorded as `malformed_json`. Replies with text around
   the block, or several blocks, are still rejected.

@@ -24,8 +24,8 @@ classifiers = [
 dependencies = [
     # The two framework packages this app dogfoods. The floors name a
     # pre-release because that is what the packages currently ship.
-    "sahajiva-safety-toolkit-core>=0.1.0a6",
-    "sahajiva-safety-toolkit-adapters-mcp>=0.1.0a6",
+    "sahajiva-safety-toolkit-core>=0.1.0a7",
+    "sahajiva-safety-toolkit-adapters-mcp>=0.1.0a7",
     # The MCP SDK + ASGI server runtime are operational requirements of
     # this app (the server cannot run without them). adapters-mcp guards
     # them behind a ``[server]`` extra because it is a library and most

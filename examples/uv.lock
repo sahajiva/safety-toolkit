@@ -2801,7 +2801,7 @@ wheels = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-adapters-image"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/adapters-image" }
 dependencies = [
     { name = "sahajiva-safety-toolkit-core" },
@@ -2851,7 +2851,7 @@ dev = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-adapters-text"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/adapters-text" }
 dependencies = [
     { name = "sahajiva-safety-toolkit-core" },
@@ -2883,7 +2883,7 @@ dev = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-core"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/core" }
 dependencies = [
     { name = "pydantic", version = "2.13.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
@@ -2919,7 +2919,7 @@ dev = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-evaluators-adversarial"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/evaluators-adversarial" }
 dependencies = [
     { name = "pyyaml" },
@@ -2976,7 +2976,7 @@ dev = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-evaluators-persona-driven"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/evaluators-persona-driven" }
 dependencies = [
     { name = "pydantic", version = "2.13.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
@@ -3105,7 +3105,7 @@ dev = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-judges-llm"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/judges-llm" }
 dependencies = [
     { name = "jinja2" },
@@ -3140,7 +3140,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "sahajiva-safety-toolkit-judges-rule"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/judges-rule" }
 dependencies = [
     { name = "sahajiva-safety-toolkit-core" },
@@ -3166,7 +3166,7 @@ dev = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-scenario-simulators"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/scenario-simulators" }
 dependencies = [
     { name = "pydantic", version = "2.13.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
@@ -3191,7 +3191,7 @@ provides-extras = ["dev", "live", "local"]
 
 [[package]]
 name = "sahajiva-safety-toolkit-scenarios-tooling"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/scenarios-tooling" }
 dependencies = [
     { name = "pydantic", version = "2.13.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
@@ -3222,7 +3222,7 @@ dev = [
 
 [[package]]
 name = "sahajiva-safety-toolkit-scorecard"
-version = "0.1.0a6"
+version = "0.1.0a7"
 source = { editable = "../packages/scorecard" }
 dependencies = [
     { name = "rich" },

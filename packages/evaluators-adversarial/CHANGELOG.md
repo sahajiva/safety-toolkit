@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 ### Pictures the agent made
 
 - A `make_image` call that a `vision:` agent reports is no longer listed under
@@ -172,6 +174,8 @@ Changes:
   saved, because a redactor cannot clean a voice or a face.
 - `BasicScenarioLoader` takes a `media_store` argument. The command keeps
   scenario files in a temporary folder that it removes when it ends.
+
+## [0.1.0a6] - 2026-12-25
 
 ### Renamed
 

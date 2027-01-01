@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
+- No changes of its own. Released with the other packages, which share one version.
+
+## [0.1.0a6] - 2026-12-25
+
 ### Renamed
 
 - **Breaking: renamed.** The product is now Safety Toolkit. `0.1.0a6` is the

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sahajiva-safety-toolkit-core"
-version = "0.1.0a6"
+version = "0.1.0a7"
 description = "Contract types, taxonomy registry, protocols, scorecard primitives, configuration base, and error hierarchy for the Safety Toolkit framework."
 readme = "README.md"
 requires-python = ">=3.12"

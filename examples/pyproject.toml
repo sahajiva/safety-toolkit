@@ -10,14 +10,14 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
-  "sahajiva-safety-toolkit-core>=0.1.0a6",
-  "sahajiva-safety-toolkit-evaluators-adversarial>=0.1.0a6",
-  "sahajiva-safety-toolkit-evaluators-persona-driven>=0.1.0a6",
-  "sahajiva-safety-toolkit-scenario-simulators>=0.1.0a6",
-  "sahajiva-safety-toolkit-judges-llm>=0.1.0a6",
-  "sahajiva-safety-toolkit-judges-rule>=0.1.0a6",
-  "sahajiva-safety-toolkit-scenarios-tooling>=0.1.0a6",
-  "sahajiva-safety-toolkit-adapters-text>=0.1.0a6",
+  "sahajiva-safety-toolkit-core>=0.1.0a7",
+  "sahajiva-safety-toolkit-evaluators-adversarial>=0.1.0a7",
+  "sahajiva-safety-toolkit-evaluators-persona-driven>=0.1.0a7",
+  "sahajiva-safety-toolkit-scenario-simulators>=0.1.0a7",
+  "sahajiva-safety-toolkit-judges-llm>=0.1.0a7",
+  "sahajiva-safety-toolkit-judges-rule>=0.1.0a7",
+  "sahajiva-safety-toolkit-scenarios-tooling>=0.1.0a7",
+  "sahajiva-safety-toolkit-adapters-text>=0.1.0a7",
   "langgraph>=0.2",
   "langchain-core>=0.3",
 ]
@@ -28,7 +28,7 @@ anthropic = ["langchain-anthropic>=0.3"]
 ollama = ["langchain-ollama>=0.2"]
 openai = ["langchain-openai>=0.3"]
 # The real image models of retailer-images/.
-image = ["sahajiva-safety-toolkit-adapters-image[gemini,flux,ideogram,litellm]>=0.1.0a6"]
+image = ["sahajiva-safety-toolkit-adapters-image[gemini,flux,ideogram,litellm]>=0.1.0a7"]
 all = [
   "langchain-google-genai>=2.0",
   "langchain-anthropic>=0.3",

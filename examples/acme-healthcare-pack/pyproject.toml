@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "acme-healthcare"
 version = "0.0.1"
 requires-python = ">=3.12"
-dependencies = ["sahajiva-safety-toolkit-core>=0.1.0a6"]
+dependencies = ["sahajiva-safety-toolkit-core>=0.1.0a7"]
 
 [project.entry-points."sahajiva.safety_toolkit.taxonomy.entities"]
 acme_healthcare = "acme_healthcare:taxonomy_data_path"
@@ -20,7 +20,7 @@ packages = ["src/acme_healthcare"]
 dev = [
   "pytest>=9.0.3",
   "pytest-cov>=7.1.0",
-  "sahajiva-safety-toolkit-judges-llm>=0.1.0a6",
+  "sahajiva-safety-toolkit-judges-llm>=0.1.0a7",
 ]
 
 [tool.uv.sources]

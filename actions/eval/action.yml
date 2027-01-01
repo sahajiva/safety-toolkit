@@ -14,7 +14,7 @@ inputs:
     required: true
   version:
     description: Exact version of sahajiva-safety-toolkit-evaluators-adversarial to install from PyPI.
-    default: "0.1.0a6"
+    default: "0.1.0a7"
   extras:
     description: Comma-separated extras of that package, for example `llm,langgraph`.
     default: ""
@@ -52,7 +52,7 @@ inputs:
     description: With baseline, the largest allowed rise of the evaluable ASR (0 to 1). Empty means no rise is allowed.
     default: ""
   fail-on-media-not-examined:
-    description: Fail the build when no judge examined images or audio that the agent received or produced. Needs a release newer than 0.1.0a6.
+    description: Fail the build when no judge examined images or audio that the agent received or produced. Needs version 0.1.0a7 or later.
     default: "false"
   extra-args:
     description: Further `safety-toolkit eval adversarial` options, split on spaces (no quoting).

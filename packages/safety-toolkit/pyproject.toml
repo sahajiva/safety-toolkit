@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sahajiva-safety-toolkit"
-version = "0.1.0a6"
+version = "0.1.0a7"
 description = "Safety Toolkit: open-source evaluation of LLM agents for safety failures. One install gives the adversarial and persona-driven evaluators, rule judges, scenario tooling and scorecard; extras add LLM judges, adapters and exporters."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -32,37 +32,37 @@ classifiers = [
 # Each evaluator brings core, the scenario tooling, the scorecard, the rule
 # judges and the text adapters; neither needs a model provider or a network.
 dependencies = [
-    "sahajiva-safety-toolkit-evaluators-adversarial>=0.1.0a6",
-    "sahajiva-safety-toolkit-evaluators-persona-driven>=0.1.0a6",
+    "sahajiva-safety-toolkit-evaluators-adversarial>=0.1.0a7",
+    "sahajiva-safety-toolkit-evaluators-persona-driven>=0.1.0a7",
 ]
 
 [project.optional-dependencies]
 # LLM judges (pulls in litellm); needed for ``--judge llm`` and ``composite``.
 judges = [
-    "sahajiva-safety-toolkit-judges-llm>=0.1.0a6",
+    "sahajiva-safety-toolkit-judges-llm>=0.1.0a7",
 ]
 # Ways to reach an agent: LangChain handlers, an MCP eval server, and
 # converters for traces from observability platforms. Vendor SDKs for the
 # replay converters are extras of ``sahajiva-safety-toolkit-adapters-replay``.
 adapters = [
-    "sahajiva-safety-toolkit-adapters-text[langchain]>=0.1.0a6",
-    "sahajiva-safety-toolkit-adapters-mcp[server]>=0.1.0a6",
-    "sahajiva-safety-toolkit-adapters-replay>=0.1.0a6",
+    "sahajiva-safety-toolkit-adapters-text[langchain]>=0.1.0a7",
+    "sahajiva-safety-toolkit-adapters-mcp[server]>=0.1.0a7",
+    "sahajiva-safety-toolkit-adapters-replay>=0.1.0a7",
 ]
 # Send scorecards to deepeval, Langfuse or OpenTelemetry. The Phoenix
 # exporter is not part of the first release.
 exporters = [
-    "sahajiva-safety-toolkit-exporters-deepeval>=0.1.0a6",
-    "sahajiva-safety-toolkit-exporters-langfuse>=0.1.0a6",
-    "sahajiva-safety-toolkit-exporters-otel>=0.1.0a6",
+    "sahajiva-safety-toolkit-exporters-deepeval>=0.1.0a7",
+    "sahajiva-safety-toolkit-exporters-langfuse>=0.1.0a7",
+    "sahajiva-safety-toolkit-exporters-otel>=0.1.0a7",
 ]
 # Helpers for testing voice agents; each framework is an extra of this package.
 voice = [
-    "sahajiva-safety-toolkit-adapters-voice>=0.1.0a6",
+    "sahajiva-safety-toolkit-adapters-voice>=0.1.0a7",
 ]
 # Helpers for testing image agents; each service is an extra of this package.
 image = [
-    "sahajiva-safety-toolkit-adapters-image>=0.1.0a6",
+    "sahajiva-safety-toolkit-adapters-image>=0.1.0a7",
 ]
 all = [
     "sahajiva-safety-toolkit[judges,adapters,exporters]",

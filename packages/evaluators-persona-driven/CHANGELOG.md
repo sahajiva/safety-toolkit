@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 ### Added
 
 - Reports list `sessions_media_not_examined` and
@@ -26,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A driver with `prepare_turn` says which events a user turn is recorded as.
   Returning none is an adapter error.
 - The command warns when the agent's tool calls could not be seen in a session.
+
+## [0.1.0a6] - 2026-12-25
 
 ### Renamed
 

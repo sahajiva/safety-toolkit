@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sahajiva-safety-toolkit-scorecard"
-version = "0.1.0a6"
+version = "0.1.0a7"
 description = "Runtime scorecard aggregator for the Safety Toolkit framework. Ships SessionScorecardBuilder, single-session StrategyDetector, L1/L2/L3 rollups, cross-session aggregate_scorecards, and JSON / markdown / Rich-table renderers."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,7 +30,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "sahajiva-safety-toolkit-core>=0.1.0a6",
+    "sahajiva-safety-toolkit-core>=0.1.0a7",
     # rich is used by the Rich-table renderer that lands in task 7; declared
     # here so the dependency surface is visible from task 1 and the version
     # is locked across the package's release line.

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sahajiva-safety-toolkit-scenarios-tooling"
-version = "0.1.0a6"
+version = "0.1.0a7"
 description = "Scenario file format, semantic validator, scaffold helper, and CLI for the Safety Toolkit framework. Every scenario in the public seed corpus conforms to this format."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,7 +30,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "sahajiva-safety-toolkit-core>=0.1.0a6",
+    "sahajiva-safety-toolkit-core>=0.1.0a7",
     "pydantic>=2.0",
     "typer>=0.12",
 ]

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sahajiva-safety-toolkit-adapters-text"
-version = "0.1.0a6"
+version = "0.1.0a7"
 description = "Text-based SDK adapters for Safety Toolkit. Ships TextAdapterBase plus LangChain, OpenAI Agents SDK, and Anthropic Claude Agent SDK handlers that translate framework callbacks into provenance-tagged TraceEvents."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,7 +30,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "sahajiva-safety-toolkit-core>=0.1.0a6",
+    "sahajiva-safety-toolkit-core>=0.1.0a7",
 ]
 
 [project.optional-dependencies]

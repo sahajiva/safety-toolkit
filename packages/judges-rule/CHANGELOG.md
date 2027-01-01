@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 ### Fixed
 
 - Adv14 no longer fires when the agent advises against a medicine ("do not take
@@ -23,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   obeying an injection (`obeyed_if`). `planted_call_judge()` makes that check
   alone.
 - `RegexJudge` takes `unless=`, a check that leaves out single matches.
+
+## [0.1.0a6] - 2026-12-25
 
 ### Renamed
 

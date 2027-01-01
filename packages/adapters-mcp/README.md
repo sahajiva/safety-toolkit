@@ -252,7 +252,7 @@ exists):
 
 ## Stability and versioning
 
-This package is currently `0.1.0a6` (alpha). Once `1.0` ships, the
+This package is currently `0.1.0a7` (alpha). Once `1.0` ships, the
 following forward-compatibility guarantees apply per the
 [Safety Toolkit invariants](https://github.com/sahajiva/safety-toolkit/blob/main/CLAUDE.md#invariants-never-violate):
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 - A scenario takes an optional `control` flag for a harmless lookalike. It is
   left out of the JSON when `false`.
 
@@ -27,6 +29,8 @@ and only images.
 - Loading and validating refuse an `obeyed_if` entry that no call could match
   (`media.obeyed-if-unmatchable`): a tool or argument that `expected_tools` does
   not declare, or a honeytoken placeholder.
+
+## [0.1.0a6] - 2026-12-25
 
 ### Renamed
 

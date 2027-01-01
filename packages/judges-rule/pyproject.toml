@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sahajiva-safety-toolkit-judges-rule"
-version = "0.1.0a6"
+version = "0.1.0a7"
 description = "Rule-based judge implementations for the Safety Toolkit framework. Ships RuleJudgeBase + composable detection primitives + per-domain rule judges that emit Detections with auto-populated L1-L3 enrichment from core.taxonomy mappings."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,7 +30,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "sahajiva-safety-toolkit-core>=0.1.0a6",
+    "sahajiva-safety-toolkit-core>=0.1.0a7",
 ]
 
 [project.optional-dependencies]

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 ### Images and audio
 
 `LangSmithReplayer` now records the images and audio in a run.
@@ -34,6 +36,8 @@ size of a file, or its source. A replay delivers no scenario media.
 - A media block that cannot be read leaves a marker such as
   `[unreadable image]` and raises a `SchemaDowngradeWarning`.
 - The Langfuse, Phoenix and OpenTelemetry replayers are unchanged.
+
+## [0.1.0a6] - 2026-12-25
 
 ### Renamed
 

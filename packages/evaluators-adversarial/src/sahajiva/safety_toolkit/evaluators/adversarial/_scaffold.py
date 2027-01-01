@@ -62,7 +62,7 @@ build-backend = "hatchling.build"
 name = "{pip_name}"
 version = "0.0.1"
 requires-python = ">=3.12"
-dependencies = ["sahajiva-safety-toolkit-core>=0.1.0a6"]
+dependencies = ["sahajiva-safety-toolkit-core>=0.1.0a7"]
 
 [project.entry-points."sahajiva.safety_toolkit.taxonomy.entities"]
 {module_name} = "{module_name}:taxonomy_data_path"

@@ -86,9 +86,9 @@ the commit that is released.
 
 Do these in order.
 
-1. Create accounts on [PyPI](https://pypi.org) and
-   [TestPyPI](https://test.pypi.org) (they are separate) and turn on two-factor
-   authentication.
+1. Create an account on [PyPI](https://pypi.org) and turn on two-factor
+   authentication. [TestPyPI](https://test.pypi.org) is optional and needs its own
+   account.
 2. **Hard pre-step, before step 3.** `gh api
    repos/sahajiva/safety-toolkit/environments` currently lists neither
    `testpypi` nor `pypi`, and GitHub creates a missing environment with **no
@@ -101,7 +101,7 @@ Do these in order.
    required reviewers (some plans do not for private repositories), do not
    publish until the repository or plan allows it. Re-run the `gh api` command
    and confirm both environments are listed with required reviewers.
-3. Only after step 2, on each index, add a trusted publisher for every package name (account
+3. Only after step 2, on PyPI (and on TestPyPI if you use it), add a trusted publisher for every package name (account
    sidebar > Publishing > add a pending publisher, GitHub):
 
    | Field | Value |
@@ -138,12 +138,19 @@ this order so dependencies exist before the packages that need them:
 
 Later releases use `packages: all`.
 
+### 0.1.0a7: voice first, then image
+
 `sahajiva-safety-toolkit-adapters-voice` and
-`sahajiva-safety-toolkit-adapters-image` are new names with no publisher yet.
-Before the next release, the owner adds a trusted publisher for each on both
-indexes (step 3 of the one-time setup); `packages: all` fails at their upload
-otherwise. Both depend on the adversarial evaluator, and the meta-package's
-`voice` and `image` extras depend on them.
+`sahajiva-safety-toolkit-adapters-image` are new names, and PyPI did not accept
+both pending publishers at once. So `0.1.0a7` goes out in two runs from the same
+commit. `packages: all` would fail at the image upload.
+
+1. With the voice publisher registered, run with `packages` set to:
+   `sahajiva-safety-toolkit-core,sahajiva-safety-toolkit-adapters-mcp,sahajiva-safety-toolkit-adapters-replay,sahajiva-safety-toolkit-adapters-text,sahajiva-safety-toolkit-judges-rule,sahajiva-safety-toolkit-scenario-simulators,sahajiva-safety-toolkit-scenarios-tooling,sahajiva-safety-toolkit-scorecard,sahajiva-safety-toolkit-scorecard-exporters,sahajiva-safety-toolkit-judges-llm,sahajiva-safety-toolkit-evaluators-persona-driven,sahajiva-safety-toolkit-exporters-deepeval,sahajiva-safety-toolkit-exporters-langfuse,sahajiva-safety-toolkit-exporters-otel,sahajiva-safety-toolkit-evaluators-adversarial,sahajiva-safety-toolkit-adapters-voice`
+2. Register the image publisher on PyPI, then run with `packages` set to:
+   `sahajiva-safety-toolkit-adapters-image,sahajiva-safety-toolkit`
+
+The meta-package goes last because its `image` extra needs the image package.
 
 `sahajiva-safety-toolkit` is the meta-package: no code, only requirements on the two
 evaluators and the extras `judges`, `adapters`, `exporters` and `all`. It goes
@@ -167,7 +174,7 @@ GitHub offers it once the file is on the default branch.
 
 1. Run it with `target: dry-run` (the default). It builds, checks and installs
    on Python 3.12 and 3.13, and uploads nothing.
-2. Run it with `target: testpypi` and
+2. Optional, and not used so far: run it with `target: testpypi` and
    `confirm: publish <version> to testpypi`, then approve the environment.
    To inspect an upload, use `pip download --no-deps --index-url
    https://test.pypi.org/simple/ <package>==<version>`. Do not install from

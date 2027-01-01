@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 - Added: the `voice` extra, which installs
   `sahajiva-safety-toolkit-adapters-voice`. `all` does not include it.
 - Added: the `image` extra, which installs
   `sahajiva-safety-toolkit-adapters-image`. `all` does not include it.
+
+## [0.1.0a6] - 2026-12-25
 
 ### Renamed
 

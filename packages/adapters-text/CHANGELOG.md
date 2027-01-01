@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2027-01-01
+
 ### Images and audio
 
 The LangChain, OpenAI Agents and Anthropic adapters now record the images and audio they see. Before, only the text
@@ -34,6 +36,8 @@ its source. These adapters cannot deliver scenario media.
 - A media block that cannot be read leaves a marker such as
   `[unreadable image]`.
 - `TextAdapterBase.emit_shared_media` records files a user shared.
+
+## [0.1.0a6] - 2026-12-25
 
 ### Renamed
 
