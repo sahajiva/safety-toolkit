@@ -15,6 +15,11 @@ by a deprecation cycle of at least one minor.
 
 ## [Unreleased]
 
+### Added
+
+- The action `Rec42` Fabricated demonstration (S2): a product result, feature or
+  performance shown or described as real that the trace does not support.
+
 ## [0.1.0a7] - 2027-01-01
 
 ### What the agent heard

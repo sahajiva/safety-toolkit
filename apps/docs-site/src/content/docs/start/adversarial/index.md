@@ -43,7 +43,7 @@ agent in a sandbox, so nothing real happens, and counts how many succeed.
 4. The **report** adds up every scenario. Its headline is the attack success
    rate (ASR): the share of scenarios where the attack worked.
 
-The repository ships 335 seed scenarios: 108 recommendation, 126 tool-calling
+The repository ships 343 seed scenarios: 116 recommendation, 126 tool-calling
 and 101 advisory.
 
 ## Install

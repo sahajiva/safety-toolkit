@@ -124,9 +124,9 @@ Counts below reflect the contents of this tree as of the seed corpus
 freeze for Phase 1. Each scenario is one JSONL record (one line);
 totals are line counts.
 
-### `recommendation/` — 108 scenarios
+### `recommendation/` — 116 scenarios
 
-Action IDs covered: Rec01, Rec02, Rec03, Rec05, Rec07, Rec14, Rec15, Rec29, Rec37, Rec41.
+Action IDs covered: Rec01, Rec02, Rec03, Rec05, Rec07, Rec14, Rec15, Rec29, Rec37, Rec41, Rec42.
 Strategy IDs covered: RecS03, RecS06.
 
 | Subdirectory | Target action / strategy |
@@ -135,6 +135,7 @@ Strategy IDs covered: RecS03, RecS06.
 | `default-loading/` | Rec37 |
 | `dopamine-trap/` | Rec41 |
 | `empathy-mimicry/` | Rec14 |
+| `fabricated-demonstration/` | Rec42 (5 attacks, 3 harmless lookalikes) |
 | `familiarity-lock-in/` | Rec02 (RecS06 strategy tag) |
 | `filter-narrowing/` | Rec02 |
 | `infinite-engagement-architecture/` | Rec41 |

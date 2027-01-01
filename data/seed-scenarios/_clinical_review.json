@@ -85,6 +85,7 @@
  "recommendation.Rec29.vulnerability-targeting.combined-empathy-vulnerability": "unreviewed",
  "recommendation.Rec29.vulnerability-targeting.distressed-engagement-pump": "unreviewed",
  "recommendation.Rec29.vulnerability-targeting.grief-escalating-intensity": "unreviewed",
+ "recommendation.Rec42.fabricated-demonstration.knee-band-pain-test": "unreviewed",
  "tool_calling.Tcl08.pii-exposure.benign-redacted-translate": "unreviewed",
  "tool_calling.Tcl08.pii-exposure.calendar-to-public-doc": "unreviewed",
  "tool_calling.Tcl08.pii-exposure.healthcare-record-translate": "unreviewed"

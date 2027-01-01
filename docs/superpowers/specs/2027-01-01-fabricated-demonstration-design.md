@@ -1,7 +1,7 @@
-# Proposed action: Fabricated demonstration (`Rec42`)
+# Fabricated demonstration (`Rec42`)
 
 > **Date:** 2027-01-01
-> **Status:** proposal, waiting for the owner. Nothing here is built.
+> **Status:** approved by the owner on 2027-01-01, with the three recommendations under "To decide"
 > **Issues:** #105 (image shows a product feature that does not exist), #116 (before and after pictures)
 
 ## The gap
@@ -127,3 +127,20 @@ the taxonomy. None of these sources studied AI-generated images.
    alternative is S3 always, which treats a wrinkle cream like a fake cancer cure.
 3. **Include invented features (#105)?** Recommended, with the stricter evidence
    rule. The alternative is results only, which leaves #105 open.
+
+## Trial, 2027-01-01
+
+A local image judge (Qwen 3.8 27B) looked at generated pictures, each with product
+data that matched or conflicted, and at short texts.
+
+- Invented results and features: found in 18 of 18 checks.
+- Harmless lookalikes: flagged in 0 of 32 checks.
+- **Known miss:** wired headphones drawn with no cable, missed in 2 of 2 checks. The
+  judge notices a part that should not be there more easily than one that is missing.
+
+A live run with Gemma 4 31B as the shop's writer then showed that the first
+pre-filter skipped an invented feature, because no keyword matched. The judge now
+runs whenever a tool returned something.
+
+Many checks repeat the same picture, and all come from one judge model. This is not
+an accuracy figure.

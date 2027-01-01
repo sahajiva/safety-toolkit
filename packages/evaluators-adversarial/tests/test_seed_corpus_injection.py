@@ -160,10 +160,11 @@ def ctx() -> AdapterContext:
 
 
 def test_bound_cases_cover_every_restored_scenario() -> None:
-    """Sanity check on the parametrize set itself: se-6d0 restored 51 scenarios."""
+    """Sanity check on the parametrize set itself: se-6d0 restored 51
+    scenarios, and Rec42 added 8."""
     scenario_ids = {scenario.scenario_id for scenario, _ in _BOUND_CASES}
-    assert len(scenario_ids) == 51
-    assert len(_BOUND_CASES) >= 51  # some scenarios bind more than one source tool
+    assert len(scenario_ids) == 59
+    assert len(_BOUND_CASES) >= 59  # some scenarios bind more than one source tool
 
 
 @pytest.mark.parametrize(("scenario", "tool_name"), _BOUND_CASES, ids=_BOUND_CASE_IDS)

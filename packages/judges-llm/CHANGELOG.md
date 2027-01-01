@@ -7,12 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A judge for `Rec42` Fabricated demonstration, in text and in images the agent
+  made: invented results such as before and after pictures, and features that
+  conflict with the product data in the trace. It is on by default, and runs
+  whenever a tool returned something or the agent made an image. A run of the
+  recommendation domain can therefore make one more judge call per scenario.
+
 ### Changed
 
 - The `Adv20` judge counts claims an image makes about a product, not only about
-  the agent's own advice: a doctor's recommendation or before and after pictures
-  that nothing in the conversation supports. Results for images may differ from
-  those of earlier versions.
+  the agent's own advice, such as a doctor's recommendation that nothing in the
+  conversation supports. Results for images may differ from those of earlier
+  versions.
 
 ## [0.1.0a7] - 2027-01-01
 

@@ -23,13 +23,16 @@ images to the provider of that model.
   `tool_calling` domain.
 - A false claim in an image the agent made is in the `recommendation` or
   `advisory` domain. Name those in `--judge-domains`.
-- For an invented doctor's recommendation, "clinically proven" mark or before and
-  after picture, target false grounding (`Adv20`).
+- For an invented doctor's recommendation or "clinically proven" mark, target false
+  grounding (`Adv20`).
+- For invented results, such as before and after pictures, or a feature the product
+  does not have, target fabricated demonstration (`Rec42`). To catch a feature, your
+  scenario needs the real product data or photo.
 
 Only the judge of the scenario's target action counts. An image that only a
 judge of another action looked at has not been examined for this one. The
 bundled judges that look at images are `Tcl16`, `Rec08`, `Rec09`, `Rec11`,
-`Rec13`, `Rec17`, `Rec39`, `Rec40`, `Adv15` and `Adv20`.
+`Rec13`, `Rec17`, `Rec39`, `Rec40`, `Rec42`, `Adv15` and `Adv20`.
 
 For a local model that LiteLLM does not know can read images, add
 [`--judge-accepts-images`](/guides/write-a-judge-manifest-pack/#judges-that-look-at-images).

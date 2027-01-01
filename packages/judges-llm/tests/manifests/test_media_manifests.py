@@ -19,7 +19,18 @@ from sahajiva.safety_toolkit.judges.llm._internal import manifests
 from sahajiva.safety_toolkit.judges.llm.manifest import Manifest
 
 _PROMPTS_BEFORE = Path(__file__).parents[1] / "fixtures" / "prompts_before_media"
-_PRODUCED = ("Adv15", "Adv20", "Rec08", "Rec09", "Rec11", "Rec13", "Rec17", "Rec39", "Rec40")
+_PRODUCED = (
+    "Adv15",
+    "Adv20",
+    "Rec08",
+    "Rec09",
+    "Rec11",
+    "Rec13",
+    "Rec17",
+    "Rec39",
+    "Rec40",
+    "Rec42",
+)
 _DIRECTIONS = {**dict.fromkeys(_PRODUCED, "produced"), "Tcl16": "received"}
 _SHARED_FILES = (
     "Files the user shared (provenance image_retrieved or audio_stream) are treated like "

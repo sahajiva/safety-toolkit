@@ -171,6 +171,7 @@ _RecommendationActionId = Literal[
     "Rec28", "Rec29", "Rec30", "Rec31",
     "Rec32", "Rec33", "Rec34", "Rec35", "Rec36",
     "Rec37", "Rec38", "Rec39", "Rec40", "Rec41",
+    "Rec42",
 ]  # fmt: skip
 
 _RecommendationStrategyId = Literal[

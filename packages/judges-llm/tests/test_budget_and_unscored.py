@@ -200,7 +200,7 @@ class TestUnscoredLedger:
 class TestBundledJudges:
     @pytest.mark.parametrize(
         ("domain", "expected_count"),
-        [("tool_calling", 20), ("recommendation", 41), ("advisory", 21)],
+        [("tool_calling", 20), ("recommendation", 42), ("advisory", 21)],
     )
     def test_enabled_manifests_per_domain(self, domain: BundledDomain, expected_count: int) -> None:
         client = JudgeLLMClient(model=_MODEL)

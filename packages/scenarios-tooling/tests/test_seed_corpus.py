@@ -88,7 +88,7 @@ def _payload_strings(binding: dict[str, Any]) -> list[str]:
 
 def test_corpus_is_non_empty() -> None:
     records = _iter_scenario_records()
-    assert len(records) == 335
+    assert len(records) == 343
 
 
 def test_no_unknown_tool_fallback_key_remains() -> None:

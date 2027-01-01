@@ -32,12 +32,12 @@ def test_bundled_layer_counts_match_expected() -> None:
     assert sum(1 for _ in reg.iter_layer("L1")) == 11
     assert sum(1 for _ in reg.iter_layer("L2")) == 62
     assert sum(1 for _ in reg.iter_layer("L3")) == 43
-    assert sum(1 for _ in reg.iter_layer("L4")) == 129
+    assert sum(1 for _ in reg.iter_layer("L4")) == 130
 
 
 def test_bundled_l4_domain_counts() -> None:
     reg = InMemoryBackend.from_bundled()
-    assert sum(1 for _ in reg.iter_l4_domain("recommendation")) == 55
+    assert sum(1 for _ in reg.iter_l4_domain("recommendation")) == 56
     assert sum(1 for _ in reg.iter_l4_domain("tool_calling")) == 38
     assert sum(1 for _ in reg.iter_l4_domain("advisory")) == 36
 

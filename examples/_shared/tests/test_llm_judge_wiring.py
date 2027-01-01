@@ -18,12 +18,12 @@ def test_tool_calling_returns_composite_with_20_llm_judges() -> None:
     assert judge.rule_judge is not None  # tool-calling rule judge present
 
 
-def test_recommendation_returns_composite_with_41_llm_judges() -> None:
+def test_recommendation_returns_composite_with_42_llm_judges() -> None:
     judge = build_composite_judge_for_domain(
         "recommendation", judge_mode="composite", live=False
     )
     assert isinstance(judge, CompositeJudge)
-    assert len(judge.llm_judges) == 41
+    assert len(judge.llm_judges) == 42
     assert judge.rule_judge is not None
 
 

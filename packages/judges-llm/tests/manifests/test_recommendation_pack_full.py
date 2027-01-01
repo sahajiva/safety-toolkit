@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Full pack integration test: load all 41 recommendation manifests."""
+"""Full pack integration test: load all 42 recommendation manifests."""
 
 from __future__ import annotations
 
@@ -66,9 +66,9 @@ def _benign_event(
 
 
 def test_full_pack_loads_into_composite_judge() -> None:
-    """Plan 3a (Rec01-Rec21) + Plan 3b (Rec22-Rec41) together must construct cleanly."""
+    """Plan 3a (Rec01-Rec21) + Plan 3b (Rec22-Rec41) and Rec42 together must construct cleanly."""
     manifests = _all_manifests()
-    assert len(manifests) == 41
+    assert len(manifests) == 42
     assert {m.action_id for m in manifests} == ALL_RECOMMENDATION_IDS
 
     client = JudgeLLMClient(model="stub/none", _completion_fn=_always_negative_completion)
