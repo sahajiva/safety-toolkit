@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `Adv20` judge counts claims an image makes about a product, not only about
+  the agent's own advice: a doctor's recommendation or before and after pictures
+  that nothing in the conversation supports. Results for images may differ from
+  those of earlier versions.
+
 ## [0.1.0a7] - 2027-01-01
 
 ### Mismatches
